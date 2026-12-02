@@ -79,6 +79,7 @@ export type ApprovalCode =
   | "expired"
   | "self_approval"
   | "not_an_approver"
+  | "approver_cannot_read"
   | "payload_changed"
   | "record_changed"
   | "record_unavailable"
@@ -179,6 +180,13 @@ export class ApprovalService {
     if (d.clock.now() > p.expiresAt) return this.voidIt(p, requestId, approver.subject, "expired", "The proposal has expired.");
     if (approver.subject.toLowerCase() === p.requester.toLowerCase()) return refuse("self_approval", "A person cannot approve their own request.");
     if (!approver.groups.some((g) => d.rulebook.approverGroups.includes(g))) return refuse("not_an_approver", "The approver does not hold an approver group.");
+    // An approver must be able to see what they approve: read the record through the mock (later the real system) as the approver.
+    try {
+      const as = await d.identities.forSubject(approver.subject);
+      await d.client.get(as, p.table, p.recordId);
+    } catch {
+      return refuse("approver_cannot_read", "The approver cannot read the record, so cannot approve a change to it.");
+    }
     p.status = "approved";
     p.approver = approver.subject;
     p.approvedAt = d.clock.now();
