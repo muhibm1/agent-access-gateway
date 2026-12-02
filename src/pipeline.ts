@@ -84,14 +84,14 @@ export class Pipeline {
 
     // Fail closed: the intent must be on record before anything is read or written as the person.
     try {
-      await d.audit.record({ ...base, ...common, stage: "intent", verdict: decision.verdict });
+      await d.audit.record({ ...base, ...common, stage: "intent", verdict: decision.verdict, correlationId: requestId });
     } catch (e) {
       d.logger.error("audit_unavailable", { requestId, error: describeError(e) });
       return { ok: false, meta: { verdict: "deny", rule: "audit.unavailable", message: "The audit log is unavailable, so nothing was done." } };
     }
 
     let outcome: ToolOutcome;
-    let result: Omit<AuditInput, "stage" | "requestId"> = { ...common, verdict: decision.verdict };
+    let result: Omit<AuditInput, "stage" | "requestId"> = { ...common, verdict: decision.verdict, correlationId: requestId };
     try {
       const who = await d.identities.forSubject(caller.subject);
       if (decision.verdict === "ask") {
@@ -99,7 +99,8 @@ export class Pipeline {
         result = { ...result, recordId: proposal.recordId, proposalId: proposal.id, downstreamStatus: 200, detail: reused ? "proposal.reused" : "proposal.created" };
         outcome = { ok: true, meta: { verdict: "ask", rule: decision.ruleId, status: "pending_approval", proposal_id: proposal.id, expires_at: new Date(proposal.expiresAt).toISOString(), message: "This change needs another person's approval. Nothing has been changed yet." } };
       } else if (plan.write) {
-        const w = plan.write === "create" ? await d.client.create(who, plan.table, plan.changes ?? {}) : await d.client.update(who, plan.table, plan.recordId ?? "", plan.changes ?? {});
+        // The request id travels with the write, so the downstream history row can be matched to the intent record.
+        const w = plan.write === "create" ? await d.client.create(who, plan.table, plan.changes ?? {}, { correlationId: requestId }) : await d.client.update(who, plan.table, plan.recordId ?? "", plan.changes ?? {}, { correlationId: requestId });
         result = { ...result, recordId: w.record.sys_id ?? recordId, downstreamStatus: 200, writeSeq: w.historySeq, detail: "written" };
         outcome = { ok: true, meta: { verdict: "allow", rule: decision.ruleId, status: "done", number: w.record.number ?? null }, untrusted: { record: w.record } };
       } else {
@@ -120,8 +121,15 @@ export class Pipeline {
     try {
       await d.audit.record({ ...base, ...result, stage: "result" });
     } catch (e) {
-      // The action may already have happened and cannot be undone; the intent record is still on the chain.
-      d.logger.error("audit_result_unavailable", { requestId, error: describeError(e) });
+      // The action may already have happened and cannot be undone. Log it with the ids that identify it, try once to leave a marker record, and do not tell the caller it succeeded.
+      d.logger.error("audit_result_unavailable", { requestId, correlation_id: requestId, record_id: result.recordId ?? null, write_seq: result.writeSeq ?? null, error: describeError(e) });
+      if (!outcome.ok) return outcome;
+      try {
+        await d.audit.record({ ...base, ...result, stage: "decision", ruleId: "audit.result_unavailable", detail: "result_not_recorded" });
+      } catch (e2) {
+        d.logger.error("audit_marker_unavailable", { requestId, error: describeError(e2) });
+      }
+      return { ok: false, meta: { verdict: decision.verdict, rule: "audit.result_unavailable", status: "unrecorded", correlation_id: requestId, message: `The request went through, but its result could not be written to the audit log, so it is not reported as done. Quote reference ${requestId} to an administrator.` } };
     }
     return outcome;
   }

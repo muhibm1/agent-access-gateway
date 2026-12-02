@@ -265,7 +265,7 @@ export class ApprovalService {
     p.status = "applying";
     d.store.put(p);
     try {
-      await d.audit.record({ stage: "intent", requestId, subject: p.requester, agentApp: p.agentApp, tool: "approval.apply", action: p.action, table: p.table, recordId: p.recordId, verdict: "ask", ruleId: p.ruleId, rulebookVersion: p.rulebookVersion, approver, proposalId: p.id });
+      await d.audit.record({ stage: "intent", requestId, subject: p.requester, agentApp: p.agentApp, tool: "approval.apply", action: p.action, table: p.table, recordId: p.recordId, verdict: "ask", ruleId: p.ruleId, rulebookVersion: p.rulebookVersion, approver, proposalId: p.id, correlationId: p.id });
     } catch (e) {
       p.status = "approved";
       d.store.put(p);
