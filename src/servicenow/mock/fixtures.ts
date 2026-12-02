@@ -129,8 +129,36 @@ const SPECIAL: Record<number, IncSpec> = {
   51: { caller: "carla.mendes", group: "security-operations", category: "security", state: "7", priority: "2", short: "Old admin account found active", description: "An admin account for a former contractor was still active. Closed after removal." },
 };
 
-/** Builds the full fixture set from the tables above. Always the same output. */
-export function buildFixtures(): FixtureData {
+/** Extra confidential topics used only by generated incidents beyond the hand-made 60. */
+const EXTRA_CONFIDENTIAL: Array<[string, string, string, string]> = [
+  ["hr", "hr-case-team", "Benefits enrolment question", "Question about the benefits enrolment window. HR only."],
+  ["security", "security-operations", "Unusual sign-in alert", "An alert about a sign-in from an unfamiliar location. Security only."],
+];
+
+/** A small seeded random number generator (mulberry32): the same seed always gives the same sequence in [0, 1). */
+export function seededRandom(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export interface FixtureOptions {
+  /** How many incidents to build. The first 60 are always the same hand-made and cycled ones; any beyond are generated from the seed. Default 60. */
+  incidents?: number;
+  /** Seed for the incidents beyond 60. Default 1. */
+  seed?: number;
+}
+
+/** Builds the full fixture set from the tables above. The same options always give the same output. */
+export function buildFixtures(opts: FixtureOptions = {}): FixtureData {
+  const count = opts.incidents ?? 60;
+  const rand = seededRandom(opts.seed ?? 1);
+  const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)]!;
   const userRows = new Map<string, Row>();
   const users: Row[] = USERS.map(([user_name, name, title, department, email, phone]) => {
     const row: Row = { sys_id: sysIdFor("sys_user", user_name), user_name, name, title, department, email, phone, active: "true" };
@@ -140,11 +168,20 @@ export function buildFixtures(): FixtureData {
   const groups: Row[] = GROUPS.map(([name, description]) => ({ sys_id: sysIdFor("sys_user_group", name), name, description }));
 
   const incidents: Row[] = [];
-  for (let n = 1; n <= 60; n++) {
+  for (let n = 1; n <= count; n++) {
     const special = SPECIAL[n];
     let spec: IncSpec;
     if (special) {
       spec = special;
+    } else if (n > 60) {
+      // Beyond the hand-made set: drawn from the seed, with a few confidential ones so the access rules have something to hide.
+      if (rand() < 0.08) {
+        const [category, group, short, description] = pick(EXTRA_CONFIDENTIAL);
+        spec = { caller: pick(CALLER_CYCLE), group, category, state: pick(STATE_CYCLE), priority: pick(PRIORITY_CYCLE), short, description };
+      } else {
+        const t = pick(TEMPLATES);
+        spec = { caller: pick(CALLER_CYCLE), group: pick(GROUP_CYCLE), category: t[0], state: pick(STATE_CYCLE), priority: pick(PRIORITY_CYCLE), short: t[1], description: t[2] };
+      }
     } else {
       const t = TEMPLATES[n % TEMPLATES.length]!;
       spec = {
