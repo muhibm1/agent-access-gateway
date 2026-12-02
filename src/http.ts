@@ -91,7 +91,8 @@ export class GatewayHttp {
       if (path !== "/mcp") return send(res, 404, { error: "not_found" });
 
       const requestId = randomUUID().replaceAll("-", "").slice(0, 16);
-      const pass = await d.pass.verify(bearerFrom(req.headers.authorization));
+      // Take the raw token off the request before anything else can log, audit or forward the request object.
+      const pass = await d.pass.verify(bearerFrom(takeAuthorization(req)));
       if (!pass.ok) {
         try {
           await d.audit.record({ stage: "signin", requestId, subject: pass.subject, tool: null, verdict: "deny", ruleId: `pass.${pass.failure}` });
@@ -104,8 +105,6 @@ export class GatewayHttp {
           : `Bearer error="invalid_token", error_description="${desc}", resource_metadata="${this.metadataUrl}"`;
         return send(res, 401, { error: pass.failure === "missing_token" ? "unauthorized" : "invalid_token", error_description: desc || "A bearer token is required." }, { "WWW-Authenticate": challenge });
       }
-      // The raw token is not needed past this point: take it off the request so nothing downstream can see or forward it.
-      delete req.headers.authorization;
       const caller = pass.identity;
 
       if (req.method !== "POST") return send(res, 405, { error: "method_not_allowed" }, { Allow: "POST" });
@@ -157,6 +156,22 @@ export class GatewayHttp {
       this.deps.logger.error("audit_unavailable", { requestId, error: describeError(e) });
     }
   }
+}
+
+/**
+ * Returns the Authorization header value and takes it out of every place the request keeps it: it is deleted from `headers`
+ * and `headersDistinct` and overwritten in `rawHeaders` (whose pair layout must stay). After this no object reachable from the request holds the token.
+ */
+export function takeAuthorization(req: IncomingMessage): string | undefined {
+  const value = req.headers.authorization;
+  // Build the distinct view first: Node derives it from rawHeaders, which must keep its pair layout.
+  delete req.headersDistinct.authorization;
+  const raw = req.rawHeaders;
+  for (let i = 0; i + 1 < raw.length; i += 2) {
+    if ((raw[i] ?? "").toLowerCase() === "authorization") raw[i + 1] = "[removed]";
+  }
+  delete req.headers.authorization;
+  return value;
 }
 
 /** Reads a request body as text, refusing anything over one megabyte. */
