@@ -9,6 +9,7 @@ import { describeError, Logger } from "./log.js";
 import { PassChecker } from "./passcheck.js";
 import { Pipeline } from "./pipeline.js";
 import { loadRulebook, type Rulebook } from "./rulebook.js";
+import { DEFAULT_SIGN_IN_LIMIT, type SignInLimit, SignInGuard } from "./signinguard.js";
 import type { DownstreamIdentity, ServiceNowClient } from "./servicenow/client.js";
 import { buildTools, toolFingerprint, type ToolDef } from "./tools.js";
 
@@ -28,6 +29,8 @@ export interface GatewayConfig {
   rulebookPath?: string;
   limits?: LimitConfig;
   limitStore?: LimitStore;
+  /** How many failed sign-ins one source may make per window before it is refused with 429. */
+  signInLimit?: SignInLimit;
   proposalStore?: ProposalStore;
   proposalTtlSeconds?: number;
   clock?: Clock;
@@ -82,7 +85,7 @@ export function createGateway(cfg: GatewayConfig): Gateway {
   const pass = new PassChecker({ issuer: cfg.issuer, resource: cfg.resource, keys: cfg.keys, allowedAgentApps: cfg.allowedAgentApps }, clock);
   const http = new GatewayHttp({
     config: { resource: cfg.resource, issuer: cfg.issuer, ...(cfg.publicBaseUrl ? { publicBaseUrl: cfg.publicBaseUrl } : {}) },
-    pass, pipeline, tools, audit, logger,
+    pass, pipeline, tools, audit, logger, guard: new SignInGuard(clock, cfg.signInLimit ?? DEFAULT_SIGN_IN_LIMIT),
   });
   const fingerprint = toolFingerprint(tools);
   return {

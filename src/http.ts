@@ -7,6 +7,7 @@ import { describeError, type Logger } from "./log.js";
 import { buildMcpServer } from "./mcp.js";
 import { bearerFrom, type PassChecker, type PassFailure } from "./passcheck.js";
 import type { Pipeline } from "./pipeline.js";
+import { type SignInGuard, sourceLabel, type WindowSummary } from "./signinguard.js";
 import { SCOPE_READ, SCOPE_WRITE, type ToolDef } from "./tools.js";
 import type { CallerIdentity } from "./types.js";
 
@@ -26,6 +27,8 @@ export interface HttpDeps {
   tools: ToolDef[];
   audit: AuditLog;
   logger: Logger;
+  /** Limits failed sign-ins per source. */
+  guard: SignInGuard;
 }
 
 const DESCRIPTIONS: Record<PassFailure, string> = {
@@ -48,6 +51,7 @@ const MAX_BODY = 1024 * 1024;
 export class GatewayHttp {
   private server: HttpServer | undefined;
   private baseUrl: string | undefined;
+  private sweeper: NodeJS.Timeout | undefined;
 
   constructor(private readonly deps: HttpDeps) {}
 
@@ -58,6 +62,9 @@ export class GatewayHttp {
     await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(port, host, resolve); });
     const addr = server.address() as AddressInfo;
     this.baseUrl = this.deps.config.publicBaseUrl ?? `http://${host}:${addr.port}`;
+    // Close out finished windows even when no further failed sign-in arrives to trigger it.
+    this.sweeper = setInterval(() => { void this.auditSummaries(this.deps.guard.sweep()); }, 15_000);
+    this.sweeper.unref();
     return { port: addr.port, url: `http://${host}:${addr.port}` };
   }
 
@@ -66,6 +73,8 @@ export class GatewayHttp {
     const s = this.server;
     if (!s) return;
     this.server = undefined;
+    if (this.sweeper) { clearInterval(this.sweeper); this.sweeper = undefined; }
+    await this.auditSummaries(this.deps.guard.drain());
     await new Promise<void>((resolve) => { s.close(() => resolve()); s.closeAllConnections(); });
   }
 
@@ -94,10 +103,16 @@ export class GatewayHttp {
       // Take the raw token off the request before anything else can log, audit or forward the request object.
       const pass = await d.pass.verify(bearerFrom(takeAuthorization(req)));
       if (!pass.ok) {
-        try {
-          await d.audit.record({ stage: "signin", requestId, subject: pass.subject, tool: null, verdict: "deny", ruleId: `pass.${pass.failure}` });
-        } catch (e) {
-          d.logger.error("audit_unavailable", { requestId, error: describeError(e) });
+        const source = req.socket.remoteAddress ?? "unknown";
+        await this.auditSummaries(d.guard.sweep());
+        const verdict = d.guard.recordFailure(source);
+        if (verdict.kind === "within") {
+          await this.auditSignin(requestId, pass.subject, `pass.${pass.failure}`);
+        } else if (verdict.kind === "first_over") {
+          await this.auditSignin(requestId, pass.subject, "signin.rate_limited", `${sourceLabel(source)}.limit_started`);
+        }
+        if (verdict.kind !== "within") {
+          return send(res, 429, { error: "too_many_requests", error_description: `Too many failed sign-ins from this address. Try again in ${verdict.retryAfterSeconds} seconds.` }, { "Retry-After": String(verdict.retryAfterSeconds) });
         }
         const desc = DESCRIPTIONS[pass.failure];
         const challenge = pass.failure === "missing_token"
@@ -147,6 +162,19 @@ export class GatewayHttp {
       if (tool?.kind === "write" && !caller.scopes.includes(SCOPE_WRITE)) return { scope: SCOPE_WRITE, tool: tool.name };
     }
     return undefined;
+  }
+
+  private async auditSignin(requestId: string, subject: string | null, ruleId: string, detail?: string): Promise<void> {
+    try {
+      await this.deps.audit.record({ stage: "signin", requestId, subject, tool: null, verdict: "deny", ruleId, ...(detail ? { detail } : {}) });
+    } catch (e) {
+      this.deps.logger.error("audit_unavailable", { requestId, error: describeError(e) });
+    }
+  }
+
+  /** Writes one audit line per closed window that refused requests without recording each one. */
+  private async auditSummaries(summaries: WindowSummary[]): Promise<void> {
+    for (const s of summaries) await this.auditSignin(`summary_${randomUUID().replaceAll("-", "").slice(0, 8)}`, null, "signin.rate_limited.summary", `${s.source}.suppressed_${s.suppressed}`);
   }
 
   private async auditDeny(requestId: string, caller: CallerIdentity, tool: string | null, ruleId: string, detail?: string): Promise<void> {
