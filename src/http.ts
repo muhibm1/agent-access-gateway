@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type Server as HttpServer, type Ser
 import type { AddressInfo } from "node:net";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { AuditLog } from "./audit.js";
+import { runWithInbound } from "./identity/inbound.js";
 import { describeError, type Logger } from "./log.js";
 import { buildMcpServer } from "./mcp.js";
 import { bearerFrom, type PassChecker, type PassFailure } from "./passcheck.js";
@@ -101,7 +102,8 @@ export class GatewayHttp {
 
       const requestId = randomUUID().replaceAll("-", "").slice(0, 16);
       // Take the raw token off the request before anything else can log, audit or forward the request object.
-      const pass = await d.pass.verify(bearerFrom(takeAuthorization(req)));
+      const inbound = bearerFrom(takeAuthorization(req));
+      const pass = await d.pass.verify(inbound);
       if (!pass.ok) {
         const source = req.socket.remoteAddress ?? "unknown";
         await this.auditSummaries(d.guard.sweep());
@@ -143,8 +145,11 @@ export class GatewayHttp {
       const mcp = buildMcpServer(d.pipeline, d.tools, caller, requestId);
       const transport = new StreamableHTTPServerTransport({ enableJsonResponse: true });
       res.on("close", () => { void transport.close(); void mcp.close(); });
-      await mcp.connect(transport);
-      await transport.handleRequest(req, res, body);
+      // The verified token is held only inside this request's opaque context, for the identity provider to use.
+      await runWithInbound(caller.subject, inbound!, async () => {
+        await mcp.connect(transport);
+        await transport.handleRequest(req, res, body);
+      });
     } catch (e) {
       d.logger.error("http_failed", { error: describeError(e) });
       if (!res.headersSent) send(res, 500, { error: "server_error" });

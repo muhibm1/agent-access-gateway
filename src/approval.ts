@@ -4,7 +4,7 @@ import type { Clock } from "./clock.js";
 import type { Limiter } from "./limits.js";
 import { describeError, type Logger } from "./log.js";
 import type { Rulebook } from "./rulebook.js";
-import { type DownstreamIdentity, ServiceNowError, type ServiceNowClient } from "./servicenow/client.js";
+import { CredentialNeededError, type DownstreamIdentity, ServiceNowError, type ServiceNowClient } from "./servicenow/client.js";
 import type { CallerIdentity } from "./types.js";
 import { canonicalJson, sha256 } from "./util.js";
 
@@ -88,6 +88,7 @@ export type ApprovalCode =
   | "downstream_rejected"
   | "outcome_unknown"
   | "audit_unavailable"
+  | "requester_credential_needed"
   | "not_approved";
 
 export type ApprovalOutcome =
@@ -255,7 +256,10 @@ export class ApprovalService {
     if (d.clock.now() > p.expiresAt) return this.voidIt(p, requestId, approver, "expired", "The approval has expired.");
 
     let who;
-    try { who = await d.identities.forSubject(p.requester); } catch { return this.voidIt(p, requestId, approver, "record_unavailable", "The requester can no longer be acted for."); }
+    try { who = await d.identities.forSubject(p.requester); } catch (e) {
+      // Nothing stores a person's inbound token past their request. If the requester's exchanged token has expired and they are not calling now (or the identity provider is down), refuse and keep the approval: applying again after their next call works.
+      if (e instanceof CredentialNeededError) return { ok: false, code: "requester_credential_needed", message: e.reason === "identity_provider_unavailable" ? "The identity provider is unavailable, so the change was not applied. Try again later." : "The requester has no current ServiceNow credential. The change is approved and will apply when it is tried again after the requester's next call.", proposal: p };
+      return this.voidIt(p, requestId, approver, "record_unavailable", "The requester can no longer be acted for."); }
 
     let live;
     try { live = await d.client.get(who, p.table, p.recordId); } catch { return this.voidIt(p, requestId, approver, "record_unavailable", "The record cannot be read by the requester any more."); }

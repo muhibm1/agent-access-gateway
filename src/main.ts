@@ -3,6 +3,7 @@ import { ConfigError, loadConfig, type GatewaySettings } from "./config.js";
 import { createGateway } from "./gateway.js";
 import { EncryptedFileLinkStore } from "./identity/linkstore.js";
 import { LinkedAccountProvider } from "./identity/linked-account.js";
+import { TokenExchangeProvider } from "./identity/token-exchange.js";
 import { composeServiceNow, ProviderIdentity } from "./identity/types.js";
 import { remoteKeys } from "./passcheck.js";
 import type { DownstreamIdentity, ServiceNowClient } from "./servicenow/client.js";
@@ -14,10 +15,14 @@ function buildServiceNow(s: GatewaySettings): ServiceNowClient & DownstreamIdent
   const sn = s.servicenow;
   if (sn.mode === "mock") return new MockServiceNow();
   const id = sn.identity;
+  const client = new RestServiceNowClient({ baseUrl: sn.instanceUrl, timeoutMs: sn.timeoutMs, writeTimeoutMs: sn.writeTimeoutMs, ...(sn.historyTable ? { historyTable: sn.historyTable } : {}) });
   if (id.kind === "token-exchange") {
-    // The token exchange provider needs the person's inbound token, and the pipeline does not hand it over yet.
-    // Refusing here is deliberate: starting without it would fail on every call.
-    throw new ConfigError("SERVICENOW_IDENTITY=token-exchange is built and tested but not wired into the request path yet, because the inbound token is not passed to the provider. Use linked-account, or see the README.");
+    // The inbound token reaches the provider only through the request's opaque context (see src/identity/inbound.ts).
+    const exchange = new TokenExchangeProvider({
+      tokenEndpoint: id.tokenEndpoint, clientId: id.clientId, clientSecret: id.clientSecret, clientAuth: id.clientAuth, audience: id.audience,
+      ...(id.scope ? { scope: id.scope } : {}),
+    });
+    return composeServiceNow(client, new ProviderIdentity(exchange));
   }
   const provider = new LinkedAccountProvider({
     tokenEndpoint: id.tokenEndpoint, clientId: id.clientId, clientSecret: id.clientSecret, clientAuth: id.clientAuth,
@@ -25,7 +30,6 @@ function buildServiceNow(s: GatewaySettings): ServiceNowClient & DownstreamIdent
     ...(id.revocationEndpoint ? { revocationEndpoint: id.revocationEndpoint } : {}),
     ...(id.scope ? { scope: id.scope } : {}),
   });
-  const client = new RestServiceNowClient({ baseUrl: sn.instanceUrl, timeoutMs: sn.timeoutMs, writeTimeoutMs: sn.writeTimeoutMs, ...(sn.historyTable ? { historyTable: sn.historyTable } : {}) });
   return composeServiceNow(client, new ProviderIdentity(provider));
 }
 

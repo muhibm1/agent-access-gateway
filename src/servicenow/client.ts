@@ -50,6 +50,17 @@ export class ServiceNowError extends Error {
   }
 }
 
+/**
+ * No credential for this person can be had right now, but one may be later: their cached token has expired and no
+ * request of theirs is running, or the identity provider is down. Callers must refuse and may try again.
+ */
+export class CredentialNeededError extends ServiceNowError {
+  constructor(readonly reason: "no_inbound_token" | "identity_provider_unavailable") {
+    super(401, "No downstream credential is available for this person right now");
+    this.name = "CredentialNeededError";
+  }
+}
+
 /** The small slice of the ServiceNow Table API the gateway uses. Every call names the person acting. */
 export interface ServiceNowClient {
   /** Lists the records of a table the acting person may see. */

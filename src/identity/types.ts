@@ -1,4 +1,5 @@
-import { type ActingIdentity, type DownstreamIdentity, type ServiceNowClient, ServiceNowError } from "../servicenow/client.js";
+import { type ActingIdentity, CredentialNeededError, type DownstreamIdentity, type ServiceNowClient, ServiceNowError } from "../servicenow/client.js";
+import { inboundTokenFor } from "./inbound.js";
 
 /** A person's own credential for ServiceNow: who they are, and the bearer token that proves it. */
 export interface DownstreamCredential extends ActingIdentity {
@@ -51,16 +52,21 @@ export function makeCredential(subject: string, bearerToken: string, expiresAt: 
 
 /** Makes a DownstreamIdentity out of a provider, turning identity failures into a 401 from ServiceNow's point of view. */
 export class ProviderIdentity implements DownstreamIdentity {
-  /** The optional callback supplies the inbound token for a person, for providers that exchange it. */
-  constructor(private readonly provider: DownstreamIdentityProvider, private readonly inboundTokenFor?: (subject: string) => string | undefined) {}
+  /** The token source defaults to the running request's opaque inbound context; a test may pass its own. */
+  constructor(private readonly provider: DownstreamIdentityProvider, private readonly tokenSource: (subject: string) => string | undefined = inboundTokenFor) {}
 
   /** Returns the person's credential or throws a 401 ServiceNowError with a fixed message. */
   async forSubject(subject: string): Promise<ActingIdentity> {
     try {
-      const inbound = this.inboundTokenFor?.(subject);
+      const inbound = this.tokenSource(subject);
       return await this.provider.credentialFor({ subject, ...(inbound !== undefined ? { inboundToken: inbound } : {}) });
     } catch (e) {
-      if (e instanceof IdentityError) throw new ServiceNowError(401, "No downstream identity for this person");
+      if (e instanceof IdentityError) {
+        // Retryable shortages are told apart from a real refusal, so a held approval is not thrown away over them.
+        if (e.code === "no_inbound_token") throw new CredentialNeededError("no_inbound_token");
+        if (e.code === "unavailable") throw new CredentialNeededError("identity_provider_unavailable");
+        throw new ServiceNowError(401, "No downstream identity for this person");
+      }
       throw e;
     }
   }
