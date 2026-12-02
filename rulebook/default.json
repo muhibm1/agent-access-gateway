@@ -2,7 +2,7 @@
   "version": "2026-12-02.1",
   "approverGroups": ["team-managers", "change-managers"],
   "rules": [
-    { "id": "R00-whoami", "effect": "allow", "actions": ["whoami"], "tables": ["*"] },
+    { "id": "R00-whoami", "effect": "allow", "actions": ["whoami"], "tables": ["gateway"] },
     { "id": "R01-read-own-or-team-incidents", "effect": "allow", "actions": ["read", "search"], "tables": ["incident"], "scopes": ["own", "team", "record"] },
     { "id": "R02-search-company-incidents-trimmed", "effect": "allow", "actions": ["search"], "tables": ["incident"], "scopes": ["company"], "replyFields": ["number", "short_description", "state", "priority", "category", "assignment_group"] },
     { "id": "R03-read-knowledge-trimmed", "effect": "allow", "actions": ["read", "search"], "tables": ["kb_knowledge"], "scopes": ["company", "record"], "replyFields": ["number", "short_description", "text", "category"] },

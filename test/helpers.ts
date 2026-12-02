@@ -33,7 +33,7 @@ export const GROUPS: Record<string, string[]> = {
 
 export const ALL_PEOPLE = Object.values(PEOPLE);
 
-/** A signing key pair plus its public key set, generated locally for tests. */
+/** A signing key pair plus its public key set, made locally for tests. */
 export interface TestKeys {
   privateKey: CryptoKey;
   otherPrivateKey: CryptoKey;
@@ -99,6 +99,8 @@ export interface HarnessOptions {
   hooks?: ApprovalHooks;
   proposalTtlSeconds?: number;
   failAudit?: { value: boolean };
+  /** Extra claims put in every token the harness mints, e.g. a canary secret. */
+  tokenExtra?: Record<string, unknown>;
 }
 
 /** A whole gateway on an ephemeral port, with a mock ServiceNow, a file audit log and captured logs. */
@@ -109,6 +111,8 @@ export interface Harness {
   url: string;
   auditPath: string;
   logs: string[];
+  /** Every token the harness has minted. */
+  issued: string[];
   token(person: string, over?: TokenOptions): Promise<string>;
   /** Calls one tool as a person over real HTTP and the MCP client. */
   call(person: string, tool: string, args?: Record<string, unknown>): Promise<Reply>;
@@ -147,7 +151,12 @@ export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> 
   const { url } = await gateway.start(0);
   const clients = new Map<string, Client>();
 
-  const token = (person: string, over: TokenOptions = {}) => signToken(clock, { sub: person, ...over });
+  const issued: string[] = [];
+  const token = async (person: string, over: TokenOptions = {}) => {
+    const t = await signToken(clock, { sub: person, ...over, extra: { ...opts.tokenExtra, ...over.extra } });
+    issued.push(t);
+    return t;
+  };
 
   async function clientFor(person: string): Promise<Client> {
     const existing = clients.get(person);
@@ -160,7 +169,7 @@ export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> 
   }
 
   return {
-    clock, mock, gateway, url, auditPath: sink.path, logs, token,
+    clock, mock, gateway, url, auditPath: sink.path, logs, issued, token,
     async call(person, tool, args = {}) {
       const client = await clientFor(person);
       const res = await client.callTool({ name: tool, arguments: args });

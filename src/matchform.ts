@@ -7,12 +7,7 @@ const CONFUSABLES: Record<string, string> = {
   "ı": "i", "ɑ": "a", "ɡ": "g", "ℓ": "l", "ø": "o",
 };
 
-/**
- * The form text is compared in: compatibility-normalised (full-width letters, ligatures and no-break
- * spaces become plain ones), invisible characters removed, look-alike letters mapped to Latin,
- * lower-cased, and with everything but letters and digits removed. "Critical", "CRITICAL", "1 - Critical"
- * and "crit​ical" all reduce to forms that contain "critical".
- */
+/** Reduces text to a comparison form (compatibility-normalised, invisible characters removed, look-alike letters mapped to Latin, lower-cased, letters and digits only) so disguised spellings compare equal. */
 export function matchForm(text: string): string {
   const base = text.normalize("NFKC").replace(ZERO_WIDTH, "").toLowerCase();
   let out = "";

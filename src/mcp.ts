@@ -12,11 +12,7 @@ export function formatOutcome(out: ToolOutcome): { content: Array<{ type: "text"
   return { content, isError: !out.ok };
 }
 
-/**
- * Builds the MCP server for ONE request. The person is fixed here from the verified token, so no tool
- * argument can name someone else, and nothing is shared with any other request. The tool list is fixed:
- * there is no approve tool, no delete tool and no user administration.
- */
+/** Builds the MCP server for one request, with the person fixed from the verified token and a fixed tool list that has no approve, delete or user administration tool. */
 export function buildMcpServer(pipeline: Pipeline, tools: ToolDef[], caller: CallerIdentity, requestId: string): Server {
   const server = new Server({ name: "agent-access-gateway", version: "0.1.0" }, { capabilities: { tools: {} } });
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: describeTools(tools) as unknown as Tool[] }));

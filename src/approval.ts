@@ -160,6 +160,11 @@ export class ApprovalService {
     return this.deps.store.get(id);
   }
 
+  /** Returns copies of every proposal, for the later approval page and for tests. */
+  list(): Proposal[] {
+    return this.deps.store.list();
+  }
+
   /** Records a person's approval after the checks: pending, unexpired, a different person, and an approver group. Does not apply. */
   async recordApproval(id: string, approver: { subject: string; groups: string[] }, requestId: string): Promise<ApprovalOutcome> {
     const d = this.deps;

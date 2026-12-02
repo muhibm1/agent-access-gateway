@@ -36,6 +36,8 @@ export interface Gateway {
   http: GatewayHttp;
   pipeline: Pipeline;
   approval: ApprovalService;
+  /** The proposal store, exposed so tests can simulate tampering with stored data. */
+  proposals: ProposalStore;
   audit: AuditLog;
   rulebook: Rulebook;
   limiter: Limiter;
@@ -61,8 +63,9 @@ export function createGateway(cfg: GatewayConfig): Gateway {
   const limiter = new Limiter(cfg.limitStore ?? new MemoryLimitStore(), clock, cfg.limits ?? DEFAULT_LIMITS);
   const audit = new AuditLog(cfg.auditSink, clock);
   const tools = buildTools();
+  const proposals = cfg.proposalStore ?? new MemoryProposalStore();
   const approval = new ApprovalService({
-    store: cfg.proposalStore ?? new MemoryProposalStore(), audit, rulebook, limiter, identities: cfg.servicenow, client: cfg.servicenow, clock, logger,
+    store: proposals, audit, rulebook, limiter, identities: cfg.servicenow, client: cfg.servicenow, clock, logger,
     ...(cfg.proposalTtlSeconds !== undefined ? { ttlSeconds: cfg.proposalTtlSeconds } : {}),
     ...(cfg.hooks ? { hooks: cfg.hooks } : {}),
   });
@@ -74,7 +77,7 @@ export function createGateway(cfg: GatewayConfig): Gateway {
   });
   const fingerprint = toolFingerprint(tools);
   return {
-    http, pipeline, approval, audit, rulebook, limiter, tools, fingerprint,
+    http, pipeline, approval, proposals, audit, rulebook, limiter, tools, fingerprint,
     async start(port = 0, host = "127.0.0.1") {
       logger.info("tool_list_fingerprint", { sha256: fingerprint, tools: tools.map((t) => t.name), rulebook_version: rulebook.version });
       return http.listen(port, host);

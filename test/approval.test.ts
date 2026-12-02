@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it } from "vitest";
-import type { Proposal } from "../src/approval.js";
 import { PEOPLE, startHarness, type Harness } from "./helpers.js";
 
 const { alice, ben, carla, dmitri, tomas } = PEOPLE;
@@ -106,8 +105,8 @@ describe("approval rules", () => {
     h = await startHarness();
     const id = await askToResolve(h);
     expect((await h.gateway.approval.recordApproval(id, approver(carla), "r")).ok).toBe(true);
-    const store = (h.gateway as unknown as { approval: { deps: { store: { get(i: string): Proposal; put(p: Proposal): void } } } }).approval.deps.store;
-    const p = store.get(id);
+    const store = h.gateway.proposals;
+    const p = store.get(id)!;
     p.payload.close_notes = "Reinstalled the profile!";
     store.put(p);
     expect(await h.gateway.approval.applyApproved(id, "r")).toMatchObject({ ok: false, code: "payload_changed" });
@@ -215,8 +214,8 @@ describe("applying exactly once", () => {
     h = await startHarness();
     const id = await askToResolve(h);
     await h.gateway.approval.recordApproval(id, approver(carla), "r");
-    const store = (h.gateway as unknown as { approval: { deps: { store: { get(i: string): Proposal; put(p: Proposal): void } } } }).approval.deps.store;
-    const p = store.get(id);
+    const store = h.gateway.proposals;
+    const p = store.get(id)!;
     p.status = "applying";
     store.put(p);
     expect((await h.gateway.approval.applyApproved(id, "r")).ok).toBe(true);
