@@ -14,14 +14,57 @@ This project is a gatekeeper that sits between an agent and the company's ticket
 
 If the diary cannot be written, the action does not happen.
 
-### Important: this is a first milestone, and everything is pretend
+### Important: everything here is still pretend
 
-Everything here runs against a **mock** (a stand-in) of ServiceNow, filled with **invented people and invented tickets**. No real company data, no real ServiceNow and no real sign-in server is involved. These parts are later milestones and do not exist yet:
+Everything runs against a **mock** (a stand-in) of ServiceNow, or against a **fake** that speaks ServiceNow's web interface, filled with **invented people and invented tickets**. No real company data, no real ServiceNow and no real sign-in server is involved. **Nothing in milestone 2 has been run against a real ServiceNow instance or a real identity provider.** The code for those connections exists and is tested only against fakes written in this repository, so every assumption about how the real systems behave is still untested. These parts do not exist yet:
 
-* the real ServiceNow connection (including swapping the person's pass for a ServiceNow credential),
 * the web page where a second person approves a pending change,
 * the company sign-in server that issues the passes (the tests make their own passes with a locally created key),
 * a deployment kit, and a database for the counters and the pending approvals (today they live in memory).
+
+## Milestone 2: what it adds
+
+Milestone 2 is the part of the real connection that can be built and tested without a real ServiceNow or a real sign-in server.
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| Real ServiceNow client | `src/servicenow/rest.ts` | Talks to ServiceNow's Table API (`GET`, `POST`, `PATCH` on `/api/now/table/{table}`) with `sysparm_query`, `sysparm_fields`, `sysparm_limit`, `sysparm_offset` and `sysparm_display_value=false`. Each call is made with **that person's own bearer token**, never the gateway's inbound token. Every call has a timeout, writes are never retried, a `429` is honoured (the person's calls are refused until the `Retry-After` wait is over), a redirect is never followed, and `401`, `403` and `404` become typed errors that do not echo the response body. |
+| HTTP fake ServiceNow | `test/fakes/servicenow-http.ts` | Serves the Table API shape on a local port, backed by the mock: the bearer token picks the acting person and the mock's own access rules decide the answer. The seven guarantee tests run a second time through the real client against it (see below). It also has an administrator mode with its own store, used by the seed and check scripts. |
+| Identity broker | `src/identity/` | Turns a signed-in person into a ServiceNow credential, in one of two ways (below). |
+| Seed script | `scripts/seed-servicenow.ts`, `src/ops/` | Builds the test world on an instance through the administrator's Table API, and does nothing for what already exists. `--dry-run` prints the plan. |
+| Go-live check | `scripts/check-instance.ts`, `src/ops/` | Checks an instance before the gateway is pointed at it and prints a table of fixes. |
+| Configuration loader | `src/config.ts`, `src/secretfile.ts` | One typed loader. Plain settings come from the environment; secrets come only from files. |
+
+### How the correlation id travels
+
+The gateway makes up a correlation id for every write (it also appears in the audit log). The REST client sends it in the standard `correlation_id` field of the record being written, in the same request body as the change. The mock stores the id in that same field of the incident row and in its history entry, so the two clients agree. To find a write whose reply was lost, the client asks for the record with that `correlation_id` (as the person who made the write). If a later write to the same record replaced the id, the earlier write cannot be found this way, and the approval's version check then voids the retry rather than writing twice.
+
+ServiceNow has no global counter of writes, so the position of a write in the history (`historySeq`) is `null` against a real instance, and the correlation id is what joins an audit line to the instance's own history. The client can read a position from a history table when one is named in its options. The HTTP fake serves such a table (`sys_audit`, listing each person's own writes), which is how the guarantee that audit and history agree is checked a second time.
+
+### The two ways to act as a person
+
+Both live in `src/identity/` behind the `DownstreamIdentityProvider` interface.
+
+* **Token exchange (RFC 8693)**, `TokenExchangeProvider`. The person's inbound token is sent to the identity provider's token endpoint as the `subject_token`, asking for a token for the ServiceNow resource (`audience`). The result is kept per person until 30 seconds before it expires, and is never given to anyone else: a reply that names a different person is refused. **The inbound token goes only to that token endpoint and never to ServiceNow.** `test/identity.test.ts` checks this by recording every outbound request of a whole run.
+* **Linked accounts**, `LinkedAccountProvider`. Each person links their own ServiceNow account once. The gateway keeps that person's refresh token in a file, encrypted with AES-256-GCM under a 32 byte key read from another file (the person's id is bound into each entry, so a copied entry does not decrypt). It trades the refresh token for a short lived access token at the configured token endpoint, stores a rotated refresh token before using the new access token, refreshes a person once even when calls arrive together, and can **revoke** a link: the local copy goes first, then the identity provider is told.
+
+A credential keeps its token out of JSON, logs and `Object.keys`, so it cannot be printed by accident.
+
+### The seed and check scripts
+
+```
+npm run seed-servicenow -- --instance https://TEST-INSTANCE.service-now.com --admin-token-file /run/secrets/admin.token --dry-run
+npm run seed-servicenow -- --instance https://TEST-INSTANCE.service-now.com --admin-token-file /run/secrets/admin.token
+npm run check-instance -- --instance https://TEST-INSTANCE.service-now.com --admin-token-file /run/secrets/admin.token --people-token-dir /run/secrets/people
+```
+
+The seed creates the six people (plus the gateway's integration account), groups, roles, notes on the access rules an administrator must configure by hand (stored as draft articles that nobody in the test world can read), about 300 incidents, knowledge articles and change requests, all invented and all generated from a seed (`--seed`, `--incidents`). Each row is looked up by its natural key first, so a second run creates nothing and a run after a deletion creates only what is missing. Use it only on a dedicated test instance: it reads whole tables to see what exists.
+
+The check reads people, groups and roles as the administrator, then reads as each person with that person's own token (`<dir>/<user name>.token`). It compares what each person can list with what the mock's access rules say they should see, compares a sample of records field by field, tries a sample of records they must not see, checks that contractors get no contact fields, checks each person's roles and groups, and checks that the gateway's account holds `snc_platform_rest_api_access` and neither `admin` nor `security_admin`. It prints a table of fixes and exits 1 when there is anything to fix. Token files must not be accessible to other users.
+
+### Configuration
+
+`loadConfig()` reads plain settings from the environment and secrets only from files named by `*_FILE` settings. It refuses to start when a required setting is missing, a secret file is missing, empty or the wrong size, a secret file can be accessed by other users (any permission for "other"; group access is allowed because mounted secrets often need it), or a secret is given directly in the environment. It reports every problem together, naming settings and paths and never values. Settings: `GATEWAY_ISSUER`, `GATEWAY_RESOURCE`, `GATEWAY_JWKS_URL`, `GATEWAY_ALLOWED_APPS`, `GATEWAY_AUDIT_KEY_FILE`, optional `GATEWAY_AUDIT_FILE`, `GATEWAY_PUBLIC_URL`, `PORT`, `HOST`; `SERVICENOW_MODE` (`mock` by default, or `rest`); with `rest`: `SERVICENOW_INSTANCE_URL`, `SERVICENOW_IDENTITY` (`token-exchange` or `linked-account`), `IDP_TOKEN_ENDPOINT`, `IDP_CLIENT_ID`, `IDP_CLIENT_SECRET_FILE`, optionally `IDP_CLIENT_AUTH` (`basic` or `post`), `IDP_SCOPE`, `SERVICENOW_TIMEOUT_MS`, `SERVICENOW_WRITE_TIMEOUT_MS`, `SERVICENOW_HISTORY_TABLE`; token exchange also needs `SERVICENOW_AUDIENCE`; linked accounts also need `LINK_KEY_FILE`, `LINK_STORE_FILE` and optionally `IDP_REVOCATION_ENDPOINT`. Every address must be https.
 
 ## Terms used below
 
@@ -45,7 +88,7 @@ Each step is its own module and can be tested alone. A failure at any step stops
 | 2. Rulebook | `src/rulebook.ts`, `rulebook/default.json` | `check(subject, groups, agentApp, action, resource)` returns `allow`, `ask` or `deny` plus the rule id. Deny by default, an explicit deny beats any grant, missing data means deny, and writes may touch listed fields only. |
 | 3. Limits | `src/limits.ts` | Token buckets per person, per agent application, per tool and global, plus a daily cap on changes per person. A refusal says how many seconds to wait. The counters sit behind a store interface (in memory now). The clock can be replaced for tests. |
 | 4. Approval | `src/approval.ts` | An `ask` creates a pending proposal bound to a hash of the exact change, the record id, the record version, the requester and the expiry. Approving is a plain function, **not** an agent tool. The approver must be a different person in an approver group. At apply time a changed hash, version or expiry voids the approval. A proposal is applied exactly once, and a repeat returns the first result. |
-| 5. Act as the person | `src/servicenow/client.ts`, `src/servicenow/mock/` | Calls ServiceNow with an identity for that person through the `DownstreamIdentity` interface. Only the mock exists today. |
+| 5. Act as the person | `src/servicenow/client.ts`, `src/servicenow/mock/` | Calls ServiceNow with an identity for that person through the `DownstreamIdentity` interface. The mock, and the Table API client (`src/servicenow/rest.ts`, not yet run against a real instance), both implement it. |
 | 6. Audit | `src/audit.ts`, `src/auditkey.ts` | One JSONL record per decision. Each record carries the HMAC-SHA256 of the previous line and its own HMAC, under a secret key supplied by configuration (`GATEWAY_AUDIT_KEY_FILE`, a path to a file holding at least 32 bytes as hex or base64; the key is never logged and never baked into an image). `verifyChain()` needs the same key and refuses to run without it. Ids and field names only: no ticket text and no tokens. An intent record is written before acting and a result record after, and both carry a correlation id that is also sent to ServiceNow with the write. If the result record cannot be written the caller is told so (not that it succeeded). |
 
 ### Audit anchor
@@ -89,7 +132,9 @@ npm run typecheck
 npm test
 ```
 
-The tests start and stop the HTTP server in-process on an ephemeral port. The test run supplies a fixed throwaway audit key through `vitest.config.ts`; a real deployment never does. To start a server by hand against the mock, set `GATEWAY_ISSUER`, `GATEWAY_RESOURCE`, `GATEWAY_JWKS_URL`, `GATEWAY_ALLOWED_APPS` (comma separated), `GATEWAY_AUDIT_KEY_FILE` (the audit key file, required) and optionally `GATEWAY_AUDIT_FILE`, `GATEWAY_PUBLIC_URL`, `PORT`, then run `npm start`. The endpoint is `/mcp`.
+The tests start and stop the HTTP server in-process on an ephemeral port. The test run supplies a fixed throwaway audit key through `vitest.config.ts`; a real deployment never does. To start a server by hand against the mock, set `GATEWAY_ISSUER`, `GATEWAY_RESOURCE`, `GATEWAY_JWKS_URL`, `GATEWAY_ALLOWED_APPS` (comma separated), `GATEWAY_AUDIT_KEY_FILE` (the audit key file, required, not readable by other users) and optionally `GATEWAY_AUDIT_FILE`, `GATEWAY_PUBLIC_URL`, `PORT`, then run `npm start`. The endpoint is `/mcp`. The audit key can no longer be given directly in the environment at start-up (see Configuration). Of the two ways to act as a person, only `linked-account` is wired into start-up (see Known limits).
+
+`npm test` runs the suite twice over: every test against the mock (project `mock`), and `test/guarantees.test.ts` again with the gateway talking to the HTTP fake through the REST client (project `rest`, selected by `AAG_BACKEND=rest`). The guarantee tests are not copied or changed: the harness in `test/helpers.ts` picks the backend.
 
 ## What the tests prove
 
@@ -103,7 +148,7 @@ The tests start and stop the HTTP server in-process on an ephemeral port. The te
 6. Every write in the mock history has a matching audit record and every audited write exists in the history. Tampering with or deleting an audit line is detected.
 7. No token or secret string appears in any log, error or audit output of a full run.
 
-Other test files cover each rulebook rule, each mock access rule, each sign-in failure, the approval and limits modules, the audit chain, and interleaved requests from different people.
+Other test files cover each rulebook rule, each mock access rule, each sign-in failure, the approval and limits modules, the audit chain, and interleaved requests from different people. Milestone 2 adds tests for the REST client (`test/rest-client.test.ts`), the identity broker against a fake token endpoint that signs with `jose` (`test/identity.test.ts`), the seed and check scripts against the HTTP fake (`test/ops.test.ts`) and the configuration loader (`test/config.test.ts`).
 
 ## Known limits
 
@@ -114,8 +159,15 @@ Other test files cover each rulebook rule, each mock access rule, each sign-in f
 * Counters, proposals, the failed sign-in counts and the remembered client request ids are in memory and are lost on restart. A retry with a client request id after a restart can therefore write again. A client request id is also not remembered when the first attempt failed before anything was written, or ended in an unknown failure; in that unknown case a retry may write twice.
 * The failed sign-in limit keys on the connection's network address. Behind a proxy or load balancer that is the proxy's address, so all callers share one allowance. The gateway does not trust `X-Forwarded-For`, which a caller could forge.
 * Reading before approval is a point in time check: the record version is compared again at apply time, so a change in between voids the approval.
-* The approver read check uses the mock, where the check is a lookup as the approver. Against a real ServiceNow it depends on the same per-person access rules, which are not built yet. Which groups an approver holds is passed in by the approval surface, which does not exist yet.
-* The audit key is read from a file or an environment variable at start-up. Nothing yet fetches it from a secret manager.
+* The approver read check uses the mock, where the check is a lookup as the approver. Against a real ServiceNow it depends on the same per-person access rules, which the seed documents but cannot create. Which groups an approver holds is passed in by the approval surface, which does not exist yet.
+* The audit key is read from a file at start-up (a secret given directly in the environment is refused). Nothing yet fetches it from a secret manager.
+* **Milestone 2 has never met a real system.** The REST client, the identity broker, the seed and the check were written against the documented shape of ServiceNow's Table API and of RFC 8693 and RFC 7009, and tested only against fakes in this repository. Real instances differ in ways the fakes cannot show: reference fields come back as sys_ids (the check turns known ones back into names), `display_value=false` returns raw state codes, access control is done with ACLs the seed cannot create (it writes notes instead), a few fields the mock invented (`audience` on articles, `caller_phone` and `caller_email` on incidents) do not exist, and rate limits, field names and error bodies may not match.
+* **Token exchange is not wired into the request path.** `TokenExchangeProvider` needs the person's inbound token, and the pipeline deliberately never carries it past the pass check. Handing it over safely (so that it can reach only the token endpoint) is unfinished, so `SERVICENOW_IDENTITY=token-exchange` refuses to start. The approval step has the same need for the approver's token. The test builds this link by hand to prove the rule that matters: across a whole run, the inbound token appears only in requests to the token endpoint.
+* **The linked-account flow has no sign-up page.** Nothing yet sends a person through the identity provider to link their account. `LinkedAccountProvider.link()` stores a refresh token that something else obtained.
+* A person's pause after a `429` and the cached credentials are in memory and are lost on restart. A `429` reaches the caller as a generic failure, without the wait time.
+* The correlation id is stored in the record's `correlation_id` field, so a later write to the same record replaces it; finding a lost write is then not possible and the approval's version check refuses the retry instead of writing twice.
+* The seed reads whole tables to see what exists, so it is for a dedicated test instance only. The check compares a sample of reads, not every read, and cannot see access rules it never exercises.
+* A 5xx answer from ServiceNow puts ServiceNow's own short error message, scrubbed of tokens and cut to 160 characters, in the gateway's log (never in the reply to the caller). Every other error status is mapped without reading the body.
 
 ## Licence
 
