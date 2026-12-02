@@ -1,0 +1,199 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { createLocalJWKSet, exportJWK, generateKeyPair, type JSONWebKeySet, type JWK, SignJWT } from "jose";
+import { FileAuditSink, readRecords, type AuditRecord } from "../src/audit.js";
+import { ManualClock } from "../src/clock.js";
+import { unwrapUntrusted } from "../src/envelope.js";
+import { createGateway, type Gateway } from "../src/gateway.js";
+import type { ApprovalHooks } from "../src/approval.js";
+import type { LimitConfig } from "../src/limits.js";
+import { Logger } from "../src/log.js";
+import { PEOPLE } from "../src/servicenow/mock/fixtures.js";
+import { MockServiceNow } from "../src/servicenow/mock/instance.js";
+
+export const ISSUER = "https://login.example.test/";
+export const RESOURCE = "https://gateway.example.test/mcp";
+export const APP = "agent-helpdesk";
+export const ALLOWED_APPS = ["agent-helpdesk", "agent-readonly"];
+export const START = "2026-12-01T10:00:00.000Z";
+export { PEOPLE };
+
+/** The groups the sign-in server would put in each person's token. */
+export const GROUPS: Record<string, string[]> = {
+  "alice.okafor": ["service-desk-alpha"],
+  "ben.lindqvist": ["service-desk-bravo"],
+  "carla.mendes": ["service-desk-alpha", "hr-case-team", "team-managers"],
+  "dmitri.volkov": ["change-advisory", "security-operations", "change-managers"],
+  "tomas.brandt": ["vendor-desk"],
+  "hana.petrova": [],
+};
+
+export const ALL_PEOPLE = Object.values(PEOPLE);
+
+/** A signing key pair plus its public key set, generated locally for tests. */
+export interface TestKeys {
+  privateKey: CryptoKey;
+  otherPrivateKey: CryptoKey;
+  jwks: JSONWebKeySet;
+  kid: string;
+}
+
+let cached: Promise<TestKeys> | undefined;
+
+/** Generates (once) the key pair used to sign test tokens, and a second pair that is not in the key set. */
+export function testKeys(): Promise<TestKeys> {
+  cached ??= (async () => {
+    const good = await generateKeyPair("ES256");
+    const other = await generateKeyPair("ES256");
+    const jwk: JWK = { ...(await exportJWK(good.publicKey)), kid: "test-key-1", alg: "ES256", use: "sig" };
+    return { privateKey: good.privateKey as CryptoKey, otherPrivateKey: other.privateKey as CryptoKey, jwks: { keys: [jwk] }, kid: "test-key-1" };
+  })();
+  return cached;
+}
+
+export interface TokenOptions {
+  sub?: string;
+  groups?: string[];
+  azp?: string | null;
+  scope?: string;
+  iss?: string;
+  aud?: string;
+  /** Seconds from the clock's start until expiry. */
+  expiresIn?: number;
+  signWithOtherKey?: boolean;
+  extra?: Record<string, unknown>;
+}
+
+/** Signs a token for a person the way a company sign-in server would. */
+export async function signToken(clock: ManualClock, o: TokenOptions = {}): Promise<string> {
+  const keys = await testKeys();
+  const sub = o.sub ?? PEOPLE.alice;
+  const nowSec = Math.floor(clock.now() / 1000);
+  const claims: Record<string, unknown> = { groups: o.groups ?? GROUPS[sub] ?? [], scope: o.scope ?? "servicenow.read servicenow.write", ...o.extra };
+  if (o.azp !== null) claims.azp = o.azp ?? APP;
+  return new SignJWT(claims)
+    .setProtectedHeader({ alg: "ES256", kid: keys.kid })
+    .setSubject(sub)
+    .setIssuer(o.iss ?? ISSUER)
+    .setAudience(o.aud ?? RESOURCE)
+    .setIssuedAt(nowSec)
+    .setExpirationTime(nowSec + (o.expiresIn ?? 3600))
+    .sign(o.signWithOtherKey ? keys.otherPrivateKey : keys.privateKey);
+}
+
+export interface Reply {
+  isError: boolean;
+  /** The gateway's own facts. */
+  meta: Record<string, unknown>;
+  /** The record text, unwrapped from the untrusted envelope. */
+  data: unknown;
+  /** Every text block, joined, for leak scans. */
+  allText: string;
+}
+
+export interface HarnessOptions {
+  limits?: Partial<LimitConfig>;
+  hooks?: ApprovalHooks;
+  proposalTtlSeconds?: number;
+  failAudit?: { value: boolean };
+}
+
+/** A whole gateway on an ephemeral port, with a mock ServiceNow, a file audit log and captured logs. */
+export interface Harness {
+  clock: ManualClock;
+  mock: MockServiceNow;
+  gateway: Gateway;
+  url: string;
+  auditPath: string;
+  logs: string[];
+  token(person: string, over?: TokenOptions): Promise<string>;
+  /** Calls one tool as a person over real HTTP and the MCP client. */
+  call(person: string, tool: string, args?: Record<string, unknown>): Promise<Reply>;
+  /** Sends a raw JSON-RPC request with an optional bearer token. */
+  raw(token: string | undefined, body: unknown, method?: string): Promise<{ status: number; headers: Headers; text: string }>;
+  records(): Promise<AuditRecord[]>;
+  close(): Promise<void>;
+}
+
+const BIG: LimitConfig = {
+  person: { capacity: 10_000, refillPerSecond: 1000 },
+  app: { capacity: 10_000, refillPerSecond: 1000 },
+  tool: { capacity: 10_000, refillPerSecond: 1000 },
+  global: { capacity: 10_000, refillPerSecond: 1000 },
+  dailyChangesPerPerson: 1000,
+};
+
+/** Starts a full gateway for a test. Always call close() afterwards. */
+export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> {
+  const keys = await testKeys();
+  const clock = new ManualClock(START);
+  const mock = new MockServiceNow(clock);
+  const dir = mkdtempSync(join(tmpdir(), "aag-"));
+  const sink = new FileAuditSink(join(dir, "audit.jsonl"));
+  const logs: string[] = [];
+  const auditSink = opts.failAudit
+    ? { append: async (l: string) => { if (opts.failAudit!.value) throw new Error("audit disk unavailable"); await sink.append(l); }, readAll: () => sink.readAll() }
+    : sink;
+  const gateway = createGateway({
+    issuer: ISSUER, resource: RESOURCE, allowedAgentApps: ALLOWED_APPS, keys: createLocalJWKSet(keys.jwks),
+    auditSink, servicenow: mock, clock, logger: new Logger((l) => logs.push(l)),
+    limits: { ...BIG, ...opts.limits },
+    ...(opts.hooks ? { hooks: opts.hooks } : {}),
+    ...(opts.proposalTtlSeconds !== undefined ? { proposalTtlSeconds: opts.proposalTtlSeconds } : {}),
+  });
+  const { url } = await gateway.start(0);
+  const clients = new Map<string, Client>();
+
+  const token = (person: string, over: TokenOptions = {}) => signToken(clock, { sub: person, ...over });
+
+  async function clientFor(person: string): Promise<Client> {
+    const existing = clients.get(person);
+    if (existing) return existing;
+    const transport = new StreamableHTTPClientTransport(new URL(`${url}/mcp`), { requestInit: { headers: { Authorization: `Bearer ${await token(person, { expiresIn: 3 * 86400 })}` } } });
+    const client = new Client({ name: "test-agent", version: "0" });
+    await client.connect(transport);
+    clients.set(person, client);
+    return client;
+  }
+
+  return {
+    clock, mock, gateway, url, auditPath: sink.path, logs, token,
+    async call(person, tool, args = {}) {
+      const client = await clientFor(person);
+      const res = await client.callTool({ name: tool, arguments: args });
+      const blocks = (res.content as Array<{ type: string; text?: string }>).filter((b) => b.type === "text").map((b) => b.text ?? "");
+      const meta = JSON.parse(blocks[0] ?? "{}") as Record<string, unknown>;
+      const envelope = blocks[1];
+      return { isError: res.isError === true, meta, data: envelope ? unwrapUntrusted(envelope) : undefined, allText: blocks.join("\n") };
+    },
+    async raw(tok, body, method = "POST") {
+      const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "application/json, text/event-stream" };
+      if (tok) headers.Authorization = `Bearer ${tok}`;
+      const r = await fetch(`${url}/mcp`, { method, headers, ...(method === "POST" ? { body: JSON.stringify(body) } : {}) });
+      return { status: r.status, headers: r.headers, text: await r.text() };
+    },
+    records: () => readRecords(sink),
+    async close() {
+      for (const c of clients.values()) await c.close().catch(() => undefined);
+      await gateway.stop();
+      rmSync(dir, { recursive: true, force: true });
+    },
+  };
+}
+
+/** A JSON-RPC tools/call body for raw requests. */
+export function toolCallBody(name: string, args: Record<string, unknown> = {}, id = 1): unknown {
+  return { jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } };
+}
+
+/** Calls a tool with an exact token over raw HTTP and parses the reply like Harness.call does. */
+export async function callWithToken(h: Harness, token: string, tool: string, args: Record<string, unknown> = {}): Promise<Reply & { status: number }> {
+  const r = await h.raw(token, toolCallBody(tool, args));
+  if (r.status !== 200) return { status: r.status, isError: true, meta: {}, data: undefined, allText: r.text };
+  const result = (JSON.parse(r.text) as { result: { content: Array<{ text: string }>; isError?: boolean } }).result;
+  const blocks = result.content.map((b) => b.text);
+  return { status: r.status, isError: result.isError === true, meta: JSON.parse(blocks[0] ?? "{}") as Record<string, unknown>, data: blocks[1] ? unwrapUntrusted(blocks[1]) : undefined, allText: blocks.join("\n") };
+}
