@@ -1,0 +1,179 @@
+import { randomUUID } from "node:crypto";
+import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import type { AuditLog } from "./audit.js";
+import { describeError, type Logger } from "./log.js";
+import { buildMcpServer } from "./mcp.js";
+import { bearerFrom, type PassChecker, type PassFailure } from "./passcheck.js";
+import type { Pipeline } from "./pipeline.js";
+import { SCOPE_READ, SCOPE_WRITE, type ToolDef } from "./tools.js";
+import type { CallerIdentity } from "./types.js";
+
+export interface HttpConfig {
+  /** This gateway's resource id; also the `resource` in the protected resource metadata. */
+  resource: string;
+  /** The sign-in server clients should use. */
+  issuer: string;
+  /** Public base URL used in WWW-Authenticate. Defaults to the listening address. */
+  publicBaseUrl?: string;
+}
+
+export interface HttpDeps {
+  config: HttpConfig;
+  pass: PassChecker;
+  pipeline: Pipeline;
+  tools: ToolDef[];
+  audit: AuditLog;
+  logger: Logger;
+}
+
+const DESCRIPTIONS: Record<PassFailure, string> = {
+  missing_token: "",
+  malformed_token: "The token could not be read.",
+  bad_signature: "The token signature is not valid.",
+  bad_algorithm: "The token signing algorithm is not accepted.",
+  wrong_issuer: "The token was issued by an issuer this gateway does not trust.",
+  wrong_audience: "The token was not issued for this gateway.",
+  expired: "The token has expired.",
+  not_yet_valid: "The token is not valid yet.",
+  missing_subject: "The token does not name a person.",
+  no_agent_app: "The token does not name the agent application.",
+  unknown_agent_app: "This agent application is not on the allowed list.",
+};
+
+const MAX_BODY = 1024 * 1024;
+
+/** The HTTP front door: protected resource metadata, the pass check on every request, scope checks, then MCP. */
+export class GatewayHttp {
+  private server: HttpServer | undefined;
+  private baseUrl: string | undefined;
+
+  constructor(private readonly deps: HttpDeps) {}
+
+  /** Starts listening (port 0 picks a free one) and returns the base URL. */
+  async listen(port = 0, host = "127.0.0.1"): Promise<{ port: number; url: string }> {
+    const server = createServer((req, res) => { void this.handle(req, res); });
+    this.server = server;
+    await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(port, host, resolve); });
+    const addr = server.address() as AddressInfo;
+    this.baseUrl = this.deps.config.publicBaseUrl ?? `http://${host}:${addr.port}`;
+    return { port: addr.port, url: `http://${host}:${addr.port}` };
+  }
+
+  /** Stops listening and drops open connections. */
+  async close(): Promise<void> {
+    const s = this.server;
+    if (!s) return;
+    this.server = undefined;
+    await new Promise<void>((resolve) => { s.close(() => resolve()); s.closeAllConnections(); });
+  }
+
+  /** The URL of the protected resource metadata document. */
+  get metadataUrl(): string {
+    return `${this.baseUrl ?? ""}/.well-known/oauth-protected-resource`;
+  }
+
+  private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const d = this.deps;
+    try {
+      const path = (req.url ?? "/").split("?")[0] ?? "/";
+      if (path === "/.well-known/oauth-protected-resource" || path === "/.well-known/oauth-protected-resource/mcp") {
+        if (req.method !== "GET") return send(res, 405, { error: "method_not_allowed" }, { Allow: "GET" });
+        return send(res, 200, {
+          resource: d.config.resource,
+          authorization_servers: [d.config.issuer],
+          scopes_supported: [SCOPE_READ, SCOPE_WRITE],
+          bearer_methods_supported: ["header"],
+          resource_name: "Agent Access Gateway for ServiceNow",
+        });
+      }
+      if (path !== "/mcp") return send(res, 404, { error: "not_found" });
+
+      const requestId = randomUUID().replaceAll("-", "").slice(0, 16);
+      const pass = await d.pass.verify(bearerFrom(req.headers.authorization));
+      if (!pass.ok) {
+        try {
+          await d.audit.record({ stage: "signin", requestId, subject: pass.subject, tool: null, verdict: "deny", ruleId: `pass.${pass.failure}` });
+        } catch (e) {
+          d.logger.error("audit_unavailable", { requestId, error: describeError(e) });
+        }
+        const desc = DESCRIPTIONS[pass.failure];
+        const challenge = pass.failure === "missing_token"
+          ? `Bearer resource_metadata="${this.metadataUrl}"`
+          : `Bearer error="invalid_token", error_description="${desc}", resource_metadata="${this.metadataUrl}"`;
+        return send(res, 401, { error: pass.failure === "missing_token" ? "unauthorized" : "invalid_token", error_description: desc || "A bearer token is required." }, { "WWW-Authenticate": challenge });
+      }
+      // The raw token is not needed past this point: take it off the request so nothing downstream can see or forward it.
+      delete req.headers.authorization;
+      const caller = pass.identity;
+
+      if (req.method !== "POST") return send(res, 405, { error: "method_not_allowed" }, { Allow: "POST" });
+
+      let body: unknown;
+      try {
+        body = JSON.parse(await readBody(req));
+      } catch {
+        await this.auditDeny(requestId, caller, null, "input.malformed_request");
+        return send(res, 400, { jsonrpc: "2.0", error: { code: -32700, message: "Parse error" }, id: null });
+      }
+
+      const missing = this.missingScope(caller, body);
+      if (missing) {
+        await this.auditDeny(requestId, caller, missing.tool, "pass.insufficient_scope", missing.scope);
+        return send(res, 403, { error: "insufficient_scope", error_description: `The token needs the ${missing.scope} scope.` }, {
+          "WWW-Authenticate": `Bearer error="insufficient_scope", scope="${missing.scope}", resource_metadata="${this.metadataUrl}"`,
+        });
+      }
+
+      const mcp = buildMcpServer(d.pipeline, d.tools, caller, requestId);
+      const transport = new StreamableHTTPServerTransport({ enableJsonResponse: true });
+      res.on("close", () => { void transport.close(); void mcp.close(); });
+      await mcp.connect(transport);
+      await transport.handleRequest(req, res, body);
+    } catch (e) {
+      d.logger.error("http_failed", { error: describeError(e) });
+      if (!res.headersSent) send(res, 500, { error: "server_error" });
+    }
+  }
+
+  /** Finds the scope a request needs that the caller lacks, if any. */
+  private missingScope(caller: CallerIdentity, body: unknown): { scope: string; tool: string | null } | undefined {
+    if (!caller.scopes.includes(SCOPE_READ)) return { scope: SCOPE_READ, tool: null };
+    const messages = Array.isArray(body) ? body : [body];
+    for (const m of messages) {
+      const msg = m as { method?: unknown; params?: { name?: unknown } };
+      if (msg?.method !== "tools/call" || typeof msg.params?.name !== "string") continue;
+      const tool = this.deps.tools.find((t) => t.name === msg.params!.name);
+      if (tool?.kind === "write" && !caller.scopes.includes(SCOPE_WRITE)) return { scope: SCOPE_WRITE, tool: tool.name };
+    }
+    return undefined;
+  }
+
+  private async auditDeny(requestId: string, caller: CallerIdentity, tool: string | null, ruleId: string, detail?: string): Promise<void> {
+    try {
+      await this.deps.audit.record({ stage: "decision", requestId, subject: caller.subject, agentApp: caller.agentApp, tool, verdict: "deny", ruleId, ...(detail ? { detail } : {}) });
+    } catch (e) {
+      this.deps.logger.error("audit_unavailable", { requestId, error: describeError(e) });
+    }
+  }
+}
+
+/** Reads a request body as text, refusing anything over one megabyte. */
+async function readBody(req: IncomingMessage): Promise<string> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const c of req) {
+    const b = c as Buffer;
+    size += b.length;
+    if (size > MAX_BODY) throw new Error("body too large");
+    chunks.push(b);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+/** Sends a JSON response. */
+function send(res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}): void {
+  res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store", ...headers });
+  res.end(JSON.stringify(body));
+}

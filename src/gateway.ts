@@ -1,0 +1,84 @@
+import { fileURLToPath } from "node:url";
+import type { JWTVerifyGetKey } from "jose";
+import { ApprovalService, type ApprovalHooks, MemoryProposalStore, type ProposalStore } from "./approval.js";
+import { AuditLog, type AuditSink } from "./audit.js";
+import { type Clock, systemClock } from "./clock.js";
+import { GatewayHttp } from "./http.js";
+import { DEFAULT_LIMITS, type LimitConfig, Limiter, type LimitStore, MemoryLimitStore } from "./limits.js";
+import { Logger } from "./log.js";
+import { PassChecker } from "./passcheck.js";
+import { Pipeline } from "./pipeline.js";
+import { loadRulebook, type Rulebook } from "./rulebook.js";
+import type { DownstreamIdentity, ServiceNowClient } from "./servicenow/client.js";
+import { buildTools, toolFingerprint, type ToolDef } from "./tools.js";
+
+export interface GatewayConfig {
+  issuer: string;
+  /** This gateway's resource id; tokens must be issued for exactly this audience. */
+  resource: string;
+  allowedAgentApps: string[];
+  keys: JWTVerifyGetKey;
+  auditSink: AuditSink;
+  /** The system of record and how to act as a person in it. The mock is the only backend for now. */
+  servicenow: ServiceNowClient & DownstreamIdentity;
+  rulebookPath?: string;
+  limits?: LimitConfig;
+  limitStore?: LimitStore;
+  proposalStore?: ProposalStore;
+  proposalTtlSeconds?: number;
+  clock?: Clock;
+  logger?: Logger;
+  hooks?: ApprovalHooks;
+  publicBaseUrl?: string;
+}
+
+export interface Gateway {
+  http: GatewayHttp;
+  pipeline: Pipeline;
+  approval: ApprovalService;
+  audit: AuditLog;
+  rulebook: Rulebook;
+  limiter: Limiter;
+  tools: ToolDef[];
+  /** SHA-256 over the tool list; also logged by start(). */
+  fingerprint: string;
+  /** Starts the HTTP server and logs the tool-list fingerprint. */
+  start(port?: number, host?: string): Promise<{ port: number; url: string }>;
+  /** Stops the HTTP server. */
+  stop(): Promise<void>;
+}
+
+/** The rulebook that ships with the gateway. */
+export function defaultRulebookPath(): string {
+  return fileURLToPath(new URL("../rulebook/default.json", import.meta.url));
+}
+
+/** Wires every step of the pipeline together from one configuration. */
+export function createGateway(cfg: GatewayConfig): Gateway {
+  const clock = cfg.clock ?? systemClock;
+  const logger = cfg.logger ?? new Logger();
+  const rulebook = loadRulebook(cfg.rulebookPath ?? defaultRulebookPath());
+  const limiter = new Limiter(cfg.limitStore ?? new MemoryLimitStore(), clock, cfg.limits ?? DEFAULT_LIMITS);
+  const audit = new AuditLog(cfg.auditSink, clock);
+  const tools = buildTools();
+  const approval = new ApprovalService({
+    store: cfg.proposalStore ?? new MemoryProposalStore(), audit, rulebook, limiter, identities: cfg.servicenow, client: cfg.servicenow, clock, logger,
+    ...(cfg.proposalTtlSeconds !== undefined ? { ttlSeconds: cfg.proposalTtlSeconds } : {}),
+    ...(cfg.hooks ? { hooks: cfg.hooks } : {}),
+  });
+  const pipeline = new Pipeline({ tools, rulebook, limiter, audit, approval, client: cfg.servicenow, identities: cfg.servicenow, logger });
+  const pass = new PassChecker({ issuer: cfg.issuer, resource: cfg.resource, keys: cfg.keys, allowedAgentApps: cfg.allowedAgentApps }, clock);
+  const http = new GatewayHttp({
+    config: { resource: cfg.resource, issuer: cfg.issuer, ...(cfg.publicBaseUrl ? { publicBaseUrl: cfg.publicBaseUrl } : {}) },
+    pass, pipeline, tools, audit, logger,
+  });
+  const fingerprint = toolFingerprint(tools);
+  return {
+    http, pipeline, approval, audit, rulebook, limiter, tools, fingerprint,
+    async start(port = 0, host = "127.0.0.1") {
+      logger.info("tool_list_fingerprint", { sha256: fingerprint, tools: tools.map((t) => t.name), rulebook_version: rulebook.version });
+      return http.listen(port, host);
+    },
+    stop: () => http.close(),
+  };
+}

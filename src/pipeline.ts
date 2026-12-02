@@ -1,0 +1,128 @@
+import type { ApprovalService } from "./approval.js";
+import type { AuditLog, AuditInput } from "./audit.js";
+import type { Limiter } from "./limits.js";
+import { describeError, type Logger } from "./log.js";
+import type { Rulebook } from "./rulebook.js";
+import { type DownstreamIdentity, type ServiceNowClient, ServiceNowError } from "./servicenow/client.js";
+import { type ToolDef, SCOPE_READ, SCOPE_WRITE } from "./tools.js";
+import type { CallerIdentity, RuleDecision } from "./types.js";
+
+/** What the pipeline hands back to the transport. `meta` is gateway-written; `untrusted` is record text. */
+export interface ToolOutcome {
+  ok: boolean;
+  meta: Record<string, unknown>;
+  untrusted?: unknown;
+}
+
+export interface PipelineDeps {
+  tools: ToolDef[];
+  rulebook: Rulebook;
+  limiter: Limiter;
+  audit: AuditLog;
+  approval: ApprovalService;
+  client: ServiceNowClient;
+  identities: DownstreamIdentity;
+  logger: Logger;
+}
+
+const GENERIC_STATUS_MESSAGE: Record<number, string> = {
+  400: "ServiceNow rejected the request as invalid.",
+  401: "ServiceNow does not know you.",
+  403: "ServiceNow does not let you do that.",
+  404: "No such record, or you are not allowed to see it.",
+};
+
+/**
+ * The per-call pipeline after sign-in: rulebook, limits, audit intent, act as the person, audit result.
+ * Any failure at a step stops the call and is recorded. Nothing here ever sees the inbound token.
+ */
+export class Pipeline {
+  private readonly byName = new Map<string, ToolDef>();
+
+  constructor(private readonly deps: PipelineDeps) {
+    for (const t of deps.tools) this.byName.set(t.name, t);
+  }
+
+  /** Runs one tool call for a verified caller and returns what to tell them. */
+  async call(caller: CallerIdentity, requestId: string, toolName: string, rawArgs: unknown): Promise<ToolOutcome> {
+    const d = this.deps;
+    const base = { requestId, subject: caller.subject, agentApp: caller.agentApp, tool: toolName } as const;
+    const stop = async (extra: Omit<AuditInput, "stage" | "requestId">, meta: Record<string, unknown>): Promise<ToolOutcome> => {
+      try {
+        await d.audit.record({ ...base, stage: "decision", verdict: "deny", rulebookVersion: d.rulebook.version, ...extra });
+      } catch (e) {
+        d.logger.error("audit_unavailable", { requestId, error: describeError(e) });
+      }
+      return { ok: false, meta: { verdict: "deny", ...meta } };
+    };
+
+    const tool = this.byName.get(toolName);
+    if (!tool) return stop({ ruleId: "tool.unknown" }, { rule: "tool.unknown", message: "There is no such tool." });
+
+    const parsed = tool.schema.safeParse(rawArgs ?? {});
+    if (!parsed.success) return stop({ ruleId: "input.invalid" }, { rule: "input.invalid", message: "The arguments are not valid for this tool.", problems: parsed.error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`).slice(0, 5) });
+    const args = parsed.data as Record<string, unknown>;
+
+    const needed = tool.kind === "write" ? SCOPE_WRITE : SCOPE_READ;
+    if (!caller.scopes.includes(needed)) return stop({ ruleId: "pass.insufficient_scope", detail: needed }, { rule: "pass.insufficient_scope", message: `The token needs the ${needed} scope.` });
+
+    const plan = tool.plan(args);
+    const recordId = plan.recordId ?? null;
+    const decision = d.rulebook.check({
+      subject: caller.subject, groups: caller.groups, agentApp: caller.agentApp, action: plan.action,
+      resource: { table: plan.table, ...(plan.scope ? { scope: plan.scope } : {}), ...(plan.recordId ? { recordId: plan.recordId } : {}), ...(plan.changes ? { changes: plan.changes } : {}) },
+    });
+    const common = { action: plan.action, table: plan.table, recordId, ruleId: decision.ruleId, rulebookVersion: decision.rulebookVersion };
+    if (decision.verdict === "deny") return stop(common, { rule: decision.ruleId, message: `The rulebook does not allow this (${decision.reason ?? "deny"}).` });
+
+    const lim = d.limiter.checkRequest({ subject: caller.subject, agentApp: caller.agentApp, tool: toolName });
+    if (!lim.ok) return stop({ ...common, ruleId: `limit.${lim.limit}`, detail: `retry_after_${lim.retryAfterSeconds}s` }, { rule: `limit.${lim.limit}`, message: `Too many requests. Try again in ${lim.retryAfterSeconds} seconds.`, retry_after_seconds: lim.retryAfterSeconds });
+    if (decision.verdict === "allow" && decision.countsAgainstCap) {
+      const cap = d.limiter.consumeChange(caller.subject);
+      if (!cap.ok) return stop({ ...common, ruleId: "limit.daily_changes", detail: `retry_after_${cap.retryAfterSeconds}s` }, { rule: "limit.daily_changes", message: `The daily limit on changes is used up. Try again in ${cap.retryAfterSeconds} seconds.`, retry_after_seconds: cap.retryAfterSeconds });
+    }
+
+    // Fail closed: the intent must be on record before anything is read or written as the person.
+    try {
+      await d.audit.record({ ...base, ...common, stage: "intent", verdict: decision.verdict });
+    } catch (e) {
+      d.logger.error("audit_unavailable", { requestId, error: describeError(e) });
+      return { ok: false, meta: { verdict: "deny", rule: "audit.unavailable", message: "The audit log is unavailable, so nothing was done." } };
+    }
+
+    let outcome: ToolOutcome;
+    let result: Omit<AuditInput, "stage" | "requestId"> = { ...common, verdict: decision.verdict };
+    try {
+      const who = await d.identities.forSubject(caller.subject);
+      if (decision.verdict === "ask") {
+        const { proposal, reused } = await d.approval.propose({ requester: caller, action: plan.action, table: plan.table, recordId: plan.recordId ?? "", payload: plan.changes ?? {}, ruleId: decision.ruleId, countsAgainstCap: decision.countsAgainstCap === true });
+        result = { ...result, recordId: proposal.recordId, proposalId: proposal.id, downstreamStatus: 200, detail: reused ? "proposal.reused" : "proposal.created" };
+        outcome = { ok: true, meta: { verdict: "ask", rule: decision.ruleId, status: "pending_approval", proposal_id: proposal.id, expires_at: new Date(proposal.expiresAt).toISOString(), message: "This change needs another person's approval. Nothing has been changed yet." } };
+      } else if (plan.write) {
+        const w = plan.write === "create" ? await d.client.create(who, plan.table, plan.changes ?? {}) : await d.client.update(who, plan.table, plan.recordId ?? "", plan.changes ?? {});
+        result = { ...result, recordId: w.record.sys_id ?? recordId, downstreamStatus: 200, writeSeq: w.historySeq, detail: "written" };
+        outcome = { ok: true, meta: { verdict: "allow", rule: decision.ruleId, status: "done", number: w.record.number ?? null }, untrusted: { record: w.record } };
+      } else {
+        const r = await tool.run!({ client: d.client, who, caller, rulebook: d.rulebook }, args, plan, decision as RuleDecision);
+        result = { ...result, downstreamStatus: 200, detail: "read" };
+        outcome = { ok: true, meta: { verdict: "allow", rule: decision.ruleId, ...r.meta }, ...(r.untrusted !== undefined ? { untrusted: r.untrusted } : {}) };
+      }
+    } catch (e) {
+      if (e instanceof ServiceNowError) {
+        result = { ...result, downstreamStatus: e.status, detail: "downstream.error" };
+        outcome = { ok: false, meta: { verdict: decision.verdict, rule: decision.ruleId, status: "refused_by_servicenow", downstream_status: e.status, message: GENERIC_STATUS_MESSAGE[e.status] ?? "ServiceNow could not do that." } };
+      } else {
+        d.logger.error("tool_failed", { requestId, tool: toolName, error: describeError(e) });
+        result = { ...result, downstreamStatus: 500, detail: "gateway.error" };
+        outcome = { ok: false, meta: { verdict: decision.verdict, rule: decision.ruleId, status: "failed", message: "The gateway could not complete the request." } };
+      }
+    }
+    try {
+      await d.audit.record({ ...base, ...result, stage: "result" });
+    } catch (e) {
+      // The action may already have happened and cannot be undone; the intent record is still on the chain.
+      d.logger.error("audit_result_unavailable", { requestId, error: describeError(e) });
+    }
+    return outcome;
+  }
+}
