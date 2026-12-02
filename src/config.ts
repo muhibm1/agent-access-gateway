@@ -1,0 +1,172 @@
+import { parseAuditKey } from "./auditkey.js";
+import { ConfigError, decodeKey, readSecretFile } from "./secretfile.js";
+
+export { ConfigError } from "./secretfile.js";
+
+/** How the gateway gets a ServiceNow credential for each person. */
+export type IdentitySettings =
+  | {
+      kind: "token-exchange";
+      tokenEndpoint: string;
+      clientId: string;
+      /** Read from a file. */
+      clientSecret: string;
+      clientAuth: "basic" | "post";
+      /** The ServiceNow resource the exchanged token is for. */
+      audience: string;
+      scope?: string;
+    }
+  | {
+      kind: "linked-account";
+      tokenEndpoint: string;
+      revocationEndpoint?: string;
+      clientId: string;
+      clientSecret: string;
+      clientAuth: "basic" | "post";
+      /** The 32 byte key that encrypts the stored refresh tokens, read from a file. */
+      linkKey: Buffer;
+      /** The file where the encrypted refresh tokens are kept. */
+      linkStoreFile: string;
+      scope?: string;
+    };
+
+export type ServiceNowSettings =
+  | { mode: "mock" }
+  | { mode: "rest"; instanceUrl: string; timeoutMs: number; writeTimeoutMs: number; historyTable?: string; identity: IdentitySettings };
+
+/** Everything the gateway needs to start, typed. */
+export interface GatewaySettings {
+  issuer: string;
+  /** This gateway's resource id. */
+  resource: string;
+  jwksUrl: string;
+  allowedApps: string[];
+  publicUrl?: string;
+  port: number;
+  host: string;
+  auditFile: string;
+  /** The audit chain key, read from a file. */
+  auditKey: Buffer;
+  servicenow: ServiceNowSettings;
+}
+
+/** Secrets that must never be given as plain environment variables; each has a *_FILE setting instead. */
+const INLINE_SECRETS = ["GATEWAY_AUDIT_KEY", "IDP_CLIENT_SECRET", "LINK_KEY", "SERVICENOW_ADMIN_TOKEN", "SERVICENOW_CLIENT_SECRET"];
+
+/** Collects every problem found, so one run of the loader reports them all. */
+class Reader {
+  readonly problems: string[] = [];
+
+  constructor(private readonly env: NodeJS.ProcessEnv) {}
+
+  /** A required setting. */
+  req(name: string): string {
+    const v = this.env[name]?.trim();
+    if (!v) { this.problems.push(`${name} is required.`); return ""; }
+    return v;
+  }
+
+  /** An optional setting. */
+  opt(name: string): string | undefined {
+    const v = this.env[name]?.trim();
+    return v ? v : undefined;
+  }
+
+  /** A whole number within a range, with a default. */
+  int(name: string, dflt: number, min: number, max: number): number {
+    const v = this.opt(name);
+    if (v === undefined) return dflt;
+    if (!/^\d{1,9}$/.test(v) || Number(v) < min || Number(v) > max) { this.problems.push(`${name} must be a whole number from ${min} to ${max}.`); return dflt; }
+    return Number(v);
+  }
+
+  /** An https address with no credentials in it. */
+  https(name: string, value: string): string {
+    if (!value) return value;
+    try {
+      const u = new URL(value);
+      if (u.protocol !== "https:") this.problems.push(`${name} must be an https address.`);
+      else if (u.username || u.password) this.problems.push(`${name} must not carry credentials in the address.`);
+    } catch {
+      this.problems.push(`${name} is not a valid address.`);
+    }
+    return value;
+  }
+
+  /** The content of the secret file named by NAME_FILE, or an empty value after noting the problem. */
+  secret(name: string): string {
+    const setting = `${name}_FILE`;
+    const path = this.opt(setting);
+    if (!path) { this.problems.push(`${setting} is required: name a file that holds the secret.`); return ""; }
+    try {
+      return readSecretFile(path, setting);
+    } catch (e) {
+      this.problems.push(e instanceof ConfigError ? e.message : `${setting}: the secret file cannot be read.`);
+      return "";
+    }
+  }
+
+  /** Runs a check that throws a ConfigError and turns the failure into a noted problem. */
+  attempt<T>(fallback: T, f: () => T): T {
+    try { return f(); } catch (e) {
+      this.problems.push(e instanceof Error ? e.message : "A setting is not valid.");
+      return fallback;
+    }
+  }
+}
+
+/**
+ * Reads every setting from the environment and mounted secret files into one typed object. Plain settings come from
+ * the environment; secrets come only from files named by *_FILE settings, and a secret given directly in the
+ * environment is refused. A missing or unreadable secret file, a file anyone else on the machine can access (any
+ * permission for "other" users), a key of the wrong size and any missing required setting stop the start. All problems found are
+ * reported together. Error messages name settings and paths, never secret values.
+ */
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewaySettings {
+  const r = new Reader(env);
+  for (const name of INLINE_SECRETS) {
+    if (env[name]) r.problems.push(`${name} is set in the environment. Secrets are read only from files: use ${name}_FILE and mount the secret as a file.`);
+  }
+  const issuer = r.https("GATEWAY_ISSUER", r.req("GATEWAY_ISSUER"));
+  const resource = r.req("GATEWAY_RESOURCE");
+  const jwksUrl = r.https("GATEWAY_JWKS_URL", r.req("GATEWAY_JWKS_URL"));
+  const allowedApps = r.req("GATEWAY_ALLOWED_APPS").split(",").map((s) => s.trim()).filter(Boolean);
+  const publicUrl = r.opt("GATEWAY_PUBLIC_URL");
+  const port = r.int("PORT", 8787, 1, 65535);
+  const host = r.opt("HOST") ?? "127.0.0.1";
+  const auditFile = r.opt("GATEWAY_AUDIT_FILE") ?? "audit/audit.jsonl";
+  const auditKey = r.attempt(Buffer.alloc(0), () => { const t = r.secret("GATEWAY_AUDIT_KEY"); return t ? parseAuditKey(t) : Buffer.alloc(0); });
+
+  const mode = r.opt("SERVICENOW_MODE") ?? "mock";
+  let servicenow: ServiceNowSettings = { mode: "mock" };
+  if (mode !== "mock" && mode !== "rest") r.problems.push("SERVICENOW_MODE must be mock or rest.");
+  if (mode === "rest") {
+    const instanceUrl = r.https("SERVICENOW_INSTANCE_URL", r.req("SERVICENOW_INSTANCE_URL"));
+    const timeoutMs = r.int("SERVICENOW_TIMEOUT_MS", 10_000, 100, 120_000);
+    const writeTimeoutMs = r.int("SERVICENOW_WRITE_TIMEOUT_MS", 15_000, 100, 120_000);
+    const historyTable = r.opt("SERVICENOW_HISTORY_TABLE");
+    if (historyTable !== undefined && !/^[a-z][a-z0-9_]{0,79}$/.test(historyTable)) r.problems.push("SERVICENOW_HISTORY_TABLE is not a valid table name.");
+    const kind = r.req("SERVICENOW_IDENTITY");
+    const clientAuth = (r.opt("IDP_CLIENT_AUTH") ?? "basic") as "basic" | "post";
+    if (clientAuth !== "basic" && clientAuth !== "post") r.problems.push("IDP_CLIENT_AUTH must be basic or post.");
+    const tokenEndpoint = r.https("IDP_TOKEN_ENDPOINT", r.req("IDP_TOKEN_ENDPOINT"));
+    const clientId = r.req("IDP_CLIENT_ID");
+    const clientSecret = r.secret("IDP_CLIENT_SECRET");
+    const scope = r.opt("IDP_SCOPE");
+    let identity: IdentitySettings | undefined;
+    if (kind === "token-exchange") {
+      identity = { kind, tokenEndpoint, clientId, clientSecret, clientAuth, audience: r.req("SERVICENOW_AUDIENCE"), ...(scope ? { scope } : {}) };
+    } else if (kind === "linked-account") {
+      const revocation = r.opt("IDP_REVOCATION_ENDPOINT");
+      if (revocation) r.https("IDP_REVOCATION_ENDPOINT", revocation);
+      const linkKey = r.attempt(Buffer.alloc(0), () => { const t = r.secret("LINK_KEY"); return t ? decodeKey(t, 32, "LINK_KEY_FILE") : Buffer.alloc(0); });
+      identity = { kind, tokenEndpoint, clientId, clientSecret, clientAuth, linkKey, linkStoreFile: r.req("LINK_STORE_FILE"), ...(revocation ? { revocationEndpoint: revocation } : {}), ...(scope ? { scope } : {}) };
+    } else if (kind) {
+      r.problems.push("SERVICENOW_IDENTITY must be token-exchange or linked-account.");
+    }
+    if (identity) servicenow = { mode: "rest", instanceUrl, timeoutMs, writeTimeoutMs, ...(historyTable ? { historyTable } : {}), identity };
+  }
+
+  if (r.problems.length) throw new ConfigError(`The gateway cannot start:\n- ${r.problems.join("\n- ")}`);
+  return { issuer, resource, jwksUrl, allowedApps, ...(publicUrl ? { publicUrl } : {}), port, host, auditFile, auditKey, servicenow };
+}
