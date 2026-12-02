@@ -34,8 +34,12 @@ export interface WriteOptions {
 
 export interface WriteResult {
   record: Row;
-  /** Position of this write in the system's history table. */
-  historySeq: number;
+  /**
+   * Position of this write in the system's history table, or null when the backend cannot say.
+   * A real ServiceNow instance has no global write counter, so the REST client answers null unless a
+   * history table is configured; the correlation id is then the key that joins audit to history.
+   */
+  historySeq: number | null;
 }
 
 /** An error from the system of record, carrying an HTTP-style status. */

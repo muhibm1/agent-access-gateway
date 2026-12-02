@@ -33,7 +33,7 @@ export interface Proposal {
   createdAt: number;
   approver?: string;
   approvedAt?: number;
-  result?: { status: number; writeSeq: number; recovered: boolean };
+  result?: { status: number; writeSeq: number | null; recovered: boolean };
   reason?: string;
 }
 
@@ -281,7 +281,7 @@ export class ApprovalService {
       return { ok: false, code: "audit_unavailable", message: "The audit log could not be written, so nothing was changed.", proposal: p };
     }
 
-    let writeSeq: number;
+    let writeSeq: number | null;
     try {
       const w = await d.client.update(who, p.table, p.recordId, p.payload, { correlationId: p.id });
       writeSeq = w.historySeq;
@@ -300,7 +300,7 @@ export class ApprovalService {
     return this.finish(p, requestId, 200, writeSeq, false);
   }
 
-  private async finish(p: Proposal, requestId: string, status: number, writeSeq: number, recovered: boolean): Promise<ApprovalOutcome> {
+  private async finish(p: Proposal, requestId: string, status: number, writeSeq: number | null, recovered: boolean): Promise<ApprovalOutcome> {
     p.status = "applied";
     p.result = { status, writeSeq, recovered };
     this.deps.store.put(p);
