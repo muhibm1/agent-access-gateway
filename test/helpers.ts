@@ -11,7 +11,10 @@ import { createGateway, type Gateway } from "../src/gateway.js";
 import type { ApprovalHooks } from "../src/approval.js";
 import type { LimitConfig } from "../src/limits.js";
 import { Logger } from "../src/log.js";
-import { composeServiceNow, makeCredential } from "../src/identity/types.js";
+import { runWithInbound } from "../src/identity/inbound.js";
+import { TokenExchangeProvider } from "../src/identity/token-exchange.js";
+import { composeServiceNow, makeCredential, ProviderIdentity } from "../src/identity/types.js";
+import { FakeTokenEndpoint } from "./fakes/token-endpoint.js";
 import type { DownstreamIdentity, ServiceNowClient } from "../src/servicenow/client.js";
 import { PEOPLE } from "../src/servicenow/mock/fixtures.js";
 import { MockServiceNow } from "../src/servicenow/mock/instance.js";
@@ -21,7 +24,10 @@ import { type FakeOptions, FakeServiceNowHttp } from "./fakes/servicenow-http.js
 export const ISSUER = "https://login.example.test/";
 export const RESOURCE = "https://gateway.example.test/mcp";
 export const APP = "agent-helpdesk";
-export const ALLOWED_APPS = ["agent-helpdesk", "agent-readonly"];
+/** The ServiceNow resource an exchanged token is for, and the gateway's client login at the fake token endpoint. */
+export const SN_AUDIENCE = "https://servicenow.example.test/";
+export const EXCHANGE_CLIENT = { clientId: "agent-access-gateway", clientSecret: "client-secret-value" };
+export const ALLOWED_APPS =["agent-helpdesk", "agent-readonly"];
 export const START = "2026-12-01T10:00:00.000Z";
 export { PEOPLE };
 
@@ -99,11 +105,15 @@ export interface Reply {
 }
 
 /** Which ServiceNow the gateway talks to: the in-memory mock directly, or the REST client against the HTTP fake backed by the same mock. */
-export type Backend = "mock" | "rest";
+export type Backend = "mock" | "rest" | "exchange";
 
-/** The backend a test run uses unless the test names one: AAG_BACKEND=rest selects the REST client, anything else the mock. */
+/**
+ * The backend a test run uses unless the test names one: AAG_BACKEND=rest selects the REST client with opaque
+ * per person tokens, AAG_BACKEND=exchange the REST client with real token exchange against the fake token endpoint,
+ * anything else the mock.
+ */
 export function defaultBackend(): Backend {
-  return process.env.AAG_BACKEND === "rest" ? "rest" : "mock";
+  return process.env.AAG_BACKEND === "rest" ? "rest" : process.env.AAG_BACKEND === "exchange" ? "exchange" : "mock";
 }
 
 /** Changes to how the rest backend is built: a different source of ServiceNow credentials, a recording fetch, or a fake that validates tokens itself. */
@@ -133,6 +143,8 @@ export interface Harness {
   backend: Backend;
   /** The HTTP fake, present with the rest backend. */
   fake: FakeServiceNowHttp | undefined;
+  /** The fake token endpoint, present with the exchange backend. */
+  idp: FakeTokenEndpoint | undefined;
   /** The in-memory instance. With the rest backend it sits behind the fake and is still the outside truth. */
   mock: MockServiceNow;
   gateway: Gateway;
@@ -167,12 +179,20 @@ export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> 
   let servicenow: ServiceNowClient & DownstreamIdentity = mock;
   let fake: FakeServiceNowHttp | undefined;
   const issued: string[] = [];
-  if (backend === "rest") {
-    const f = await FakeServiceNowHttp.start(mock, opts.rest?.fakeOptions);
+  let idp: FakeTokenEndpoint | undefined;
+  if (backend === "exchange") {
+    idp = await FakeTokenEndpoint.start({
+      clock, clientId: EXCHANGE_CLIENT.clientId, clientSecret: EXCHANGE_CLIENT.clientSecret, resource: SN_AUDIENCE,
+      inbound: { keys: createLocalJWKSet(keys.jwks), issuer: ISSUER, audience: RESOURCE },
+    });
+  }
+  if (backend === "rest" || backend === "exchange") {
+    const f = await FakeServiceNowHttp.start(mock, idp ? { resolveToken: (t) => idp!.personOf(t) } : opts.rest?.fakeOptions);
     fake = f;
     // Each person gets one opaque token of their own for ServiceNow; it has nothing to do with the token they sign in with.
     const tokens = new Map<string, string>();
-    const identity: DownstreamIdentity = opts.rest?.identity?.(f, issued) ?? {
+    const exchange = idp ? new ProviderIdentity(new TokenExchangeProvider({ tokenEndpoint: idp.tokenEndpoint, ...EXCHANGE_CLIENT, audience: SN_AUDIENCE, allowInsecureHttp: true, clock, ...(opts.rest?.fetch ? { fetch: opts.rest.fetch } : {}) })) : undefined;
+    const identity: DownstreamIdentity = exchange ?? opts.rest?.identity?.(f, issued) ?? {
       async forSubject(subject) {
         let t = tokens.get(subject);
         if (!t) { t = f.issueToken(subject); tokens.set(subject, t); }
@@ -203,6 +223,22 @@ export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> 
     return t;
   };
 
+  if (idp) {
+    // The approval surface does not exist yet. Stand in for it: an approval or a rejection runs in the approver's own
+    // request context, and a direct apply runs in the requester's, exactly as a request of theirs would.
+    const a = gateway.approval;
+    const inContext = async <T>(subject: string | undefined, run: () => Promise<T>): Promise<T> => {
+      if (!subject) return run();
+      const t = await token(subject, { expiresIn: 3 * 86400 });
+      return runWithInbound(subject, t, run);
+    };
+    const { approve, recordApproval, reject, applyApproved } = { approve: a.approve.bind(a), recordApproval: a.recordApproval.bind(a), reject: a.reject.bind(a), applyApproved: a.applyApproved.bind(a) };
+    a.approve = (id, who, rid) => inContext(who.subject, () => approve(id, who, rid));
+    a.recordApproval = (id, who, rid) => inContext(who.subject, () => recordApproval(id, who, rid));
+    a.reject = (id, who, rid) => inContext(who.subject, () => reject(id, who, rid));
+    a.applyApproved = (id, rid) => inContext(gateway.proposals.get(id)?.requester, () => applyApproved(id, rid));
+  }
+
   async function clientFor(person: string): Promise<Client> {
     const existing = clients.get(person);
     if (existing) return existing;
@@ -214,7 +250,7 @@ export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> 
   }
 
   return {
-    clock, backend, fake, mock, gateway, url, auditPath: sink.path, logs, issued, token,
+    clock, backend, fake, idp, mock, gateway, url, auditPath: sink.path, logs, issued, token,
     async call(person, tool, args = {}) {
       const client = await clientFor(person);
       const res = await client.callTool({ name: tool, arguments: args });
@@ -234,6 +270,7 @@ export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> 
       for (const c of clients.values()) await c.close().catch(() => undefined);
       await gateway.stop();
       await fake?.close();
+      await idp?.close();
       rmSync(dir, { recursive: true, force: true });
     },
   };
