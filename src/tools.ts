@@ -49,6 +49,7 @@ export interface ToolDef {
 
 const incNumber = z.string().regex(/^INC\d{7}$/, "An incident number looks like INC0010001");
 const chgNumber = z.string().regex(/^CHG\d{7}$/, "A change request number looks like CHG0030001");
+const clientRequestId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, "A client request id is 1 to 64 letters, digits, dashes or underscores");
 const stateFilter = z.enum(["open", "closed", "all"]).default("open");
 const limit = (max: number, dflt: number) => z.number().int().min(1).max(max).default(dflt);
 const level = z.enum(["1", "2", "3"]);
@@ -154,15 +155,15 @@ export function buildTools(): ToolDef[] {
     }),
     define({
       name: "create_incident", title: "Create an incident", kind: "write",
-      description: "Create a new incident as you. Allowed urgency and impact are 2 or 3. Counts against your daily limit on changes.",
-      shape: { short_description: z.string().min(1).max(160), description: z.string().max(2000).optional(), category: categories.optional(), urgency: level.optional(), impact: level.optional() },
+      description: "Create a new incident as you. Allowed urgency and impact are 2 or 3. Counts against your daily limit on changes. Send the same client_request_id when you retry, so the incident is created only once.",
+      shape: { short_description: z.string().min(1).max(160), description: z.string().max(2000).optional(), category: categories.optional(), urgency: level.optional(), impact: level.optional(), client_request_id: clientRequestId.optional() },
       plan: (a) => ({ action: "create", table: "incident", write: "create", changes: definedStrings({ short_description: a.short_description, description: a.description, category: a.category, urgency: a.urgency, impact: a.impact }) }),
       probes: [{ label: "create an incident", plan: { action: "create", table: "incident", changes: { short_description: "x" } } }],
     }),
     define({
       name: "add_work_note", title: "Add a work note", kind: "write",
-      description: "Add a work note to an incident as you. Counts against your daily limit on changes.",
-      shape: { number: incNumber, note: z.string().min(1).max(2000) },
+      description: "Add a work note to an incident as you. Counts against your daily limit on changes. Send the same client_request_id when you retry, so the note is added only once.",
+      shape: { number: incNumber, note: z.string().min(1).max(2000), client_request_id: clientRequestId.optional() },
       plan: (a) => ({ action: "add_work_note", table: "incident", write: "update", recordId: a.number, changes: { work_notes: a.note } }),
       probes: [{ label: "add a work note", plan: { action: "add_work_note", table: "incident", changes: { work_notes: "x" } } }],
     }),

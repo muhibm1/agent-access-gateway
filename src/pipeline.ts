@@ -4,8 +4,9 @@ import type { Limiter } from "./limits.js";
 import { describeError, type Logger } from "./log.js";
 import type { Rulebook } from "./rulebook.js";
 import { type DownstreamIdentity, type ServiceNowClient, ServiceNowError } from "./servicenow/client.js";
-import { type ToolDef, SCOPE_READ, SCOPE_WRITE } from "./tools.js";
+import { type Plan, type ToolDef, SCOPE_READ, SCOPE_WRITE } from "./tools.js";
 import type { CallerIdentity, RuleDecision } from "./types.js";
+import { canonicalJson, sha256 } from "./util.js";
 
 /** What the pipeline hands back to the transport. `meta` is gateway-written; `untrusted` is record text. */
 export interface ToolOutcome {
@@ -32,12 +33,30 @@ const GENERIC_STATUS_MESSAGE: Record<number, string> = {
   404: "No such record, or you are not allowed to see it.",
 };
 
+const MAX_REMEMBERED = 10_000;
+
+/** What the later steps of one call need from the earlier ones. */
+interface Ctx {
+  caller: CallerIdentity;
+  requestId: string;
+  toolName: string;
+  tool: ToolDef;
+  args: Record<string, unknown>;
+  plan: Plan;
+  decision: RuleDecision;
+  base: { readonly requestId: string; readonly subject: string; readonly agentApp: string; readonly tool: string };
+  common: Omit<AuditInput, "stage" | "requestId">;
+  stop: (extra: Omit<AuditInput, "stage" | "requestId">, meta: Record<string, unknown>) => Promise<ToolOutcome>;
+}
+
 /**
  * The per-call pipeline after sign-in: rulebook, limits, audit intent, act as the person, audit result.
  * Any failure at a step stops the call and is recorded. Nothing here ever sees the inbound token.
  */
 export class Pipeline {
   private readonly byName = new Map<string, ToolDef>();
+  /** Writes already made under a client request id, in memory: lost on restart, oldest forgotten first. */
+  private readonly seen = new Map<string, { fingerprint: string; outcome: Promise<ToolOutcome> }>();
 
   constructor(private readonly deps: PipelineDeps) {
     for (const t of deps.tools) this.byName.set(t.name, t);
@@ -77,6 +96,48 @@ export class Pipeline {
 
     const lim = d.limiter.checkRequest({ subject: caller.subject, agentApp: caller.agentApp, tool: toolName });
     if (!lim.ok) return stop({ ...common, ruleId: `limit.${lim.limit}`, detail: `retry_after_${lim.retryAfterSeconds}s` }, { rule: `limit.${lim.limit}`, message: `Too many requests. Try again in ${lim.retryAfterSeconds} seconds.`, retry_after_seconds: lim.retryAfterSeconds });
+
+    const ctx: Ctx = { caller, requestId, toolName, tool, args, plan, decision, base, common, stop };
+    const clientRequestId = typeof args.client_request_id === "string" ? args.client_request_id : undefined;
+    if (decision.verdict === "allow" && plan.write && clientRequestId) return this.idempotent(ctx, clientRequestId);
+    return this.execute(ctx);
+  }
+
+  /** Runs a write at most once per person, tool and client request id; a repeat gets the first result and writes nothing. */
+  private async idempotent(ctx: Ctx, clientRequestId: string): Promise<ToolOutcome> {
+    const d = this.deps;
+    const { caller, requestId, toolName, args, base, common, decision, stop } = ctx;
+    const key = `${caller.subject}\u0000${toolName}\u0000${clientRequestId}`;
+    const { client_request_id: _omit, ...rest } = args;
+    const fingerprint = sha256(canonicalJson(rest));
+    const prior = this.seen.get(key);
+    if (prior) {
+      if (prior.fingerprint !== fingerprint) return stop({ ...common, ruleId: "idempotency.mismatch", correlationId: requestId }, { rule: "idempotency.mismatch", message: "That client request id was already used for a different request." });
+      const first = await prior.outcome;
+      try {
+        await d.audit.record({ ...base, ...common, stage: "result", verdict: decision.verdict, correlationId: requestId, detail: "idempotent.replay" });
+      } catch (e) {
+        d.logger.error("audit_unavailable", { requestId, error: describeError(e) });
+        return { ok: false, meta: { verdict: "deny", rule: "audit.unavailable", message: "The audit log is unavailable, so nothing was done." } };
+      }
+      return { ...first, meta: { ...first.meta, replayed: true } };
+    }
+    const outcome = this.execute(ctx);
+    const entry = { fingerprint, outcome };
+    this.seen.set(key, entry);
+    if (this.seen.size > MAX_REMEMBERED) this.seen.delete(this.seen.keys().next().value as string);
+    const out = await outcome;
+    // Only an outcome where nothing was written may be tried again; a landed write (even an unrecorded one) is remembered.
+    const landed = out.ok || out.meta.rule === "audit.result_unavailable";
+    if (!landed && this.seen.get(key) === entry) this.seen.delete(key);
+    return out;
+  }
+
+  /** Counts the change, records the intent, acts as the person and records the result. */
+  private async execute(ctx: Ctx): Promise<ToolOutcome> {
+    const d = this.deps;
+    const { caller, requestId, toolName, tool, args, plan, decision, base, common, stop } = ctx;
+    const recordId = plan.recordId ?? null;
     if (decision.verdict === "allow" && decision.countsAgainstCap) {
       const cap = d.limiter.consumeChange(caller.subject);
       if (!cap.ok) return stop({ ...common, ruleId: "limit.daily_changes", detail: `retry_after_${cap.retryAfterSeconds}s` }, { rule: "limit.daily_changes", message: `The daily limit on changes is used up. Try again in ${cap.retryAfterSeconds} seconds.`, retry_after_seconds: cap.retryAfterSeconds });
