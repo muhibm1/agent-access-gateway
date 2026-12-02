@@ -11,8 +11,12 @@ import { createGateway, type Gateway } from "../src/gateway.js";
 import type { ApprovalHooks } from "../src/approval.js";
 import type { LimitConfig } from "../src/limits.js";
 import { Logger } from "../src/log.js";
+import { composeServiceNow, makeCredential } from "../src/identity/types.js";
+import type { DownstreamIdentity, ServiceNowClient } from "../src/servicenow/client.js";
 import { PEOPLE } from "../src/servicenow/mock/fixtures.js";
 import { MockServiceNow } from "../src/servicenow/mock/instance.js";
+import { RestServiceNowClient } from "../src/servicenow/rest.js";
+import { FakeServiceNowHttp } from "./fakes/servicenow-http.js";
 
 export const ISSUER = "https://login.example.test/";
 export const RESOURCE = "https://gateway.example.test/mcp";
@@ -94,7 +98,17 @@ export interface Reply {
   allText: string;
 }
 
+/** Which ServiceNow the gateway talks to: the in-memory mock directly, or the REST client against the HTTP fake backed by the same mock. */
+export type Backend = "mock" | "rest";
+
+/** The backend a test run uses unless the test names one: AAG_BACKEND=rest selects the REST client, anything else the mock. */
+export function defaultBackend(): Backend {
+  return process.env.AAG_BACKEND === "rest" ? "rest" : "mock";
+}
+
 export interface HarnessOptions {
+  /** Defaults to defaultBackend(). */
+  backend?: Backend;
   limits?: Partial<LimitConfig>;
   hooks?: ApprovalHooks;
   proposalTtlSeconds?: number;
@@ -106,6 +120,10 @@ export interface HarnessOptions {
 /** A whole gateway on an ephemeral port, with a mock ServiceNow, a file audit log and captured logs. */
 export interface Harness {
   clock: ManualClock;
+  backend: Backend;
+  /** The HTTP fake, present with the rest backend. */
+  fake: FakeServiceNowHttp | undefined;
+  /** The in-memory instance. With the rest backend it sits behind the fake and is still the outside truth. */
   mock: MockServiceNow;
   gateway: Gateway;
   url: string;
@@ -135,6 +153,23 @@ export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> 
   const keys = await testKeys();
   const clock = new ManualClock(START);
   const mock = new MockServiceNow(clock);
+  const backend = opts.backend ?? defaultBackend();
+  let servicenow: ServiceNowClient & DownstreamIdentity = mock;
+  let fake: FakeServiceNowHttp | undefined;
+  if (backend === "rest") {
+    const f = await FakeServiceNowHttp.start(mock);
+    fake = f;
+    // Each person gets one opaque token of their own for ServiceNow; it has nothing to do with the token they sign in with.
+    const tokens = new Map<string, string>();
+    const identity: DownstreamIdentity = {
+      async forSubject(subject) {
+        let t = tokens.get(subject);
+        if (!t) { t = f.issueToken(subject); tokens.set(subject, t); }
+        return makeCredential(subject, t, null);
+      },
+    };
+    servicenow = composeServiceNow(new RestServiceNowClient({ baseUrl: f.url, allowInsecureHttp: true, historyTable: "sys_audit", clock }), identity);
+  }
   const dir = mkdtempSync(join(tmpdir(), "aag-"));
   const sink = new FileAuditSink(join(dir, "audit.jsonl"));
   const logs: string[] = [];
@@ -143,7 +178,7 @@ export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> 
     : sink;
   const gateway = createGateway({
     issuer: ISSUER, resource: RESOURCE, allowedAgentApps: ALLOWED_APPS, keys: createLocalJWKSet(keys.jwks),
-    auditSink, servicenow: mock, clock, logger: new Logger((l) => logs.push(l)),
+    auditSink, servicenow, clock, logger: new Logger((l) => logs.push(l)),
     limits: { ...BIG, ...opts.limits },
     ...(opts.hooks ? { hooks: opts.hooks } : {}),
     ...(opts.proposalTtlSeconds !== undefined ? { proposalTtlSeconds: opts.proposalTtlSeconds } : {}),
@@ -169,7 +204,7 @@ export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> 
   }
 
   return {
-    clock, mock, gateway, url, auditPath: sink.path, logs, issued, token,
+    clock, backend, fake, mock, gateway, url, auditPath: sink.path, logs, issued, token,
     async call(person, tool, args = {}) {
       const client = await clientFor(person);
       const res = await client.callTool({ name: tool, arguments: args });
@@ -188,6 +223,7 @@ export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> 
     async close() {
       for (const c of clients.values()) await c.close().catch(() => undefined);
       await gateway.stop();
+      await fake?.close();
       rmSync(dir, { recursive: true, force: true });
     },
   };

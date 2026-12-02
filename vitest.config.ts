@@ -2,5 +2,16 @@ import { defineConfig } from "vitest/config";
 
 // A fixed key for the tests only. Real deployments supply their own through GATEWAY_AUDIT_KEY_FILE.
 const TEST_AUDIT_KEY = "7465737420617564697420686d6163206b657920666f7220746573747320206f6e6c79";
+const env = { GATEWAY_AUDIT_KEY: TEST_AUDIT_KEY };
 
-export default defineConfig({ test: { include: ["test/**/*.test.ts"], testTimeout: 20000, env: { GATEWAY_AUDIT_KEY: TEST_AUDIT_KEY } } });
+// Two runs of the same suite: every test against the in-memory mock, and the seven guarantee tests again with the
+// gateway talking to the fake ServiceNow over HTTP through the REST client (the backend is chosen by AAG_BACKEND).
+export default defineConfig({
+  test: {
+    testTimeout: 20000,
+    projects: [
+      { extends: true, test: { name: "mock", include: ["test/**/*.test.ts"], env: { ...env, AAG_BACKEND: "mock" } } },
+      { extends: true, test: { name: "rest", include: ["test/guarantees.test.ts"], env: { ...env, AAG_BACKEND: "rest" } } },
+    ],
+  },
+});
