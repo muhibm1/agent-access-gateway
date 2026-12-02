@@ -233,17 +233,21 @@ export class ApprovalService {
     if (p.status !== "approved" && p.status !== "applying") return { ok: false, code: "not_approved", message: `The proposal is ${p.status}.`, proposal: p };
     const approver = p.approver ?? null;
 
+    if (p.status === "applying") {
+      // A previous attempt may have written before it stopped. Look for that write first, before any hash or expiry judgement, so a landed change is never voided or lost from the log.
+      let earlier;
+      try { earlier = await d.identities.forSubject(p.requester); } catch { earlier = undefined; }
+      if (earlier) {
+        const found = await d.client.findWriteByCorrelation(earlier, p.id);
+        if (found) return this.finish(p, requestId, 200, found.historySeq, true);
+      }
+    }
+
     if (proposalHash(p) !== p.hash) return this.voidIt(p, requestId, approver, "payload_changed", "The proposal no longer matches what was approved.");
     if (d.clock.now() > p.expiresAt) return this.voidIt(p, requestId, approver, "expired", "The approval has expired.");
 
     let who;
     try { who = await d.identities.forSubject(p.requester); } catch { return this.voidIt(p, requestId, approver, "record_unavailable", "The requester can no longer be acted for."); }
-
-    if (p.status === "applying") {
-      // A previous attempt may have written before it stopped. Look for it instead of writing twice.
-      const found = await d.client.findWriteByCorrelation(who, p.id);
-      if (found) return this.finish(p, requestId, 200, found.historySeq, true);
-    }
 
     let live;
     try { live = await d.client.get(who, p.table, p.recordId); } catch { return this.voidIt(p, requestId, approver, "record_unavailable", "The record cannot be read by the requester any more."); }
