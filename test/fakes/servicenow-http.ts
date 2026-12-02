@@ -102,6 +102,8 @@ async function readBody(req: IncomingMessage): Promise<string> {
 export class FakeServiceNowHttp {
   readonly requests: RecordedRequest[] = [];
   private readonly tokens = new Map<string, string>();
+  private readonly adminTokens = new Set<string>();
+  private readonly adminStore = new Map<string, Row[]>();
   private readonly faults: Array<Fault & { left: number }> = [];
   private readonly timers = new Set<NodeJS.Timeout>();
   private readonly historyTable: string;
@@ -130,9 +132,37 @@ export class FakeServiceNowHttp {
     return token;
   }
 
+  /** Returns a bearer token for an administrator, who reads and writes a separate, initially empty store of any table through the same Table API. */
+  issueAdminToken(): string {
+    const token = `snow_admin_${randomBytes(24).toString("base64url")}`;
+    this.adminTokens.add(token);
+    return token;
+  }
+
+  /** The rows an administrator has created in a table, for tests to inspect. */
+  adminRows(table: string): Row[] {
+    return (this.adminStore.get(table) ?? []).map((r) => ({ ...r }));
+  }
+
+  /** Changes a stored row directly, as a stand-in for someone editing the instance by hand. */
+  adminTamper(table: string, key: string, value: string, fields: Record<string, string>): void {
+    const row = (this.adminStore.get(table) ?? []).find((r) => r[key] === value);
+    if (!row) throw new Error(`No ${table} row with ${key}=${value}`);
+    Object.assign(row, fields);
+  }
+
+  /** Removes stored rows that match, as a stand-in for someone deleting them by hand. Returns how many went. */
+  adminRemove(table: string, match: (row: Row) => boolean): number {
+    const rows = this.adminStore.get(table) ?? [];
+    const keep = rows.filter((r) => !match(r));
+    this.adminStore.set(table, keep);
+    return rows.length - keep.length;
+  }
+
   /** Makes a token stop working. */
   revokeToken(token: string): void {
     this.tokens.delete(token);
+    this.adminTokens.delete(token);
   }
 
   /** Adds a scripted misbehaviour for matching requests. */
@@ -170,6 +200,7 @@ export class FakeServiceNowHttp {
         if (fault.respond) return send(res, fault.respond.status, fault.respond.body ?? {}, fault.respond.headers);
       }
       const m = /^Bearer (\S+)$/.exec(rec.authorization ?? "");
+      if (m && this.adminTokens.has(m[1]!)) return this.handleAdmin(res, rec);
       let user = m ? this.tokens.get(m[1]!) : undefined;
       if (!user && m && this.resolveToken) user = await this.resolveToken(m[1]!);
       if (!user) throw new ServiceNowError(401, "User Not Authenticated");
@@ -219,6 +250,45 @@ export class FakeServiceNowHttp {
       if (e instanceof ServiceNowError) return send(res, e.status, { error: { message: e.message, detail: "fake" }, status: "failure" });
       send(res, 500, { error: { message: e instanceof Error ? e.message : "error", detail: "fake" }, status: "failure" });
     }
+  }
+
+  /** Serves an administrator: plain create, read and update on any table, with unique keys, kept apart from the mock. */
+  private handleAdmin(res: ServerResponse, rec: RecordedRequest): void {
+    const route = TABLE_PATH.exec(rec.path);
+    if (!route) throw new ServiceNowError(404, "Requested URI does not represent any resource");
+    const [, table, sysId] = route as unknown as [string, string, string | undefined];
+    const rows = this.adminStore.get(table) ?? [];
+    this.adminStore.set(table, rows);
+    const unique = ["sys_id", "number", "user_name", "name"];
+    if (rec.method === "GET" && !sysId) {
+      const q = parseQuery(rec.query.sysparm_query);
+      let hits = rows.filter((r) => Object.entries(q.eq).every(([k, v]) => r[k] === v));
+      hits = hits.slice(Number(rec.query.sysparm_offset ?? "0"), Number(rec.query.sysparm_offset ?? "0") + Number(rec.query.sysparm_limit ?? "100"));
+      const wanted = rec.query.sysparm_fields?.split(",");
+      return send(res, 200, { result: hits.map((r) => (wanted ? Object.fromEntries(wanted.filter((f) => r[f] !== undefined).map((f) => [f, r[f]])) : { ...r })) });
+    }
+    if (rec.method === "GET" && sysId) {
+      const row = rows.find((r) => r.sys_id === sysId);
+      if (!row) throw new ServiceNowError(404, "No Record found");
+      return send(res, 200, { result: { ...row } });
+    }
+    if (rec.method === "POST" && !sysId) {
+      const { fields, correlationId } = this.writeBody(rec.body);
+      if (correlationId !== undefined) fields.correlation_id = correlationId;
+      const row: Row = { sys_id: randomBytes(16).toString("hex"), ...fields };
+      for (const k of unique) if (row[k] !== undefined && rows.some((r) => r[k] === row[k])) throw new ServiceNowError(400, "Unique key violation");
+      rows.push(row);
+      return send(res, 201, { result: { ...row } });
+    }
+    if (rec.method === "PATCH" && sysId) {
+      const row = rows.find((r) => r.sys_id === sysId);
+      if (!row) throw new ServiceNowError(404, "No Record found");
+      const { fields, correlationId } = this.writeBody(rec.body);
+      if (correlationId !== undefined) fields.correlation_id = correlationId;
+      Object.assign(row, fields);
+      return send(res, 200, { result: { ...row } });
+    }
+    throw new ServiceNowError(405, "Method not allowed");
   }
 
   /** Reads a write body: string fields, with correlation_id lifted out the way the history table records it. */
