@@ -71,7 +71,6 @@ export class PassChecker {
     try {
       const res = await jwtVerify(token, this.config.keys, {
         issuer: this.config.issuer,
-        audience: this.config.resource,
         algorithms: this.config.algorithms ?? ["RS256", "ES256"],
         currentDate: new Date(this.clock.now()),
         requiredClaims: ["exp", "sub"],
@@ -80,6 +79,7 @@ export class PassChecker {
     } catch (e) {
       return { ok: false, status: 401, failure: classify(e), subject: null };
     }
+    if (!audienceIsExactly(payload.aud, this.config.resource)) return { ok: false, status: 401, failure: "wrong_audience", subject: null };
     const subject = typeof payload.sub === "string" && payload.sub.length > 0 ? payload.sub : null;
     if (!subject) return { ok: false, status: 401, failure: "missing_subject", subject: null };
     const app = typeof payload.azp === "string" ? payload.azp : typeof payload.client_id === "string" ? payload.client_id : undefined;
@@ -88,6 +88,12 @@ export class PassChecker {
     const groups = Array.isArray(payload.groups) ? payload.groups.filter((g): g is string => typeof g === "string") : [];
     return { ok: true, identity: { subject, groups, agentApp: app, scopes: scopesOf(payload) } };
   }
+}
+
+/** Accepts an audience claim only when it is exactly the gateway id: a string, or a list holding only that id. */
+export function audienceIsExactly(aud: unknown, resource: string): boolean {
+  if (typeof aud === "string") return aud === resource;
+  return Array.isArray(aud) && aud.length > 0 && aud.every((a) => a === resource);
 }
 
 /** Maps a verification error to a stable failure code. */
