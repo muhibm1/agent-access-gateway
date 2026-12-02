@@ -18,10 +18,7 @@ export function parseAuditKey(text: string): Buffer {
   return bytes;
 }
 
-/**
- * Reads the audit key from configuration: GATEWAY_AUDIT_KEY_FILE (a path to a file holding the key) is preferred,
- * GATEWAY_AUDIT_KEY (the key itself) is the fallback. Throws if neither is set. The key is never logged and never part of the image.
- */
+/** Reads the audit key from the file named by GATEWAY_AUDIT_KEY_FILE, or else from GATEWAY_AUDIT_KEY, and throws when neither is set. */
 export function loadAuditKey(env: NodeJS.ProcessEnv = process.env): Buffer {
   const file = env.GATEWAY_AUDIT_KEY_FILE;
   if (file) {

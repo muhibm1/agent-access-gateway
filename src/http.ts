@@ -186,10 +186,7 @@ export class GatewayHttp {
   }
 }
 
-/**
- * Returns the Authorization header value and takes it out of every place the request keeps it: it is deleted from `headers`
- * and `headersDistinct` and overwritten in `rawHeaders` (whose pair layout must stay). After this no object reachable from the request holds the token.
- */
+/** Returns the Authorization header value and removes it from headers, headersDistinct and rawHeaders (overwriting there, since its pair layout must stay). */
 export function takeAuthorization(req: IncomingMessage): string | undefined {
   const value = req.headers.authorization;
   // Build the distinct view first: Node derives it from rawHeaders, which must keep its pair layout.

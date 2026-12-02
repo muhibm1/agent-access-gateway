@@ -46,7 +46,21 @@ Each step is its own module and can be tested alone. A failure at any step stops
 | 3. Limits | `src/limits.ts` | Token buckets per person, per agent application, per tool and global, plus a daily cap on changes per person. A refusal says how many seconds to wait. The counters sit behind a store interface (in memory now). The clock can be replaced for tests. |
 | 4. Approval | `src/approval.ts` | An `ask` creates a pending proposal bound to a hash of the exact change, the record id, the record version, the requester and the expiry. Approving is a plain function, **not** an agent tool. The approver must be a different person in an approver group. At apply time a changed hash, version or expiry voids the approval. A proposal is applied exactly once, and a repeat returns the first result. |
 | 5. Act as the person | `src/servicenow/client.ts`, `src/servicenow/mock/` | Calls ServiceNow with an identity for that person through the `DownstreamIdentity` interface. Only the mock exists today. |
-| 6. Audit | `src/audit.ts` | One JSONL record per decision with a SHA-256 link to the previous record. `verifyChain()` checks the chain. Ids and field names only: no ticket text and no tokens. An intent record is written before acting and a result record after. |
+| 6. Audit | `src/audit.ts`, `src/auditkey.ts` | One JSONL record per decision. Each record carries the HMAC-SHA256 of the previous line and its own HMAC, under a secret key supplied by configuration (`GATEWAY_AUDIT_KEY_FILE`, a path to a file holding at least 32 bytes as hex or base64; the key is never logged and never baked into an image). `verifyChain()` needs the same key and refuses to run without it. Ids and field names only: no ticket text and no tokens. An intent record is written before acting and a result record after, and both carry a correlation id that is also sent to ServiceNow with the write. If the result record cannot be written the caller is told so (not that it succeeded). |
+
+### Audit anchor
+
+A keyed chain stops someone without the key from editing, re-linking or extending the log, but it cannot show that the **end** was cut off, because a shorter chain is still a valid chain. For that the gateway publishes an anchor, the record count plus the head MAC, as an `audit_anchor` log event after every write (or to a callback given as `onAuditAnchor`). The deployment must ship that log stream to the customer's own log system, which the gateway's host cannot edit. To check the file later, pass the last stored anchor: `verifyChain(lines, { records, head })`, or `verifySink(sink, { records, head })`. Without a stored anchor a cut at the end is not detectable.
+
+### Other protections added after review
+
+* **Audience**: a token is accepted only if `aud` is exactly this gateway's id, as a string or a list holding only that id. A token that also names other services is refused.
+* **Untrusted data envelope**: every `<` in record text is written as the JSON escape `<`, so no marker sequence can be forged and the data still parses back unchanged.
+* **Retry after a crash**: when a proposal is in the `applying` state the gateway first looks for its own earlier write (by correlation id), before any hash or expiry judgement, and records the landed result with its history position.
+* **Failed sign-ins**: each source address may fail 10 times per minute. Past that it gets `429` with `Retry-After`; the first refusal writes one audit line and the rest are counted and summarised in one line when the window closes. A valid token is never refused by this limit.
+* **Bearer token**: removed from `headers`, `headersDistinct` and `rawHeaders` before anything else runs.
+* **Idempotent writes**: `create_incident` and `add_work_note` accept an optional `client_request_id`. A repeat with the same id from the same person and the same content returns the first result and writes nothing; the same id with different content is refused.
+* **Approvers**: the approver must hold an approver group, be a different person, and be able to read the record (checked as the approver).
 
 ### The rulebook today (`rulebook/default.json`, version 2026-12-02.1)
 
@@ -75,7 +89,7 @@ npm run typecheck
 npm test
 ```
 
-The tests start and stop the HTTP server in-process on an ephemeral port. To start a server by hand against the mock, set `GATEWAY_ISSUER`, `GATEWAY_RESOURCE`, `GATEWAY_JWKS_URL`, `GATEWAY_ALLOWED_APPS` (comma separated) and optionally `GATEWAY_AUDIT_FILE`, `GATEWAY_PUBLIC_URL`, `PORT`, then run `npm start`. The endpoint is `/mcp`.
+The tests start and stop the HTTP server in-process on an ephemeral port. The test run supplies a fixed throwaway audit key through `vitest.config.ts`; a real deployment never does. To start a server by hand against the mock, set `GATEWAY_ISSUER`, `GATEWAY_RESOURCE`, `GATEWAY_JWKS_URL`, `GATEWAY_ALLOWED_APPS` (comma separated), `GATEWAY_AUDIT_KEY_FILE` (the audit key file, required) and optionally `GATEWAY_AUDIT_FILE`, `GATEWAY_PUBLIC_URL`, `PORT`, then run `npm start`. The endpoint is `/mcp`.
 
 ## What the tests prove
 
@@ -93,10 +107,15 @@ Other test files cover each rulebook rule, each mock access rule, each sign-in f
 
 ## Known limits
 
-* An audit chain shows edits, deletions and insertions, but a cut at the very end of the file is only detected if the expected record count or head hash was stored elsewhere. Keep a copy of the head hash outside the log.
+* The audit chain is only as strong as its key. Anyone who holds the audit key (for example someone with access to the gateway host and its key file) can rewrite and re-link the log. Keep the key away from people who can edit the log file, and rotate it by starting a new log; there is no key rotation inside one chain.
+* A cut at the end of the log is detected only when the last anchor (record count and head MAC) was stored somewhere the gateway's host cannot edit. The gateway emits the anchor; shipping it to the customer's log system is the deployment's job and is not built or tested here. Anchors are emitted after the record is stored, so a crash can leave the newest record without an anchor.
+* A write that lands but whose result record cannot be stored is reported to the caller as an error, but the change itself cannot be undone. The gateway then tries once to write a marker record (rule `audit.result_unavailable`) and logs the correlation id; if the audit log is fully down the marker fails too, and only the log line and the downstream history row (which carries the correlation id) identify the write.
 * The approval hash and the stored proposals are not signed with a server secret, so someone who can rewrite both the proposal and its hash in the store could forge a proposal. A database with write controls (a later milestone) is the intended answer.
-* Counters and proposals are in memory and are lost on restart.
+* Counters, proposals, the failed sign-in counts and the remembered client request ids are in memory and are lost on restart. A retry with a client request id after a restart can therefore write again. A client request id is also not remembered when the first attempt failed before anything was written, or ended in an unknown failure; in that unknown case a retry may write twice.
+* The failed sign-in limit keys on the connection's network address. Behind a proxy or load balancer that is the proxy's address, so all callers share one allowance. The gateway does not trust `X-Forwarded-For`, which a caller could forge.
 * Reading before approval is a point in time check: the record version is compared again at apply time, so a change in between voids the approval.
+* The approver read check uses the mock, where the check is a lookup as the approver. Against a real ServiceNow it depends on the same per-person access rules, which are not built yet. Which groups an approver holds is passed in by the approval surface, which does not exist yet.
+* The audit key is read from a file or an environment variable at start-up. Nothing yet fetches it from a secret manager.
 
 ## Licence
 
