@@ -1,11 +1,11 @@
 import { fileURLToPath } from "node:url";
 import type { JWTVerifyGetKey } from "jose";
 import { ApprovalService, type ApprovalHooks, MemoryProposalStore, type ProposalStore } from "./approval.js";
-import { AuditLog, type AuditSink } from "./audit.js";
+import { type AuditAnchor, AuditLog, type AuditSink } from "./audit.js";
 import { type Clock, systemClock } from "./clock.js";
 import { GatewayHttp } from "./http.js";
 import { DEFAULT_LIMITS, type LimitConfig, Limiter, type LimitStore, MemoryLimitStore } from "./limits.js";
-import { Logger } from "./log.js";
+import { describeError, Logger } from "./log.js";
 import { PassChecker } from "./passcheck.js";
 import { Pipeline } from "./pipeline.js";
 import { loadRulebook, type Rulebook } from "./rulebook.js";
@@ -19,6 +19,10 @@ export interface GatewayConfig {
   allowedAgentApps: string[];
   keys: JWTVerifyGetKey;
   auditSink: AuditSink;
+  /** The key for the audit chain's HMAC. If omitted it is read from GATEWAY_AUDIT_KEY_FILE (or GATEWAY_AUDIT_KEY); with neither, start-up fails. */
+  auditKey?: Buffer;
+  /** Receives the audit anchor (record count and head MAC) after every write. Defaults to logging it as an "audit_anchor" event. */
+  onAuditAnchor?: (anchor: AuditAnchor) => void | Promise<void>;
   /** The system of record and how to act as a person in it. The mock is the only backend for now. */
   servicenow: ServiceNowClient & DownstreamIdentity;
   rulebookPath?: string;
@@ -61,7 +65,12 @@ export function createGateway(cfg: GatewayConfig): Gateway {
   const logger = cfg.logger ?? new Logger();
   const rulebook = loadRulebook(cfg.rulebookPath ?? defaultRulebookPath());
   const limiter = new Limiter(cfg.limitStore ?? new MemoryLimitStore(), clock, cfg.limits ?? DEFAULT_LIMITS);
-  const audit = new AuditLog(cfg.auditSink, clock);
+  // The head of the audit chain goes to the log stream after every write; the deployment ships that stream to a system the gateway's host cannot edit.
+  const audit = new AuditLog(cfg.auditSink, clock, {
+    ...(cfg.auditKey ? { key: cfg.auditKey } : {}),
+    onAnchor: cfg.onAuditAnchor ?? ((a) => logger.info("audit_anchor", { records: a.records, head: a.head })),
+    onAnchorError: (e) => logger.error("audit_anchor_failed", { error: describeError(e) }),
+  });
   const tools = buildTools();
   const proposals = cfg.proposalStore ?? new MemoryProposalStore();
   const approval = new ApprovalService({

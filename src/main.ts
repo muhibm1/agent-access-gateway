@@ -1,4 +1,5 @@
 import { FileAuditSink } from "./audit.js";
+import { loadAuditKey } from "./auditkey.js";
 import { createGateway } from "./gateway.js";
 import { remoteKeys } from "./passcheck.js";
 import { MockServiceNow } from "./servicenow/mock/instance.js";
@@ -20,6 +21,7 @@ async function main(): Promise<void> {
     resource: need("GATEWAY_RESOURCE"),
     keys: remoteKeys(need("GATEWAY_JWKS_URL")),
     allowedAgentApps: need("GATEWAY_ALLOWED_APPS").split(",").map((s) => s.trim()).filter(Boolean),
+    auditKey: loadAuditKey(),
     auditSink: new FileAuditSink(process.env.GATEWAY_AUDIT_FILE ?? "audit/audit.jsonl"),
     servicenow: new MockServiceNow(),
     ...(process.env.GATEWAY_PUBLIC_URL ? { publicBaseUrl: process.env.GATEWAY_PUBLIC_URL } : {}),

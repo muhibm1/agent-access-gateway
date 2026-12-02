@@ -1,8 +1,9 @@
 import { mkdirSync } from "node:fs";
 import { appendFile, open, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { type Clock, isoAt } from "./clock.js";
-import { sha256 } from "./util.js";
+import { AuditKeyError, loadAuditKey } from "./auditkey.js";
 
 export const GENESIS = "0".repeat(64);
 
@@ -28,13 +29,43 @@ export interface AuditRecord {
   downstreamStatus: number | null;
   proposalId: string | null;
   writeSeq: number | null;
+  /** The id sent downstream with a write, so the history row there can be matched to this record. */
+  correlationId: string | null;
   /** A short code such as "limit.person"; restricted to a safe character set. */
   detail: string | null;
-  /** SHA-256 of the previous line, so an edit or a deletion breaks every later link. */
+  /** HMAC-SHA256 of the previous whole line, so an edit or a deletion breaks every later link and the key is needed to re-link. */
   prev: string;
+  /** HMAC-SHA256 of this record without this field, so even the last line cannot be edited without the key. */
+  mac: string;
 }
 
-export type AuditInput = Partial<Omit<AuditRecord, "v" | "seq" | "time" | "prev" | "stage" | "requestId">> & { stage: AuditStage; requestId: string };
+export type AuditInput = Partial<Omit<AuditRecord, "v" | "seq" | "time" | "prev" | "mac" | "stage" | "requestId">> & { stage: AuditStage; requestId: string };
+
+/** The externally storable summary of a log: how many records it holds and the MAC of its last line. */
+export interface AuditAnchor {
+  records: number;
+  head: string;
+}
+
+export interface AuditLogOptions {
+  /** The HMAC key. If omitted it is read from configuration (see loadAuditKey); with no key the log refuses to start. */
+  key?: Buffer;
+  /** Called with the new anchor after every durable write, so a deployment can ship it to a system the log's writer cannot edit. */
+  onAnchor?: (anchor: AuditAnchor) => void | Promise<void>;
+  /** Called if onAnchor throws; the log carries on, because the record itself is already stored. */
+  onAnchorError?: (e: unknown) => void;
+}
+
+/** Returns the lowercase hex HMAC-SHA256 of a string under a key. */
+function mac(key: Buffer, text: string): string {
+  return createHmac("sha256", key).update(text, "utf8").digest("hex");
+}
+
+/** Compares two hex strings without leaking where they differ. */
+function sameHex(a: unknown, b: string): boolean {
+  if (typeof a !== "string" || a.length !== b.length) return false;
+  return timingSafeEqual(Buffer.from(a, "utf8"), Buffer.from(b, "utf8"));
+}
 
 /** Where audit lines are stored. */
 export interface AuditSink {
@@ -90,14 +121,18 @@ function safe(value: string | null | undefined, max = 80): string | null {
 }
 
 /**
- * The append-only, hash-chained audit log. Writes are one at a time, in order. A failed write
+ * The append-only, keyed hash-chained audit log. Each line carries the HMAC of the line before it and its own HMAC,
+ * so nobody without the key can edit, re-link or extend it. Writes are one at a time, in order. A failed write
  * rejects and leaves the chain where it was, so the caller can refuse to act.
  */
 export class AuditLog {
   private queue: Promise<unknown> = Promise.resolve();
   private state: { seq: number; prev: string } | undefined;
+  private readonly key: Buffer;
 
-  constructor(private readonly sink: AuditSink, private readonly clock: Clock) {}
+  constructor(private readonly sink: AuditSink, private readonly clock: Clock, private readonly options: AuditLogOptions = {}) {
+    this.key = options.key ?? loadAuditKey();
+  }
 
   /** Writes one record and resolves with it, or rejects if it could not be stored. */
   record(input: AuditInput): Promise<AuditRecord> {
@@ -106,15 +141,30 @@ export class AuditLog {
     return run;
   }
 
-  private async write(input: AuditInput): Promise<AuditRecord> {
+  /** Returns the current anchor (record count and head MAC) for storing outside the log. */
+  anchor(): Promise<AuditAnchor> {
+    const run = this.queue.then(async () => {
+      const s = await this.load();
+      return { records: s.seq, head: s.prev };
+    });
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  private async load(): Promise<{ seq: number; prev: string }> {
     if (!this.state) {
       const lines = await this.sink.readAll();
       const last = lines[lines.length - 1];
-      this.state = last === undefined ? { seq: 0, prev: GENESIS } : { seq: (JSON.parse(last) as AuditRecord).seq, prev: sha256(last) };
+      this.state = last === undefined ? { seq: 0, prev: GENESIS } : { seq: (JSON.parse(last) as AuditRecord).seq, prev: mac(this.key, last) };
     }
-    const rec: AuditRecord = {
-      v: 1,
-      seq: this.state.seq + 1,
+    return this.state;
+  }
+
+  private async write(input: AuditInput): Promise<AuditRecord> {
+    const state = await this.load();
+    const body = {
+      v: 1 as const,
+      seq: state.seq + 1,
       time: isoAt(this.clock),
       stage: input.stage,
       requestId: safe(input.requestId, 64) ?? "none",
@@ -131,39 +181,62 @@ export class AuditLog {
       downstreamStatus: input.downstreamStatus ?? null,
       proposalId: safe(input.proposalId, 64),
       writeSeq: input.writeSeq ?? null,
+      correlationId: safe(input.correlationId, 64),
       detail: safe(input.detail, 80),
-      prev: this.state.prev,
+      prev: state.prev,
     };
+    const rec: AuditRecord = { ...body, mac: mac(this.key, JSON.stringify(body)) };
     const line = JSON.stringify(rec);
     await this.sink.append(line);
-    this.state = { seq: rec.seq, prev: sha256(line) };
+    this.state = { seq: rec.seq, prev: mac(this.key, line) };
+    if (this.options.onAnchor) {
+      try { await this.options.onAnchor({ records: rec.seq, head: this.state.prev }); } catch (e) { this.options.onAnchorError?.(e); }
+    }
     return rec;
   }
 }
 
 export type ChainResult = { ok: true; records: number; head: string } | { ok: false; line: number; reason: string };
 
-/** Checks every link of a chain of audit lines; reports the first broken line. */
-export function verifyChain(lines: string[], expected?: { records?: number; head?: string }): ChainResult {
+/**
+ * Checks a chain of audit lines under the HMAC key: sequence, every link, then every record's own MAC. Reports the first
+ * broken line. The key comes from the third argument or from configuration; without one, verification fails. An anchor
+ * (record count and head MAC stored outside the log) also catches a cut at the end.
+ */
+export function verifyChain(lines: string[], expected?: { records?: number; head?: string }, key?: Buffer): ChainResult {
+  let k: Buffer;
+  try { k = key ?? loadAuditKey(); } catch (e) {
+    if (e instanceof AuditKeyError) return { ok: false, line: 0, reason: "an audit key is required to verify the chain" };
+    throw e;
+  }
   let prev = GENESIS;
   let n = 0;
+  const recs: AuditRecord[] = [];
   for (const line of lines) {
     n++;
     let rec: AuditRecord;
     try { rec = JSON.parse(line) as AuditRecord; } catch { return { ok: false, line: n, reason: "not valid JSON" }; }
-    if (rec.v !== 1) return { ok: false, line: n, reason: "unknown record version" };
+    if (rec === null || typeof rec !== "object" || rec.v !== 1) return { ok: false, line: n, reason: "unknown record version" };
     if (rec.seq !== n) return { ok: false, line: n, reason: "sequence number out of order (a record was removed or inserted)" };
-    if (rec.prev !== prev) return { ok: false, line: n, reason: "previous-hash mismatch (an earlier record was changed or removed)" };
-    prev = sha256(line);
+    if (!sameHex(rec.prev, prev)) return { ok: false, line: n, reason: "previous-MAC mismatch (an earlier record was changed or removed)" };
+    prev = mac(k, line);
+    recs.push(rec);
+  }
+  n = 0;
+  for (const line of lines) {
+    const rec = recs[n++]!;
+    const { mac: recorded, ...body } = rec;
+    if (JSON.stringify({ ...body, mac: recorded }) !== line) return { ok: false, line: n, reason: "record is not in the form the gateway writes" };
+    if (!sameHex(recorded, mac(k, JSON.stringify(body)))) return { ok: false, line: n, reason: "record MAC mismatch (the record was changed, or written with another key)" };
   }
   if (expected?.records !== undefined && expected.records !== lines.length) return { ok: false, line: lines.length, reason: "record count differs from the expected count (the tail was cut)" };
-  if (expected?.head !== undefined && expected.head !== prev) return { ok: false, line: lines.length, reason: "head hash differs from the expected head" };
+  if (expected?.head !== undefined && !sameHex(expected.head, prev)) return { ok: false, line: lines.length, reason: "head MAC differs from the expected head" };
   return { ok: true, records: lines.length, head: prev };
 }
 
 /** Reads a sink and verifies its chain. */
-export async function verifySink(sink: AuditSink, expected?: { records?: number; head?: string }): Promise<ChainResult> {
-  return verifyChain(await sink.readAll(), expected);
+export async function verifySink(sink: AuditSink, expected?: { records?: number; head?: string }, key?: Buffer): Promise<ChainResult> {
+  return verifyChain(await sink.readAll(), expected, key);
 }
 
 /** Parses all lines of a sink into records. */
