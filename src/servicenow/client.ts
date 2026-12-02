@@ -1,0 +1,61 @@
+/** One record as the ServiceNow Table API returns it: every value is a string. */
+export type Row = Record<string, string>;
+
+/** Who a downstream call is made as. Real implementations carry whatever credential they need. */
+export interface ActingIdentity {
+  readonly subject: string;
+}
+
+/**
+ * Turns the signed-in person's id into an identity the downstream system accepts.
+ * The mock does this by name; a real implementation would exchange the person's token
+ * (a later milestone) so the system of record sees the person, never a shared account.
+ */
+export interface DownstreamIdentity {
+  /** Returns the identity to act as for this person, or throws a ServiceNowError when there is none. */
+  forSubject(subject: string): Promise<ActingIdentity>;
+}
+
+export interface QuerySpec {
+  /** Equality filters. Two special values mimic ServiceNow: "javascript:getMyGroups()" and "javascript:gs.getUserID()". */
+  where?: Record<string, string>;
+  /** Case-insensitive substring match against short description and description. */
+  textContains?: string;
+  limit?: number;
+  offset?: number;
+  /** Fields to return; others are dropped. */
+  fields?: string[];
+}
+
+export interface WriteOptions {
+  /** A caller-chosen id stored with the write so a lost reply can be recognised later. */
+  correlationId?: string;
+}
+
+export interface WriteResult {
+  record: Row;
+  /** Position of this write in the system's history table. */
+  historySeq: number;
+}
+
+/** An error from the system of record, carrying an HTTP-style status. */
+export class ServiceNowError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+    this.name = "ServiceNowError";
+  }
+}
+
+/** The small slice of the ServiceNow Table API the gateway uses. Every call names the person acting. */
+export interface ServiceNowClient {
+  /** Lists the records of a table the acting person may see. */
+  query(who: ActingIdentity, table: string, spec: QuerySpec): Promise<Row[]>;
+  /** Reads one record by sys_id or number; a record the person may not see answers 404. */
+  get(who: ActingIdentity, table: string, idOrNumber: string): Promise<Row>;
+  /** Creates a record as the acting person. */
+  create(who: ActingIdentity, table: string, fields: Record<string, string>, opts?: WriteOptions): Promise<WriteResult>;
+  /** Updates a record as the acting person. */
+  update(who: ActingIdentity, table: string, idOrNumber: string, fields: Record<string, string>, opts?: WriteOptions): Promise<WriteResult>;
+  /** Finds a write this person made earlier with the given correlation id, or null. */
+  findWriteByCorrelation(who: ActingIdentity, correlationId: string): Promise<WriteResult | null>;
+}
