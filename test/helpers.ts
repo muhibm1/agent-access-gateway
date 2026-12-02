@@ -16,7 +16,7 @@ import type { DownstreamIdentity, ServiceNowClient } from "../src/servicenow/cli
 import { PEOPLE } from "../src/servicenow/mock/fixtures.js";
 import { MockServiceNow } from "../src/servicenow/mock/instance.js";
 import { RestServiceNowClient } from "../src/servicenow/rest.js";
-import { FakeServiceNowHttp } from "./fakes/servicenow-http.js";
+import { type FakeOptions, FakeServiceNowHttp } from "./fakes/servicenow-http.js";
 
 export const ISSUER = "https://login.example.test/";
 export const RESOURCE = "https://gateway.example.test/mcp";
@@ -106,9 +106,19 @@ export function defaultBackend(): Backend {
   return process.env.AAG_BACKEND === "rest" ? "rest" : "mock";
 }
 
+/** Changes to how the rest backend is built: a different source of ServiceNow credentials, a recording fetch, or a fake that validates tokens itself. */
+export interface RestSetup {
+  /** Replaces the default identity, which hands each person an opaque token the fake issued. Gets the fake and every sign-in token minted so far. */
+  identity?: (fake: FakeServiceNowHttp, issued: string[]) => DownstreamIdentity;
+  fetch?: typeof fetch;
+  fakeOptions?: FakeOptions;
+}
+
 export interface HarnessOptions {
   /** Defaults to defaultBackend(). */
   backend?: Backend;
+  /** Only used with the rest backend. */
+  rest?: RestSetup;
   limits?: Partial<LimitConfig>;
   hooks?: ApprovalHooks;
   proposalTtlSeconds?: number;
@@ -156,19 +166,20 @@ export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> 
   const backend = opts.backend ?? defaultBackend();
   let servicenow: ServiceNowClient & DownstreamIdentity = mock;
   let fake: FakeServiceNowHttp | undefined;
+  const issued: string[] = [];
   if (backend === "rest") {
-    const f = await FakeServiceNowHttp.start(mock);
+    const f = await FakeServiceNowHttp.start(mock, opts.rest?.fakeOptions);
     fake = f;
     // Each person gets one opaque token of their own for ServiceNow; it has nothing to do with the token they sign in with.
     const tokens = new Map<string, string>();
-    const identity: DownstreamIdentity = {
+    const identity: DownstreamIdentity = opts.rest?.identity?.(f, issued) ?? {
       async forSubject(subject) {
         let t = tokens.get(subject);
         if (!t) { t = f.issueToken(subject); tokens.set(subject, t); }
         return makeCredential(subject, t, null);
       },
     };
-    servicenow = composeServiceNow(new RestServiceNowClient({ baseUrl: f.url, allowInsecureHttp: true, historyTable: "sys_audit", clock }), identity);
+    servicenow = composeServiceNow(new RestServiceNowClient({ baseUrl: f.url, allowInsecureHttp: true, historyTable: "sys_audit", clock, ...(opts.rest?.fetch ? { fetch: opts.rest.fetch } : {}) }), identity);
   }
   const dir = mkdtempSync(join(tmpdir(), "aag-"));
   const sink = new FileAuditSink(join(dir, "audit.jsonl"));
@@ -186,7 +197,6 @@ export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> 
   const { url } = await gateway.start(0);
   const clients = new Map<string, Client>();
 
-  const issued: string[] = [];
   const token = async (person: string, over: TokenOptions = {}) => {
     const t = await signToken(clock, { sub: person, ...over, extra: { ...opts.tokenExtra, ...over.extra } });
     issued.push(t);

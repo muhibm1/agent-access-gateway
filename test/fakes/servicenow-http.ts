@@ -29,6 +29,8 @@ export interface Fault {
 export interface FakeOptions {
   /** Name of the table that lists who made which write. Default sys_audit. */
   historyTable?: string;
+  /** Maps a bearer token this fake did not issue to a user name, or undefined when it is not valid. Stands in for ServiceNow validating a token from the identity provider. */
+  resolveToken?: (token: string) => Promise<string | undefined> | string | undefined;
 }
 
 interface ParsedQuery {
@@ -103,11 +105,13 @@ export class FakeServiceNowHttp {
   private readonly faults: Array<Fault & { left: number }> = [];
   private readonly timers = new Set<NodeJS.Timeout>();
   private readonly historyTable: string;
+  private readonly resolveToken: FakeOptions["resolveToken"];
   private server!: Server;
   url = "";
 
   private constructor(private readonly mock: MockServiceNow, opts: FakeOptions) {
     this.historyTable = opts.historyTable ?? "sys_audit";
+    this.resolveToken = opts.resolveToken;
   }
 
   /** Starts a fake on an ephemeral local port, backed by the given mock. */
@@ -166,7 +170,8 @@ export class FakeServiceNowHttp {
         if (fault.respond) return send(res, fault.respond.status, fault.respond.body ?? {}, fault.respond.headers);
       }
       const m = /^Bearer (\S+)$/.exec(rec.authorization ?? "");
-      const user = m ? this.tokens.get(m[1]!) : undefined;
+      let user = m ? this.tokens.get(m[1]!) : undefined;
+      if (!user && m && this.resolveToken) user = await this.resolveToken(m[1]!);
       if (!user) throw new ServiceNowError(401, "User Not Authenticated");
       const who = await this.mock.forSubject(user);
       const route = TABLE_PATH.exec(rec.path);
