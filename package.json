@@ -10,7 +10,9 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
     "test": "vitest run",
-    "start": "tsx src/main.ts"
+    "start": "tsx src/main.ts",
+    "seed-servicenow": "tsx scripts/seed-servicenow.ts",
+    "check-instance": "tsx scripts/check-instance.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
