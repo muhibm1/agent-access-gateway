@@ -44,7 +44,11 @@ const DESCRIPTIONS: Record<PassFailure, string> = {
   missing_subject: "The token does not name a person.",
   no_agent_app: "The token does not name the agent application.",
   unknown_agent_app: "This agent application is not on the allowed list.",
+  keys_unavailable: "",
 };
+
+/** What a caller is told while the sign-in server's signing keys cannot be fetched. */
+const KEYS_UNAVAILABLE = "The sign-in server cannot be reached to check tokens right now. Your token was not judged and nothing was done. Try again shortly.";
 
 const MAX_BODY = 1024 * 1024;
 
@@ -104,6 +108,13 @@ export class GatewayHttp {
       // Take the raw token off the request before anything else can log, audit or forward the request object.
       const inbound = bearerFrom(takeAuthorization(req));
       const pass = await d.pass.verify(inbound);
+      if (!pass.ok && pass.status === 503) {
+        // The sign-in server's keys cannot be fetched, so no token can be judged. This is not the caller's failure: it is
+        // not counted toward the address's failed sign-in limit, and the answer says what is wrong.
+        d.logger.error("signin_keys_unavailable", { requestId });
+        await this.auditSignin(requestId, null, "pass.keys_unavailable");
+        return send(res, 503, { error: "temporarily_unavailable", error_description: KEYS_UNAVAILABLE }, { "Retry-After": "30" });
+      }
       if (!pass.ok) {
         const source = req.socket.remoteAddress ?? "unknown";
         await this.auditSummaries(await d.guard.sweep());

@@ -228,6 +228,11 @@ export class ApproverHttp {
       accessToken = redeemed.accessToken;
       who = await this.oidc!.verifyIdToken(redeemed.idToken, { nonce: taken.login.nonce, maxAgeSeconds: taken.login.maxAgeSeconds });
     } catch (e) {
+      if (e instanceof SignInError && e.code === "provider_unavailable") {
+        // The provider or its signing keys cannot be reached: not the person's failure, so it is not counted against the address.
+        await this.record({ stage: "signin", requestId, verdict: "deny", ruleId: "approver.signin.provider_unavailable", tool: "approver" });
+        return this.page(res, 503, messagePage("Sign-in unavailable", "The company sign-in server cannot be reached right now. Nothing was changed. Try again shortly.", undefined, { href: "/login", text: "Try again" }), { "Set-Cookie": clearLogin, "Retry-After": "30" });
+      }
       if (e instanceof SignInError) return fail(e.code);
       throw e;
     }

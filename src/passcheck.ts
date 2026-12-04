@@ -26,11 +26,47 @@ export type PassFailure =
   | "not_yet_valid"
   | "missing_subject"
   | "no_agent_app"
-  | "unknown_agent_app";
+  | "unknown_agent_app"
+  | "keys_unavailable";
 
 export type PassResult =
   | { ok: true; identity: CallerIdentity }
-  | { ok: false; status: 401; failure: PassFailure; subject: string | null };
+  | { ok: false; status: 401; failure: Exclude<PassFailure, "keys_unavailable">; subject: string | null }
+  | { ok: false; status: 503; failure: "keys_unavailable"; subject: null };
+
+/** Thrown by a key lookup when the issuer's signing keys cannot be fetched: says nothing about the token itself. */
+export class KeysUnavailableError extends Error {
+  constructor() {
+    super("The signing keys cannot be fetched.");
+    this.name = "KeysUnavailableError";
+  }
+}
+
+/**
+ * True for an error from a key lookup that means the keys could not be fetched (network failure, timeout, an answer
+ * that is not a key set), as opposed to a key set that was fetched and has no key for this token.
+ */
+export function isKeyFetchFailure(e: unknown): boolean {
+  if (e instanceof KeysUnavailableError) return true;
+  if (e instanceof errors.JWKSNoMatchingKey || e instanceof errors.JWKSMultipleMatchingKeys) return false;
+  if (e instanceof errors.JWKSTimeout || e instanceof errors.JWKSInvalid) return true;
+  // jose reports a non-200 answer as a plain JOSEError; every subclass other than the ones above is about the token.
+  if (e instanceof errors.JOSEError) return e.constructor === errors.JOSEError;
+  // Anything else thrown by the lookup (fetch failed, DNS, connection refused) is the network.
+  return true;
+}
+
+/** Wraps a key lookup so a failure to fetch the keys surfaces as KeysUnavailableError and nothing else does. */
+export function distinguishKeyFetch(keys: JWTVerifyGetKey): JWTVerifyGetKey {
+  return async (header, token) => {
+    try {
+      return await keys(header, token);
+    } catch (e) {
+      if (isKeyFetchFailure(e)) throw new KeysUnavailableError();
+      throw e;
+    }
+  };
+}
 
 /** Builds a key resolver that fetches the issuer's public keys from a JWKS URL. */
 export function remoteKeys(jwksUrl: string): JWTVerifyGetKey {
@@ -62,14 +98,18 @@ function scopesOf(payload: JWTPayload): string[] {
  * is used here and nowhere else: the result carries only the checked facts.
  */
 export class PassChecker {
-  constructor(private readonly config: PassConfig, private readonly clock: Clock) {}
+  private readonly keys: JWTVerifyGetKey;
+
+  constructor(private readonly config: PassConfig, private readonly clock: Clock) {
+    this.keys = distinguishKeyFetch(config.keys);
+  }
 
   /** Checks a token and returns who is calling, or why the token was refused. */
   async verify(token: string | undefined): Promise<PassResult> {
     if (!token) return { ok: false, status: 401, failure: "missing_token", subject: null };
     let payload: JWTPayload;
     try {
-      const res = await jwtVerify(token, this.config.keys, {
+      const res = await jwtVerify(token, this.keys, {
         issuer: this.config.issuer,
         algorithms: this.config.algorithms ?? ["RS256", "ES256"],
         currentDate: new Date(this.clock.now()),
@@ -77,6 +117,8 @@ export class PassChecker {
       });
       payload = res.payload;
     } catch (e) {
+      // The keys could not be fetched: the token was never judged, so this is not a failed sign-in.
+      if (e instanceof KeysUnavailableError) return { ok: false, status: 503, failure: "keys_unavailable", subject: null };
       return { ok: false, status: 401, failure: classify(e), subject: null };
     }
     if (!audienceIsExactly(payload.aud, this.config.resource)) return { ok: false, status: 401, failure: "wrong_audience", subject: null };
@@ -97,7 +139,7 @@ export function audienceIsExactly(aud: unknown, resource: string): boolean {
 }
 
 /** Maps a verification error to a stable failure code. */
-function classify(e: unknown): PassFailure {
+function classify(e: unknown): Exclude<PassFailure, "keys_unavailable"> {
   if (e instanceof errors.JWTExpired) return "expired";
   if (e instanceof errors.JWTClaimValidationFailed) {
     if (e.claim === "iss") return "wrong_issuer";

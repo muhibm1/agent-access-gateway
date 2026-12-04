@@ -1,7 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { errors, type JWTPayload, jwtVerify, type JWTVerifyGetKey } from "jose";
 import type { Clock } from "../clock.js";
-import { audienceIsExactly } from "../passcheck.js";
+import { audienceIsExactly, distinguishKeyFetch, KeysUnavailableError } from "../passcheck.js";
 
 /** How the approval page talks to the company identity provider (OpenID Connect, authorization code flow with PKCE). */
 export interface OidcConfig {
@@ -165,7 +165,7 @@ export class OidcClient {
     const skew = c.clockSkewSeconds ?? 60;
     let payload: JWTPayload;
     try {
-      const r = await jwtVerify(idToken, c.keys, {
+      const r = await jwtVerify(idToken, distinguishKeyFetch(c.keys), {
         issuer: c.issuer,
         algorithms: c.algorithms ?? ["RS256", "ES256"],
         currentDate: new Date(this.clock.now()),
@@ -174,6 +174,8 @@ export class OidcClient {
       });
       payload = r.payload;
     } catch (e) {
+      // Keys that cannot be fetched say nothing about the token: the provider is unavailable.
+      if (e instanceof KeysUnavailableError) throw new SignInError("provider_unavailable");
       throw new SignInError(classify(e));
     }
     if (!audienceIsExactly(payload.aud, c.clientId)) throw new SignInError("wrong_audience");

@@ -6,7 +6,7 @@ import type { IdempotencyStore } from "./idempotency.js";
 import type { RequestLimiter } from "./limits.js";
 import { describeError, type Logger } from "./log.js";
 import type { Rulebook } from "./rulebook.js";
-import { type DownstreamIdentity, type ServiceNowClient, ServiceNowError, type WriteResult } from "./servicenow/client.js";
+import { CredentialNeededError, type DownstreamIdentity, type ServiceNowClient, ServiceNowError, type WriteResult } from "./servicenow/client.js";
 import { type Plan, type ToolDef, SCOPE_READ, SCOPE_WRITE } from "./tools.js";
 import type { CallerIdentity, RuleDecision } from "./types.js";
 import { canonicalJson, sha256 } from "./util.js";
@@ -245,7 +245,11 @@ export class Pipeline {
         outcome = { ok: true, meta: { verdict: "allow", rule: decision.ruleId, ...r.meta }, ...(r.untrusted !== undefined ? { untrusted: r.untrusted } : {}) };
       }
     } catch (e) {
-      if (e instanceof ServiceNowError) {
+      if (e instanceof CredentialNeededError && e.reason === "identity_provider_unavailable") {
+        // Not ServiceNow's answer: the sign-in server could not give a ServiceNow credential for this person just now.
+        result = { ...result, downstreamStatus: null, detail: "identity_provider.unavailable" };
+        outcome = { ok: false, meta: { verdict: decision.verdict, rule: decision.ruleId, status: "identity_provider_unavailable", message: "The sign-in server could not be reached to act as you in ServiceNow. Nothing was done. Try again shortly." } };
+      } else if (e instanceof ServiceNowError) {
         result = { ...result, downstreamStatus: e.status, detail: "downstream.error" };
         outcome = { ok: false, meta: { verdict: decision.verdict, rule: decision.ruleId, status: "refused_by_servicenow", downstream_status: e.status, message: GENERIC_STATUS_MESSAGE[e.status] ?? "ServiceNow could not do that." } };
       } else {

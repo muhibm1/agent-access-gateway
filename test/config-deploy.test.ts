@@ -76,7 +76,7 @@ describe("a rulebook mounted from a file", () => {
     const h = await startHarness({ rulebookPath: path });
     try {
       expect(h.gateway.rulebook.version).toBe("site-2026-12-04");
-      await h.call("alice.nguyen", "list_incidents", {});
+      await h.call("alice.okafor", "list_my_incidents", {});
       const recs = await h.records();
       expect(recs.length).toBeGreaterThan(0);
       for (const r of recs) expect(r.rulebookVersion).toBe("site-2026-12-04");
