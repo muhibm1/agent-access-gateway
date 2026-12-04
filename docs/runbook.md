@@ -20,7 +20,8 @@ Keycloak 26.5.2 with an invented realm. Evidence: `docs/deploy/2026-12-04-compos
 * *Audit chain*: each audit record carries a keyed fingerprint (HMAC) of the one before, so a changed, removed or
   inserted record is detected by anyone holding the audit key. The `audit_log` table in the gateway's database is
   the record; copies go to a file (Compose) or to each pod's standard output (Kubernetes) for log collection.
-* *Rulebook*: `rulebook/default.json`, built into the image. Anything not written there is refused.
+* *Rulebook*: `rulebook/default.json`, built into the image, or a file you mount and name with
+  `GATEWAY_RULEBOOK_FILE` (part 5). Anything not written there is refused.
 
 All commands run from the repository folder. `dc` below stands for
 `docker compose -f deploy/compose/docker-compose.yml`, and `k` for `kubectl --context kind-aag -n aag`.
@@ -49,7 +50,20 @@ Needs: Docker with Compose v2, `openssl`, `python3`; for Kubernetes also `kind` 
    Expect: `Container aag-migrate-1 Exited`, then every other service `Healthy` (about 60 to 90 seconds; Keycloak
    is the slow one). The migration step's own output:
    `docker compose -f deploy/compose/docker-compose.yml logs migrate` shows
-   `{"applied_now":[1,2],"recorded":["001_shared_state.sql","002_audit_leases_logins.sql"]}` on a new database.
+   `{"applied_now":[1,2,3],"recorded":["001_shared_state.sql","002_audit_leases_logins.sql","003_pause_switch.sql"]}`
+   on a new database.
+
+Settings the gateway checks at start, and refuses to start without (all in `deploy/compose/docker-compose.yml` and
+the `aag-config` / `aag-approver-config` literals in `deploy/k8s/base/kustomization.yaml`):
+* `APPROVER_OIDC_ISSUER` must be exactly `GATEWAY_ISSUER`, character for character. The page tells "a different
+  person" by comparing subjects, and subjects from two issuers (two providers, or two realms of one) say nothing
+  about each other.
+* `GATEWAY_DATABASE_URL` carries no password (it comes from `GATEWAY_DATABASE_PASSWORD_FILE`) and only the
+  parameters `host`, `port`, `sslmode`, `sslrootcert` and `application_name`. Across any network the database
+  address must say `sslmode=verify-full`: whoever answers the gateway's database queries can hand it an approved
+  proposal. Without `sslmode` there is no TLS at all. The Kubernetes base and the example-cloud overlay set
+  `sslmode=verify-full`; a private database CA goes in the `aag-trust` ConfigMap. Only the local Compose stack and
+  the kind overlay, which keep the test database on the same machine, leave it out.
 
 Kubernetes (kind): `KIND_CNI=calico deploy/kind/up.sh`. It makes the cluster, loads the images, turns the files in
 `.local/` into Kubernetes Secrets, applies `deploy/k8s/overlays/kind`, runs the migration Job and waits.
@@ -85,6 +99,22 @@ Kubernetes: `deploy/kind/prove.sh docs/deploy/<date>-kind` (expect `prove.json p
 Expect seven services, each `Up ... (healthy)` except `log-collector` (`Up`, it has no health check):
 approver, gateway, gateway-db, keycloak, log-collector, mock-servicenow, postgres. (`migrate` has finished and is
 not listed.)
+
+Both the gateway (port 8787) and the approval page (port 8788) answer two endpoints that need no token:
+* `GET /healthz` (liveness): `200 {"status":"ok"}` whenever the process is serving. It checks nothing else, so an
+  outage of a dependency never gets a process restarted.
+* `GET /readyz` (readiness): checks the shared database (a trivial query) and the identity provider's signing
+  keys, and answers `200 {"status":"ready","checks":{"database":"ok","signing_keys":"ok"}}`, or `503` with
+  `"not_ready"` and the failing check named, with no error detail. A key fetch that succeeded counts for 300
+  seconds. A paused gateway is still ready.
+
+The Kubernetes Deployments probe exactly these: liveness `/healthz`, readiness `/readyz`. So a database or
+identity provider outage takes every pod out of its Service (agents get no answer rather than a refusal) and
+brings them back on their own when it ends; it never restarts them.
+
+    docker compose -f deploy/compose/docker-compose.yml exec -T gateway node -e 'fetch("http://127.0.0.1:8787/readyz").then(async r=>console.log(r.status, await r.text()))'
+Expect: `200 {"status":"ready","checks":{"database":"ok","signing_keys":"ok"}}`. For the page, use port 8788 and
+service `approver`.
 
     docker compose -f deploy/compose/docker-compose.yml exec -T gateway node /app/tools/audit-trail.mjs verify db
 Expect: `{"source":"audit_log table","anchor_checked":false,"ok":true,"records":<n>,"head":"<64 hex>"}`.
@@ -124,9 +154,18 @@ People and groups live at the identity provider, not in the gateway. Groups deci
 
 ## 5. Change the rulebook
 
-The rulebook is built into the image (`/app/rulebook/default.json`); there is no setting to point at another file.
-1. Edit `rulebook/default.json` and raise its `version`. Review it like code: anything not written is refused.
-2. Run the tests (`npm test`), build a new image tag (part 9), deploy it, and run part 2.
+The image carries `rulebook/default.json` (`/app/rulebook/default.json`). `GATEWAY_RULEBOOK_FILE` names a file to
+use instead, for example one mounted read-only from a ConfigMap (Kubernetes) or a host file (Compose), so a new
+rulebook does not need a new image. It is read once, at start: a missing file, a file that is not JSON or one
+without the shape of a rulebook stops start-up, and its `version` goes into every audit record. Set the same
+setting, to the same file, on the gateway and on the approval page: the page reads it for who may approve, and the
+gateway reads its own at apply. Neither kit sets it today, so both use the rulebook in the image.
+1. Edit `rulebook/default.json` (or your mounted file) and raise its `version`. Review it like code: anything not
+   written is refused.
+2. Run the tests (`npm test`). With the built-in rulebook, build a new image tag (part 9) and deploy it. With
+   `GATEWAY_RULEBOOK_FILE`, replace the file (Compose: the host file; Kubernetes: the ConfigMap) and restart every
+   gateway and page process (`docker compose -f deploy/compose/docker-compose.yml up -d --force-recreate --wait gateway approver`,
+   or `k rollout restart deploy/aag-gateway deploy/aag-approver`). Then run part 2.
 3. Check the new version is live:
    `docker compose -f deploy/compose/docker-compose.yml run --rm client call alice.okafor whoami`
    Expect: `"rulebook_version": "<new version>"`.
@@ -165,17 +204,31 @@ the cluster's database too). A rehearsal on Compose is in `docs/deploy/2026-12-0
 
 ## 7. Pause and resume (kill switch)
 
-There is no switch inside the gateway. Pause by stopping it; agents then get no answer at all, and nothing reaches
-ServiceNow.
+The pause switch is one row in the shared database, read at the start of every tool call and every approve or
+reject, never cached, so a change made from any process is seen by every gateway and page process at its next call.
+It runs with the gateway's own settings (any gateway container has them).
 
-    docker compose -f deploy/compose/docker-compose.yml stop gateway approver
-    docker compose -f deploy/compose/docker-compose.yml run --rm client call alice.okafor whoami
-Expect: `"status": 0` and `"error": "TypeError: ENOTFOUND"` (the gateway's name is gone while it is stopped).
+    docker compose -f deploy/compose/docker-compose.yml exec -T gateway node /app/dist/admin-main.js pause --by <your name> --reason "<why>"
+Expect: `paused since <time> by <your name>: <why>`. From then on every new tool call is refused with rule
+`gateway.paused` (audited, with a plain message to the agent), and the page refuses every approve and reject
+(`503`, audited). Calls already running finish; a write already on its way to ServiceNow lands. The change itself is
+audited (`gateway.paused`, tool `admin.pause`, with you as subject) and is kept only if that record was written.
 
-    docker compose -f deploy/compose/docker-compose.yml start gateway approver
-Expect: `whoami` answers `"status": 200` again. Pending proposals, limits and sessions are kept in the database.
+    docker compose -f deploy/compose/docker-compose.yml exec -T gateway node /app/dist/admin-main.js status
+Expect: `paused since ...` or `running since ...`. This reads the database, so it is the truth if the audit log and
+the switch ever disagree.
 
-Kubernetes: `k scale deploy/aag-gateway deploy/aag-approver --replicas=0`, and back with `--replicas=2`.
+    docker compose -f deploy/compose/docker-compose.yml exec -T gateway node /app/dist/admin-main.js resume --by <your name> --reason "<why>"
+Expect: `running since <time> by <your name>: <why>`, and `whoami` answers `"status": 200` again.
+
+If the switch cannot be read (the database is down) every call is refused as `gateway.unavailable`. Readiness does
+not change while paused. Kubernetes: `k exec deploy/aag-gateway -c gateway -- node /app/dist/admin-main.js pause
+--by <your name> --reason "<why>"` (and `status`, `resume` the same way).
+
+Harder stop, when the database itself cannot be trusted: stop the processes.
+`docker compose -f deploy/compose/docker-compose.yml stop gateway approver` (agents then get no answer at all;
+start them again with `start`), or `k scale deploy/aag-gateway deploy/aag-approver --replicas=0` and back with
+`--replicas=2`. Pending proposals, limits and sessions are kept in the database.
 To stop one agent application only, see part 4. To stop one person only, disable them at the IdP.
 
 ## 8. Read the audit trail for one incident
