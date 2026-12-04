@@ -11,6 +11,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
     "test": "vitest run",
     "start": "tsx src/main.ts",
+    "start:approver": "tsx src/approver/main.ts",
     "seed-servicenow": "tsx scripts/seed-servicenow.ts",
     "check-instance": "tsx scripts/check-instance.ts"
   },
