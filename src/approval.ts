@@ -33,6 +33,10 @@ export interface Proposal {
   createdAt: number;
   approver?: string;
   approvedAt?: number;
+  /** When the approver last authenticated at the identity provider (seconds since the epoch), from their ID token. */
+  approverAuthTime?: number;
+  /** SHA-256 of the approver's session id, so the approval can be tied to one sign-in without storing the session id. */
+  approverSessionHash?: string;
   result?: { status: number; writeSeq: number | null; recovered: boolean };
   reason?: string;
 }
@@ -71,6 +75,11 @@ export class MemoryProposalStore implements ProposalStore {
 /** Computes the hash an approval is bound to. */
 export function proposalHash(p: Pick<Proposal, "action" | "payload" | "table" | "recordId" | "recordVersion" | "requester" | "expiresAt">): string {
   return sha256(canonicalJson({ action: p.action, payload: p.payload, table: p.table, recordId: p.recordId, recordVersion: p.recordVersion, requester: p.requester, expiresAt: p.expiresAt }));
+}
+
+/** Writes the approver's sign-in facts as a short audit detail code: auth_time and the first 24 hex characters of the session id hash. */
+function contextDetail(c: ApproverContext): string {
+  return `auth_time.${Math.trunc(c.authTime)}.sid.${c.sessionHash.slice(0, 24)}`;
 }
 
 export type ApprovalCode =
@@ -114,6 +123,17 @@ export interface ApprovalDeps {
   hooks?: ApprovalHooks;
 }
 
+/** How the approver signed in, recorded with an approval made through the approval page. */
+export interface ApproverContext {
+  /** The ID token's auth_time, in seconds since the epoch. */
+  authTime: number;
+  /** SHA-256 hex of the approver's session id. */
+  sessionHash: string;
+}
+
+/** Statuses of a proposal that a person has already decided to let through. */
+const DECIDED: ProposalStatus[] = ["approved", "applying", "applied"];
+
 export interface ProposalInput {
   requester: CallerIdentity;
   action: string;
@@ -141,6 +161,11 @@ export class ApprovalService {
     const recordId = record.sys_id ?? input.recordId;
     const recordVersion = record.sys_mod_count ?? "0";
     const now = d.clock.now();
+    // A retry of a change someone already approved returns that proposal, so the caller can apply it (once) instead of filing a new one.
+    const decided = d.store.list()
+      .filter((p) => DECIDED.includes(p.status) && p.expiresAt > now && p.requester === input.requester.subject && p.agentApp === input.requester.agentApp && p.table === input.table && p.recordId === recordId && p.action === input.action && canonicalJson(p.payload) === canonicalJson(input.payload))
+      .sort((a, b) => b.createdAt - a.createdAt)[0];
+    if (decided) return { proposal: decided, reused: true };
     const same = d.store.list().find((p) => p.status === "pending" && p.expiresAt > now && p.requester === input.requester.subject && p.table === input.table && p.recordId === recordId && p.recordVersion === recordVersion && canonicalJson(p.payload) === canonicalJson(input.payload) && p.action === input.action);
     if (same) return { proposal: same, reused: true };
     const base = {
@@ -168,11 +193,12 @@ export class ApprovalService {
   }
 
   /** Records a person's approval after the checks: pending, unexpired, a different person, and an approver group. Does not apply. */
-  async recordApproval(id: string, approver: { subject: string; groups: string[] }, requestId: string): Promise<ApprovalOutcome> {
+  async recordApproval(id: string, approver: { subject: string; groups: string[] }, requestId: string, context?: ApproverContext): Promise<ApprovalOutcome> {
     const d = this.deps;
     const p = d.store.get(id);
+    const detail = context ? contextDetail(context) : undefined;
     const refuse = async (code: ApprovalCode, message: string): Promise<ApprovalOutcome> => {
-      await this.auditApproval(requestId, p, approver.subject, "deny", `approval.${code}`);
+      await this.auditApproval(requestId, p, approver.subject, "deny", `approval.${code}`, detail);
       return p ? { ok: false, code, message, proposal: p } : { ok: false, code, message };
     };
     if (!p) return refuse("not_found", "No such proposal.");
@@ -191,13 +217,19 @@ export class ApprovalService {
     p.status = "approved";
     p.approver = approver.subject;
     p.approvedAt = d.clock.now();
+    if (context) {
+      p.approverAuthTime = context.authTime;
+      p.approverSessionHash = context.sessionHash;
+    }
     d.store.put(p);
     try {
-      await this.auditApproval(requestId, p, approver.subject, "allow", "approval.recorded");
+      await this.auditApproval(requestId, p, approver.subject, "allow", "approval.recorded", detail);
     } catch (e) {
       p.status = "pending";
       delete p.approver;
       delete p.approvedAt;
+      delete p.approverAuthTime;
+      delete p.approverSessionHash;
       d.store.put(p);
       d.logger.error("audit_unavailable", { error: describeError(e) });
       return { ok: false, code: "audit_unavailable", message: "The approval could not be recorded in the audit log, so it was not accepted." };
@@ -213,15 +245,19 @@ export class ApprovalService {
   }
 
   /** Rejects a pending proposal. */
-  async reject(id: string, approver: { subject: string; groups: string[] }, requestId: string): Promise<ApprovalOutcome> {
+  async reject(id: string, approver: { subject: string; groups: string[] }, requestId: string, context?: ApproverContext): Promise<ApprovalOutcome> {
     const p = this.deps.store.get(id);
     if (!p) return { ok: false, code: "not_found", message: "No such proposal." };
     if (p.status !== "pending") return { ok: false, code: "not_pending", message: `The proposal is ${p.status}.`, proposal: p };
     if (!approver.groups.some((g) => this.deps.rulebook.approverGroups.includes(g))) return { ok: false, code: "not_an_approver", message: "The approver does not hold an approver group.", proposal: p };
     p.status = "rejected";
     p.approver = approver.subject;
+    if (context) {
+      p.approverAuthTime = context.authTime;
+      p.approverSessionHash = context.sessionHash;
+    }
     this.deps.store.put(p);
-    await this.auditApproval(requestId, p, approver.subject, "deny", "approval.rejected");
+    await this.auditApproval(requestId, p, approver.subject, "deny", "approval.rejected", context ? contextDetail(context) : undefined);
     return { ok: true, proposal: p };
   }
 
@@ -320,8 +356,8 @@ export class ApprovalService {
     return { ok: false, code, message, proposal: p };
   }
 
-  private async auditApproval(requestId: string, p: Proposal | undefined, approver: string, verdict: "allow" | "deny", ruleId: string): Promise<void> {
-    await this.deps.audit.record({ stage: "approval", requestId, subject: p?.requester ?? null, agentApp: p?.agentApp ?? null, tool: "approval", action: p?.action ?? null, table: p?.table ?? null, recordId: p?.recordId ?? null, verdict, ruleId, rulebookVersion: this.deps.rulebook.version, approver, proposalId: p?.id ?? null });
+  private async auditApproval(requestId: string, p: Proposal | undefined, approver: string, verdict: "allow" | "deny", ruleId: string, detail?: string): Promise<void> {
+    await this.deps.audit.record({ stage: "approval", requestId, subject: p?.requester ?? null, agentApp: p?.agentApp ?? null, tool: "approval", action: p?.action ?? null, table: p?.table ?? null, recordId: p?.recordId ?? null, verdict, ruleId, rulebookVersion: this.deps.rulebook.version, approver, proposalId: p?.id ?? null, ...(detail ? { detail } : {}) });
   }
 
   private async safeAudit(input: Parameters<AuditLog["record"]>[0]): Promise<void> {

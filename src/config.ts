@@ -54,7 +54,7 @@ export interface GatewaySettings {
 const INLINE_SECRETS = ["GATEWAY_AUDIT_KEY", "IDP_CLIENT_SECRET", "LINK_KEY", "SERVICENOW_ADMIN_TOKEN", "SERVICENOW_CLIENT_SECRET"];
 
 /** Collects every problem found, so one run of the loader reports them all. */
-class Reader {
+export class Reader {
   readonly problems: string[] = [];
 
   constructor(private readonly env: NodeJS.ProcessEnv) {}

@@ -157,8 +157,20 @@ export class Pipeline {
       const who = await d.identities.forSubject(caller.subject);
       if (decision.verdict === "ask") {
         const { proposal, reused } = await d.approval.propose({ requester: caller, action: plan.action, table: plan.table, recordId: plan.recordId ?? "", payload: plan.changes ?? {}, ruleId: decision.ruleId, countsAgainstCap: decision.countsAgainstCap === true });
-        result = { ...result, recordId: proposal.recordId, proposalId: proposal.id, downstreamStatus: 200, detail: reused ? "proposal.reused" : "proposal.created" };
-        outcome = { ok: true, meta: { verdict: "ask", rule: decision.ruleId, status: "pending_approval", proposal_id: proposal.id, expires_at: new Date(proposal.expiresAt).toISOString(), message: "This change needs another person's approval. Nothing has been changed yet." } };
+        if (proposal.status === "pending") {
+          result = { ...result, recordId: proposal.recordId, proposalId: proposal.id, downstreamStatus: 200, detail: reused ? "proposal.reused" : "proposal.created" };
+          outcome = { ok: true, meta: { verdict: "ask", rule: decision.ruleId, status: "pending_approval", proposal_id: proposal.id, expires_at: new Date(proposal.expiresAt).toISOString(), message: "This change needs another person's approval. Nothing has been changed yet." } };
+        } else {
+          // The same change was approved: apply it now, in the requester's own request. The apply runs at most once; a repeat returns the first result.
+          const applied = await d.approval.applyApproved(proposal.id, requestId);
+          if (applied.ok) {
+            result = { ...result, recordId: proposal.recordId, proposalId: proposal.id, downstreamStatus: 200, detail: applied.repeated ? "proposal.already_applied" : "proposal.applied" };
+            outcome = { ok: true, meta: { verdict: "ask", rule: decision.ruleId, status: "done", proposal_id: proposal.id, approver: applied.proposal.approver ?? null, already_applied: applied.repeated === true, message: applied.repeated ? "This approved change was already applied. Nothing more was changed." : "The approved change was applied." } };
+          } else {
+            result = { ...result, recordId: proposal.recordId, proposalId: proposal.id, detail: `proposal.${applied.code}` };
+            outcome = { ok: false, meta: { verdict: "ask", rule: decision.ruleId, status: "not_applied", proposal_id: proposal.id, code: applied.code, message: applied.message, ...(applied.retryAfterSeconds !== undefined ? { retry_after_seconds: applied.retryAfterSeconds } : {}) } };
+          }
+        }
       } else if (plan.write) {
         // The request id travels with the write, so the downstream history row can be matched to the intent record.
         const w = plan.write === "create" ? await d.client.create(who, plan.table, plan.changes ?? {}, { correlationId: requestId }) : await d.client.update(who, plan.table, plan.recordId ?? "", plan.changes ?? {}, { correlationId: requestId });
