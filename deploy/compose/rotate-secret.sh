@@ -31,6 +31,16 @@ new_file() {
   chown "$3" "$f"
 }
 
+scram_verifier() {
+  # scram_verifier < password-file: prints the password's SCRAM-SHA-256 verifier (deploy/tools/scram-verifier.mjs),
+  # with node on this machine if there is one, otherwise with the node in the gateway image.
+  if command -v node > /dev/null; then
+    node "$here/../tools/scram-verifier.mjs"
+  else
+    docker run --rm -i --network none --entrypoint node "agent-access-gateway:${AAG_TAG:-dev}" /app/tools/scram-verifier.mjs
+  fi
+}
+
 keycloak_client_secret() {
   # keycloak_client_secret <client id> <secret file> <keycloak.env name>: sets the client's secret at Keycloak
   # through its admin API. The admin password and the admin token never go on a command line, where every local user
@@ -80,8 +90,10 @@ case "$name" in
     chmod 0400 "$s/$name" "$s/$name.server" "$s/$name.pgpass"
     chown 10001:10001 "$s/$name" "$s/$name.pgpass"
     chown 999:999 "$s/$name.server"
-    # Sent to psql on its standard input, never on a command line.
-    printf "ALTER ROLE aag_gateway PASSWORD '%s';\n" "$value" | "${dc[@]}" exec -T gateway-db psql -q -v ON_ERROR_STOP=1 -U aag -d aag
+    # Postgres gets a SCRAM-SHA-256 verifier, never the password itself (a statement with the password in clear can
+    # land in the server's log). The verifier is made here, on this side, and sent to psql on its standard input.
+    verifier="$(scram_verifier < "$s/$name")"
+    printf "ALTER ROLE aag_gateway PASSWORD '%s';\n" "$verifier" | "${dc[@]}" exec -T gateway-db psql -q -v ON_ERROR_STOP=1 -U aag -d aag
     echo "changed the aag_gateway password in Postgres" ;;
   *)
     echo "unknown secret: $name" >&2

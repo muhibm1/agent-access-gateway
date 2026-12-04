@@ -187,7 +187,17 @@ value. After each, recreate what reads it and run part 2.
 | Token encryption key (linked accounts) | `link.key` | stored links can no longer be read: people link again | same |
 | Gateway client secret | `gateway-client-secret` | set at Keycloak through its admin API | `changed the secret of client agent-access-gateway at Keycloak` |
 | Approval page client secret | `approver-client-secret` | set at Keycloak | `changed the secret of client aag-approver at Keycloak` |
-| Gateway database password | `gateway-db-app-password` | `ALTER ROLE` in Postgres | `changed the aag_gateway password in Postgres` |
+| Gateway database password | `gateway-db-app-password` | `ALTER ROLE` in Postgres, with a verifier (below) | `changed the aag_gateway password in Postgres` |
+
+**Database passwords never reach Postgres in clear.** `ALTER ROLE ... PASSWORD '<password>'` would put the
+password in the server's statement log (with `log_statement` on, or in the error line of a failed statement) and in
+`pg_stat_activity`. Every script here (`rotate-secret.sh`, `deploy/kind/set-db-app-password.sh` and the database's
+first start, `gateway-db-init/10-app-login.sh`) sends a SCRAM-SHA-256 verifier instead, made on the sending side
+from the password file: `node deploy/tools/scram-verifier.mjs < <password file>` (also in the image as
+`/app/tools/scram-verifier.mjs`; `10-app-login.sh` does the same in perl, since the Postgres image has no node).
+Postgres stores a verifier as it is, and a verifier cannot be used to log in. Do the same for a managed database:
+make the verifier on your machine and send `ALTER ROLE aag_gateway PASSWORD '<verifier>'`. The tool takes printable
+ASCII passwords only (the scripts make hex ones).
 
 **The audit key needs care.** The chain is checked with one key, and the audit table can never be emptied (by
 design), so after a rotation `verify db` reports a break at the first record of the old key. Check across the
