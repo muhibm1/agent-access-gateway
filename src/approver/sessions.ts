@@ -16,6 +16,8 @@ export interface ApproverSession {
   lastSeenAt: number;
   /** The per-session token every form must send back. */
   csrf: string;
+  /** When the identity provider last confirmed the groups: at sign-in, then at each re-check. */
+  groupsCheckedAt: number;
 }
 
 /** A session as a backend stores it: the public facts plus the provider's access token, sealed. */
@@ -34,6 +36,8 @@ export interface SessionBackend {
   touch(hash: string, lastSeenAt: number): Promise<void>;
   /** Removes a session. */
   delete(hash: string): Promise<void>;
+  /** Stores the groups the identity provider reported at a re-check. */
+  setGroups(hash: string, groups: string[], checkedAt: number): Promise<void>;
   /** Counts the sessions kept. */
   count(): Promise<number>;
 }
@@ -67,6 +71,12 @@ export class MemorySessionBackend implements SessionBackend {
     this.items.delete(hash);
   }
 
+  /** Stores re-checked groups. */
+  async setGroups(hash: string, groups: string[], checkedAt: number): Promise<void> {
+    const r = this.items.get(hash);
+    if (r) { r.groups = [...groups]; r.groupsCheckedAt = checkedAt; }
+  }
+
   /** Counts the sessions. */
   async count(): Promise<number> {
     return this.items.size;
@@ -85,24 +95,24 @@ export type SessionLookup =
   | { state: "expired"; session: ApproverSession; reason: "idle" | "absolute" }
   | { state: "none" };
 
-/** Derives the key that seals a session's access token from the session id. */
-function sealingKey(cookieValue: string): Buffer {
-  return Buffer.from(hkdfSync("sha256", cookieValue, "aag-approver-session", "access-token", 32));
+/** Derives a sealing key from a secret only the browser holds (a session id or a state value). */
+function sealingKey(secret: string, info = "access-token"): Buffer {
+  return Buffer.from(hkdfSync("sha256", secret, "aag-approver-session", info, 32));
 }
 
-/** Encrypts an access token with AES-256-GCM under the session's key. */
-function seal(cookieValue: string, token: string): string {
+/** Encrypts a value with AES-256-GCM under a key derived from the secret. */
+function seal(secret: string, value: string, info?: string): string {
   const iv = randomBytes(12);
-  const c = createCipheriv("aes-256-gcm", sealingKey(cookieValue), iv);
-  const ct = Buffer.concat([c.update(token, "utf8"), c.final()]);
+  const c = createCipheriv("aes-256-gcm", sealingKey(secret, info), iv);
+  const ct = Buffer.concat([c.update(value, "utf8"), c.final()]);
   return [iv, ct, c.getAuthTag()].map((b) => b.toString("base64url")).join(".");
 }
 
-/** Decrypts a sealed access token, or returns undefined when it does not open with this session's key. */
-function unseal(cookieValue: string, sealed: string): string | undefined {
+/** Decrypts a sealed value, or returns undefined when it does not open with the key derived from this secret. */
+function unseal(secret: string, sealed: string, info?: string): string | undefined {
   try {
     const [iv, ct, tag] = sealed.split(".").map((s) => Buffer.from(s, "base64url"));
-    const d = createDecipheriv("aes-256-gcm", sealingKey(cookieValue), iv!);
+    const d = createDecipheriv("aes-256-gcm", sealingKey(secret, info), iv!);
     d.setAuthTag(tag!);
     return Buffer.concat([d.update(ct!), d.final()]).toString("utf8");
   } catch {
@@ -125,7 +135,7 @@ export class SessionStore {
   async create(who: { subject: string; groups: string[]; authTime: number }, accessToken?: string): Promise<{ session: ApproverSession; cookieValue: string }> {
     const cookieValue = randomToken(32);
     const now = this.clock.now();
-    const session: ApproverSession = { hash: sha256(cookieValue), subject: who.subject, groups: [...who.groups], authTime: who.authTime, createdAt: now, lastSeenAt: now, csrf: randomToken(32) };
+    const session: ApproverSession = { hash: sha256(cookieValue), subject: who.subject, groups: [...who.groups], authTime: who.authTime, createdAt: now, lastSeenAt: now, csrf: randomToken(32), groupsCheckedAt: now };
     await this.backend.insert({ ...session, ...(accessToken ? { sealedToken: seal(cookieValue, accessToken) } : {}) });
     this.tokens.set(session, () => accessToken);
     return { session, cookieValue };
@@ -150,6 +160,14 @@ export class SessionStore {
   /** Ends a session. */
   destroy(hash: string): Promise<void> {
     return this.backend.delete(hash);
+  }
+
+  /** Records the groups the identity provider reported now, on the session object and in the store. */
+  async updateGroups(session: ApproverSession, groups: string[]): Promise<void> {
+    const now = this.clock.now();
+    await this.backend.setGroups(session.hash, groups, now);
+    session.groups = [...groups];
+    session.groupsCheckedAt = now;
   }
 
   /** The identity provider's access token for a session found by lookup or create, if the provider gave one. */
@@ -180,25 +198,56 @@ export interface PendingLogin {
   createdAt: number;
 }
 
-/** Sign-ins in progress, keyed by their state value. Each can be used once and expires after a few minutes. Kept per process. */
-export class PendingLogins {
-  private readonly items = new Map<string, PendingLogin>();
+/** Where sign-ins in progress are kept: this process's memory, or the shared database. */
+export interface PendingLoginBackend {
+  /** Stores a sealed sign-in under the SHA-256 of its state value. */
+  insert(stateHash: string, sealed: string, createdAt: number, expiresAt: number): Promise<void>;
+  /** Removes and returns a sign-in, so it can be used once only. */
+  take(stateHash: string): Promise<{ sealed: string; createdAt: number; expiresAt: number } | undefined>;
+}
 
-  constructor(private readonly clock: Clock, private readonly ttlSeconds = 600, private readonly max = 1000) {}
+/** Sign-ins in progress in memory, at most a given number, oldest dropped first. */
+export class MemoryPendingLoginBackend implements PendingLoginBackend {
+  private readonly items = new Map<string, { sealed: string; createdAt: number; expiresAt: number }>();
+
+  constructor(private readonly max = 1000) {}
+
+  /** Stores a sign-in. */
+  async insert(stateHash: string, sealed: string, createdAt: number, expiresAt: number): Promise<void> {
+    this.items.set(stateHash, { sealed, createdAt, expiresAt });
+    while (this.items.size > this.max) this.items.delete(this.items.keys().next().value as string);
+  }
+
+  /** Removes and returns a sign-in. */
+  async take(stateHash: string): Promise<{ sealed: string; createdAt: number; expiresAt: number } | undefined> {
+    const r = this.items.get(stateHash);
+    this.items.delete(stateHash);
+    return r;
+  }
+}
+
+/**
+ * Sign-ins in progress, keyed by the SHA-256 of their state value, with the verifier and nonce sealed under a key
+ * derived from the state itself, so the store alone gives neither away. Each can be taken once and expires after a
+ * few minutes.
+ */
+export class PendingLogins {
+  constructor(private readonly clock: Clock, private readonly ttlSeconds = 600, private readonly backend: PendingLoginBackend = new MemoryPendingLoginBackend()) {}
 
   /** Remembers a sign-in under a new random state value and returns that value. */
-  add(p: Omit<PendingLogin, "createdAt">): string {
+  async add(p: Omit<PendingLogin, "createdAt">): Promise<string> {
     const state = randomToken(24);
-    this.items.set(state, { ...p, createdAt: this.clock.now() });
-    while (this.items.size > this.max) this.items.delete(this.items.keys().next().value as string);
+    const now = this.clock.now();
+    await this.backend.insert(sha256(state), seal(state, JSON.stringify({ ...p, createdAt: now }), "pending-login"), now, now + this.ttlSeconds * 1000);
     return state;
   }
 
   /** Takes a sign-in out by its state value (once only); says whether it had expired. */
-  take(state: string): { login: PendingLogin; expired: boolean } | undefined {
-    const p = this.items.get(state);
-    if (!p) return undefined;
-    this.items.delete(state);
-    return { login: p, expired: this.clock.now() - p.createdAt > this.ttlSeconds * 1000 };
+  async take(state: string): Promise<{ login: PendingLogin; expired: boolean } | undefined> {
+    const r = await this.backend.take(sha256(state));
+    if (!r) return undefined;
+    const opened = unseal(state, r.sealed, "pending-login");
+    if (opened === undefined) return undefined;
+    return { login: JSON.parse(opened) as PendingLogin, expired: this.clock.now() > r.expiresAt };
   }
 }

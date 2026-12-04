@@ -1,8 +1,8 @@
 import type { LeaseClaim, Proposal, ProposalStatus, ProposalStore } from "../approval.js";
-import type { AuditWriterLock } from "../audit.js";
-import type { SessionBackend, SessionRecord } from "../approver/sessions.js";
+import type { AuditSink, AuditWriterLock } from "../audit.js";
+import type { PendingLoginBackend, SessionBackend, SessionRecord } from "../approver/sessions.js";
 import type { Clock } from "../clock.js";
-import type { IdempotencyClaim, IdempotencyStore } from "../idempotency.js";
+import { type ClaimHolder, type IdempotencyClaim, type IdempotencyStore, judgeClaim } from "../idempotency.js";
 import { type BucketSpec, type DailyResult, refilled, type SharedLimitStore, type TakeResult, waitForToken } from "../limits.js";
 import { describeError, type Logger } from "../log.js";
 import { DEFAULT_SIGN_IN_LIMIT, type FailedSignInLimiter, type FailureVerdict, type SignInLimit, sourceLabel, verdictFor, type WindowSummary } from "../signinguard.js";
@@ -135,28 +135,43 @@ export class PgLimitStore implements SharedLimitStore {
   }
 }
 
-/** Client request ids in the shared database: a claim is one INSERT, so only one process can run a given request. */
+/**
+ * Client request ids in the shared database. A claim is one INSERT, so only one process can run a given request; it
+ * carries a lease, and a claim whose lease ran out is taken over in a locked transaction by exactly one later attempt,
+ * which is handed the earlier correlation ids to look for downstream first.
+ */
 export class PgIdempotencyStore implements IdempotencyStore {
   constructor(private readonly db: Database) {}
 
-  /** Claims a key, or reports what an earlier request with it left. */
-  async claim(key: string, fingerprint: string, nowMs: number): Promise<IdempotencyClaim> {
-    const ins = await this.db.pool.query("INSERT INTO idempotency_keys (key, fingerprint, state, created_at) VALUES ($1, $2, 'claimed', $3) ON CONFLICT (key) DO NOTHING RETURNING key", [key, fingerprint, nowMs]);
-    if (ins.rowCount === 1) return { kind: "new" };
-    const r = (await this.db.pool.query<{ fingerprint: string; state: string; outcome: unknown }>("SELECT fingerprint, state, outcome FROM idempotency_keys WHERE key = $1", [key])).rows[0];
-    if (!r) return this.claim(key, fingerprint, nowMs);
-    if (r.fingerprint !== fingerprint) return { kind: "mismatch" };
-    return r.state === "done" ? { kind: "done", outcome: r.outcome } : { kind: "in_progress" };
+  /** Claims a key, takes over an expired claim, or reports what an earlier request with it left. */
+  claim(key: string, fingerprint: string, nowMs: number, holder: ClaimHolder): Promise<IdempotencyClaim> {
+    return withTransaction(this.db, async (c) => {
+      const ins = await c.query(
+        "INSERT INTO idempotency_keys (key, fingerprint, state, created_at, lease_owner, lease_until, correlations) VALUES ($1, $2, 'claimed', $3, $4, $5, $6) ON CONFLICT (key) DO NOTHING RETURNING key",
+        [key, fingerprint, nowMs, holder.owner, nowMs + holder.leaseMs, JSON.stringify([holder.correlationId])],
+      );
+      if (ins.rowCount === 1) return { kind: "new" } as const;
+      const r = (await c.query<{ fingerprint: string; state: string; outcome: unknown; lease_until: string | null; correlations: string[] }>(
+        "SELECT fingerprint, state, outcome, lease_until, correlations FROM idempotency_keys WHERE key = $1 FOR UPDATE", [key])).rows[0];
+      if (!r) return { kind: "in_progress" } as const;
+      const verdict = judgeClaim({ fingerprint: r.fingerprint, state: r.state, until: r.lease_until === null ? null : Number(r.lease_until) }, fingerprint, nowMs);
+      if (verdict === "mismatch") return { kind: "mismatch" } as const;
+      if (verdict === "done") return { kind: "done", outcome: r.outcome } as const;
+      if (verdict === "in_progress") return { kind: "in_progress" } as const;
+      await c.query("UPDATE idempotency_keys SET lease_owner = $2, lease_until = $3, correlations = correlations || $4::jsonb WHERE key = $1",
+        [key, holder.owner, nowMs + holder.leaseMs, JSON.stringify([holder.correlationId])]);
+      return { kind: "taken_over", earlierCorrelationIds: r.correlations } as const;
+    });
   }
 
-  /** Records the outcome of a landed write. */
+  /** Records the outcome of a landed write and ends the lease. */
   async complete(key: string, fingerprint: string, outcome: unknown): Promise<void> {
-    await this.db.pool.query("UPDATE idempotency_keys SET state = 'done', outcome = $3 WHERE key = $1 AND fingerprint = $2", [key, fingerprint, JSON.stringify(outcome)]);
+    await this.db.pool.query("UPDATE idempotency_keys SET state = 'done', outcome = $3, lease_owner = NULL, lease_until = NULL WHERE key = $1 AND fingerprint = $2", [key, fingerprint, JSON.stringify(outcome)]);
   }
 
-  /** Forgets a claim whose request wrote nothing. */
-  async release(key: string): Promise<void> {
-    await this.db.pool.query("DELETE FROM idempotency_keys WHERE key = $1 AND state = 'claimed'", [key]);
+  /** Forgets a claim whose request wrote nothing, if this owner still holds it. */
+  async release(key: string, owner: string): Promise<void> {
+    await this.db.pool.query("DELETE FROM idempotency_keys WHERE key = $1 AND state = 'claimed' AND lease_owner = $2", [key, owner]);
   }
 }
 
@@ -211,17 +226,22 @@ export class PgSessionBackend implements SessionBackend {
   /** Adds a session. */
   async insert(r: SessionRecord): Promise<void> {
     await this.db.pool.query(
-      "INSERT INTO approver_sessions (hash, subject, groups, auth_time, created_at, last_seen_at, csrf, sealed_token) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
-      [r.hash, r.subject, JSON.stringify(r.groups), r.authTime, r.createdAt, r.lastSeenAt, r.csrf, r.sealedToken ?? null],
+      "INSERT INTO approver_sessions (hash, subject, groups, auth_time, created_at, last_seen_at, csrf, sealed_token, groups_checked_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+      [r.hash, r.subject, JSON.stringify(r.groups), r.authTime, r.createdAt, r.lastSeenAt, r.csrf, r.sealedToken ?? null, r.groupsCheckedAt],
     );
   }
 
   /** Finds a session by the hash of its id. */
   async get(hash: string): Promise<SessionRecord | undefined> {
-    const r = (await this.db.pool.query<{ hash: string; subject: string; groups: string[]; auth_time: string; created_at: string; last_seen_at: string; csrf: string; sealed_token: string | null }>(
-      "SELECT hash, subject, groups, auth_time, created_at, last_seen_at, csrf, sealed_token FROM approver_sessions WHERE hash = $1", [hash])).rows[0];
+    const r = (await this.db.pool.query<{ hash: string; subject: string; groups: string[]; auth_time: string; created_at: string; last_seen_at: string; csrf: string; sealed_token: string | null; groups_checked_at: string }>(
+      "SELECT hash, subject, groups, auth_time, created_at, last_seen_at, csrf, sealed_token, groups_checked_at FROM approver_sessions WHERE hash = $1", [hash])).rows[0];
     if (!r) return undefined;
-    return { hash: r.hash, subject: r.subject, groups: r.groups, authTime: Number(r.auth_time), createdAt: Number(r.created_at), lastSeenAt: Number(r.last_seen_at), csrf: r.csrf, ...(r.sealed_token ? { sealedToken: r.sealed_token } : {}) };
+    return { hash: r.hash, subject: r.subject, groups: r.groups, authTime: Number(r.auth_time), createdAt: Number(r.created_at), lastSeenAt: Number(r.last_seen_at), csrf: r.csrf, groupsCheckedAt: Number(r.groups_checked_at), ...(r.sealed_token ? { sealedToken: r.sealed_token } : {}) };
+  }
+
+  /** Stores the groups the identity provider reported now. */
+  async setGroups(hash: string, groups: string[], checkedAt: number): Promise<void> {
+    await this.db.pool.query("UPDATE approver_sessions SET groups = $2, groups_checked_at = $3 WHERE hash = $1", [hash, JSON.stringify(groups), checkedAt]);
   }
 
   /** Marks a session used. */
@@ -237,6 +257,52 @@ export class PgSessionBackend implements SessionBackend {
   /** Counts the sessions. */
   async count(): Promise<number> {
     return Number((await this.db.pool.query<{ n: string }>("SELECT count(*) AS n FROM approver_sessions")).rows[0]!.n);
+  }
+}
+
+/**
+ * The audit system of record: one row per record in an append-only table. Rows are only ever inserted, at the
+ * record's own sequence number, so a second writer at the same position fails instead of forking the chain. A
+ * trigger refuses any UPDATE, DELETE or TRUNCATE, and the application role holds no right to them.
+ */
+export class PgAuditSink implements AuditSink {
+  constructor(private readonly db: Database) {}
+
+  /** Stores one record at its sequence number. */
+  async append(line: string): Promise<void> {
+    const seq = (JSON.parse(line) as { seq: number }).seq;
+    await this.db.pool.query("INSERT INTO audit_log (seq, line) VALUES ($1, $2)", [seq, line]);
+  }
+
+  /** Returns every record in chain order. */
+  async readAll(): Promise<string[]> {
+    return (await this.db.pool.query<{ line: string }>("SELECT line FROM audit_log ORDER BY seq")).rows.map((r) => r.line);
+  }
+
+  /** Returns the newest record. */
+  async readLast(): Promise<string | undefined> {
+    return (await this.db.pool.query<{ line: string }>("SELECT line FROM audit_log ORDER BY seq DESC LIMIT 1")).rows[0]?.line;
+  }
+
+  /** Returns the records after a sequence number, in order. */
+  async readAfter(seq: number): Promise<string[]> {
+    return (await this.db.pool.query<{ line: string }>("SELECT line FROM audit_log WHERE seq > $1 ORDER BY seq", [seq])).rows.map((r) => r.line);
+  }
+}
+
+/** Sign-ins in progress in the shared database, so the provider may send the browser back to any page process. */
+export class PgPendingLoginBackend implements PendingLoginBackend {
+  constructor(private readonly db: Database) {}
+
+  /** Stores a sealed sign-in under the hash of its state value. */
+  async insert(stateHash: string, sealed: string, createdAt: number, expiresAt: number): Promise<void> {
+    await this.db.pool.query("INSERT INTO pending_logins (state_hash, sealed, created_at, expires_at) VALUES ($1, $2, $3, $4)", [stateHash, sealed, createdAt, expiresAt]);
+  }
+
+  /** Removes and returns a sign-in in one statement, so it can be used once only. */
+  async take(stateHash: string): Promise<{ sealed: string; createdAt: number; expiresAt: number } | undefined> {
+    const r = (await this.db.pool.query<{ sealed: string; created_at: string; expires_at: string }>("DELETE FROM pending_logins WHERE state_hash = $1 RETURNING sealed, created_at, expires_at", [stateHash])).rows[0];
+    return r ? { sealed: r.sealed, createdAt: Number(r.created_at), expiresAt: Number(r.expires_at) } : undefined;
   }
 }
 
@@ -262,7 +328,10 @@ export interface SharedStores {
   /** Builds a failed sign-in guard for one listener ("mcp" or "approver"). */
   signInGuard(prefix: string, limit?: SignInLimit): PgSignInGuard;
   sessions: PgSessionBackend;
+  logins: PgPendingLoginBackend;
   auditLock: PgAuditWriterLock;
+  /** The audit system of record. */
+  audit: PgAuditSink;
 }
 
 /** Builds the shared stores over an open database. */
@@ -274,6 +343,8 @@ export function sharedStores(db: Database, clock: Clock, logger?: Logger): Share
     idempotency: new PgIdempotencyStore(db),
     signInGuard: (prefix, limit) => new PgSignInGuard(db, clock, limit, prefix),
     sessions: new PgSessionBackend(db),
+    logins: new PgPendingLoginBackend(db),
     auditLock: new PgAuditWriterLock(db),
+    audit: new PgAuditSink(db),
   };
 }

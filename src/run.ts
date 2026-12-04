@@ -1,7 +1,7 @@
 import type { JWTVerifyGetKey } from "jose";
 import type { ApproverSettings } from "./approver/config.js";
 import { createApprover } from "./approver/server.js";
-import { FileAuditSink } from "./audit.js";
+import { FileAuditSink, StdoutAuditSink } from "./audit.js";
 import { buildServiceNow } from "./backend.js";
 import type { Clock } from "./clock.js";
 import type { GatewaySettings } from "./config.js";
@@ -11,6 +11,8 @@ import { remoteKeys } from "./passcheck.js";
 import type { DownstreamIdentity, ServiceNowClient } from "./servicenow/client.js";
 import { type Database, migrate, openDatabase } from "./store/db.js";
 import { sharedStores } from "./store/postgres.js";
+import { scheduleRetention } from "./store/retention.js";
+import { systemClock } from "./clock.js";
 
 /** Things a caller may supply instead of building them from settings; the entry points supply none. */
 export interface RuntimeOverrides {
@@ -40,7 +42,7 @@ export async function buildRuntime(settings: GatewaySettings, o: RuntimeOverride
     keys: o.keys ?? remoteKeys(settings.jwksUrl),
     allowedAgentApps: settings.allowedApps,
     auditKey: settings.auditKey,
-    auditSink: new FileAuditSink(settings.auditFile),
+    auditSink: settings.auditExport === "stdout" ? new StdoutAuditSink() : new FileAuditSink(settings.auditFile),
     servicenow: o.servicenow ?? buildServiceNow(settings),
     logger,
     ...(o.clock ? { clock: o.clock } : {}),
@@ -50,11 +52,20 @@ export async function buildRuntime(settings: GatewaySettings, o: RuntimeOverride
   return { gateway, db };
 }
 
+/** Starts the retention job on the shared database, when there is one, with the configured windows. */
+function retentionFor(settings: GatewaySettings, rt: Runtime, o: RuntimeOverrides): { stop(): Promise<void> } | undefined {
+  if (!rt.db) return undefined;
+  const { intervalSeconds, ...windows } = settings.retention;
+  return scheduleRetention(rt.db, o.clock ?? systemClock, rt.gateway.logger, windows, intervalSeconds);
+}
+
 /** Starts the MCP endpoint only. */
 export async function runMcp(settings: GatewaySettings, o: RuntimeOverrides = {}): Promise<{ url: string; stop(): Promise<void> }> {
-  const { gateway, db } = await buildRuntime(settings, o);
+  const rt = await buildRuntime(settings, o);
+  const { gateway, db } = rt;
   const { url } = await gateway.start(settings.port, settings.host);
-  return { url, async stop() { await gateway.stop(); await gateway.shared?.proposals.flush(); await db?.close(); } };
+  const retention = retentionFor(settings, rt, o);
+  return { url, async stop() { await retention?.stop(); await gateway.stop(); await gateway.shared?.proposals.flush(); await db?.close(); } };
 }
 
 /**
@@ -63,7 +74,9 @@ export async function runMcp(settings: GatewaySettings, o: RuntimeOverrides = {}
  */
 export async function runApprover(settings: GatewaySettings, approver: ApproverSettings, o: RuntimeOverrides & { oidcKeys?: JWTVerifyGetKey; secureCookies?: boolean } = {}): Promise<{ url: string; stop(): Promise<void> }> {
   if (!settings.database) throw new Error("The approval page needs GATEWAY_DATABASE_URL: it shares proposals with the MCP process through the database.");
-  const { gateway, db } = await buildRuntime(settings, o);
+  const rt = await buildRuntime(settings, o);
+  const { gateway, db } = rt;
+  const retention = retentionFor(settings, rt, o);
   const page = createApprover(gateway, {
     oidc: {
       issuer: approver.issuer, clientId: approver.clientId, clientSecret: approver.clientSecret,
@@ -75,7 +88,8 @@ export async function runApprover(settings: GatewaySettings, approver: ApproverS
     reauthSeconds: approver.reauthSeconds,
     idleSeconds: approver.idleSeconds,
     absoluteSeconds: approver.absoluteSeconds,
+    groupsRecheckSeconds: approver.groupsRecheckSeconds,
   });
   const { url } = await page.listen(approver.port, approver.host);
-  return { url, async stop() { await page.close(); await gateway.shared?.proposals.flush(); await db?.close(); } };
+  return { url, async stop() { await retention?.stop(); await page.close(); await gateway.shared?.proposals.flush(); await db?.close(); } };
 }

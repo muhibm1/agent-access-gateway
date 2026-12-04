@@ -20,7 +20,7 @@ export interface DatabaseOptions {
 }
 
 /** Fixed advisory lock ids (first key) for the things that must run one at a time across processes. */
-export const LOCKS = { migrations: 7_310_001, auditWriter: 7_310_002 } as const;
+export const LOCKS = { migrations: 7_310_001, auditWriter: 7_310_002, retention: 7_310_003 } as const;
 
 /** Opens a pool to the shared database and checks it answers. */
 export async function openDatabase(o: DatabaseOptions): Promise<Database> {
@@ -48,7 +48,9 @@ export async function migrate(db: Database, dir = defaultMigrationsDir()): Promi
   try {
     await c.query("SELECT pg_advisory_lock($1)", [LOCKS.migrations]);
     try {
-      await c.query("CREATE TABLE IF NOT EXISTS schema_migrations (version integer PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())");
+      // Checked first, so a login without the right to create tables can start once every migration is applied.
+      const exists = (await c.query<{ t: string | null }>("SELECT to_regclass('schema_migrations')::text AS t")).rows[0]?.t;
+      if (!exists) await c.query("CREATE TABLE schema_migrations (version integer PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())");
       const done = new Set((await c.query<{ version: number }>("SELECT version FROM schema_migrations")).rows.map((r) => r.version));
       for (const f of files) {
         const version = Number(f.slice(0, 3));

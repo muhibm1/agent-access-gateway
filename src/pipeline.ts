@@ -1,10 +1,12 @@
 import type { ApprovalService } from "./approval.js";
+import { randomUUID } from "node:crypto";
 import type { AuditLog, AuditInput } from "./audit.js";
+import { type Clock, systemClock } from "./clock.js";
 import type { IdempotencyStore } from "./idempotency.js";
 import type { RequestLimiter } from "./limits.js";
 import { describeError, type Logger } from "./log.js";
 import type { Rulebook } from "./rulebook.js";
-import { type DownstreamIdentity, type ServiceNowClient, ServiceNowError } from "./servicenow/client.js";
+import { type DownstreamIdentity, type ServiceNowClient, ServiceNowError, type WriteResult } from "./servicenow/client.js";
 import { type Plan, type ToolDef, SCOPE_READ, SCOPE_WRITE } from "./tools.js";
 import type { CallerIdentity, RuleDecision } from "./types.js";
 import { canonicalJson, sha256 } from "./util.js";
@@ -27,6 +29,10 @@ export interface PipelineDeps {
   client: ServiceNowClient;
   identities: DownstreamIdentity;
   logger: Logger;
+  /** The time a client request id claim and its lease are measured by. Defaults to the system clock. */
+  clock?: Clock;
+  /** How long an attempt holds a client request id before another may take over, in seconds. Defaults to 120; keep it above the write timeout. */
+  claimLeaseSeconds?: number;
 }
 
 const GENERIC_STATUS_MESSAGE: Record<number, string> = {
@@ -59,6 +65,8 @@ export class Pipeline {
   private readonly byName = new Map<string, ToolDef>();
   /** Client-request-id writes running in this process right now; finished ones are remembered by the idempotency store. */
   private readonly inflight = new Map<string, { fingerprint: string; outcome: Promise<ToolOutcome> }>();
+  /** Names this pipeline as the holder of client request id claims. */
+  readonly owner = `ppl_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
 
   constructor(private readonly deps: PipelineDeps) {
     for (const t of deps.tools) this.byName.set(t.name, t);
@@ -130,16 +138,31 @@ export class Pipeline {
       return replay(await local.outcome);
     }
     const run = (async (): Promise<{ kind: "fresh" | "replay" | "stop"; outcome: ToolOutcome }> => {
-      const claim = await d.idempotency.claim(key, fingerprint, Date.now());
+      const now = (d.clock ?? systemClock).now();
+      const claim = await d.idempotency.claim(key, fingerprint, now, { owner: this.owner, correlationId: requestId, leaseMs: (d.claimLeaseSeconds ?? 120) * 1000 });
       if (claim.kind === "mismatch") return { kind: "stop", outcome: await mismatch() };
       if (claim.kind === "in_progress") return { kind: "stop", outcome: await stop({ ...common, ruleId: "idempotency.in_progress", correlationId: requestId }, { rule: "idempotency.in_progress", message: "A request with that client request id is still running. Try again shortly." }) };
       if (claim.kind === "done") return { kind: "replay", outcome: claim.outcome as ToolOutcome };
+      if (claim.kind === "taken_over") {
+        // An earlier attempt stopped without an outcome. Look for its write downstream first; only if none landed is the request run again.
+        let found;
+        try { found = await this.findEarlierWrite(caller.subject, claim.earlierCorrelationIds); } catch (e) {
+          await d.idempotency.release(key, this.owner);
+          d.logger.error("idempotency_recovery_failed", { requestId, error: describeError(e) });
+          return { kind: "stop", outcome: await stop({ ...common, ruleId: "idempotency.recovery_unavailable", correlationId: requestId }, { rule: "idempotency.recovery_unavailable", message: "An earlier attempt with that client request id stopped, and whether it wrote could not be checked. Try again shortly." }) };
+        }
+        if (found) {
+          const out = await this.recovered(ctx, found.correlationId, found.write);
+          if (out.ok || out.meta.rule === "audit.result_unavailable") await d.idempotency.complete(key, fingerprint, out);
+          return { kind: "fresh", outcome: out };
+        }
+      }
       let out: ToolOutcome;
-      try { out = await this.execute(ctx); } catch (e) { await d.idempotency.release(key); throw e; }
+      try { out = await this.execute(ctx); } catch (e) { await d.idempotency.release(key, this.owner); throw e; }
       // Only an outcome where nothing was written may be tried again; a landed write (even an unrecorded one) is remembered.
       const landed = out.ok || out.meta.rule === "audit.result_unavailable";
       if (landed) await d.idempotency.complete(key, fingerprint, out);
-      else await d.idempotency.release(key);
+      else await d.idempotency.release(key, this.owner);
       return { kind: "fresh", outcome: out };
     })();
     const entry = { fingerprint, outcome: run.then((r) => r.outcome) };
@@ -147,6 +170,30 @@ export class Pipeline {
     let r;
     try { r = await run; } finally { if (this.inflight.get(key) === entry) this.inflight.delete(key); }
     return r.kind === "replay" ? replay(r.outcome) : r.outcome;
+  }
+
+  /** Looks downstream, as the person, for a write made under any of the given correlation ids. */
+  private async findEarlierWrite(subject: string, correlationIds: string[]): Promise<{ correlationId: string; write: WriteResult } | undefined> {
+    const who = await this.deps.identities.forSubject(subject);
+    for (const correlationId of correlationIds) {
+      const write = await this.deps.client.findWriteByCorrelation(who, correlationId);
+      if (write) return { correlationId, write };
+    }
+    return undefined;
+  }
+
+  /** Records and reports a write an earlier, interrupted attempt made, without writing again. */
+  private async recovered(ctx: Ctx, correlationId: string, w: WriteResult): Promise<ToolOutcome> {
+    const d = this.deps;
+    const { base, common, decision, requestId } = ctx;
+    const outcome: ToolOutcome = { ok: true, meta: { verdict: "allow", rule: decision.ruleId, status: "done", number: w.record.number ?? null, recovered: true } };
+    try {
+      await d.audit.record({ ...base, ...common, stage: "result", verdict: decision.verdict, recordId: w.record.sys_id ?? common.recordId ?? null, downstreamStatus: 200, writeSeq: w.historySeq, correlationId, detail: "recovered_after_lost_reply" });
+    } catch (e) {
+      d.logger.error("audit_result_unavailable", { requestId, correlation_id: correlationId, write_seq: w.historySeq, error: describeError(e) });
+      return { ok: false, meta: { verdict: decision.verdict, rule: "audit.result_unavailable", status: "unrecorded", correlation_id: correlationId, message: `The request went through, but its result could not be written to the audit log, so it is not reported as done. Quote reference ${correlationId} to an administrator.` } };
+    }
+    return outcome;
   }
 
   /** Counts the change, records the intent, acts as the person and records the result. */

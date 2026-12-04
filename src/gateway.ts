@@ -21,6 +21,7 @@ export interface GatewayConfig {
   resource: string;
   allowedAgentApps: string[];
   keys: JWTVerifyGetKey;
+  /** Where audit records go. With `shared`, the database table is the record and this sink receives a copy of each. */
   auditSink: AuditSink;
   /** The key for the audit chain's HMAC. If omitted it is read from GATEWAY_AUDIT_KEY_FILE (or GATEWAY_AUDIT_KEY); with neither, start-up fails. */
   auditKey?: Buffer;
@@ -47,6 +48,8 @@ export interface GatewayConfig {
   shared?: SharedStores;
   /** How long one process holds the right to apply a proposal before another may take over, in seconds. */
   applyLeaseSeconds?: number;
+  /** How long one attempt holds a client request id before another may take over, in seconds. */
+  claimLeaseSeconds?: number;
 }
 
 export interface Gateway {
@@ -56,6 +59,8 @@ export interface Gateway {
   /** The proposal store, exposed so tests can simulate tampering with stored data. */
   proposals: ProposalStore;
   audit: AuditLog;
+  /** Where the audit records are kept: the database table with a shared database, otherwise auditSink itself. */
+  auditStore: AuditSink;
   rulebook: Rulebook;
   limiter: RequestLimiter;
   /** Counts failed sign-ins on the approval page, with the same limit and store as the MCP endpoint's. */
@@ -91,9 +96,11 @@ export function createGateway(cfg: GatewayConfig): Gateway {
   const signInLimit = cfg.signInLimit ?? DEFAULT_SIGN_IN_LIMIT;
   const guardFor = (prefix: string): FailedSignInLimiter => shared ? shared.signInGuard(prefix, signInLimit) : new SignInGuard(clock, signInLimit);
   // The head of the audit chain goes to the log stream after every write; the deployment ships that stream to a system the gateway's host cannot edit.
-  const audit = new AuditLog(cfg.auditSink, clock, {
+  // With the shared database the audit table is the system of record and auditSink (the JSONL file or stdout) is a copy for the customer's log system.
+  const auditStore = shared ? shared.audit : cfg.auditSink;
+  const audit = new AuditLog(auditStore, clock, {
     ...(cfg.auditKey ? { key: cfg.auditKey } : {}),
-    ...(shared ? { writerLock: shared.auditLock } : {}),
+    ...(shared ? { writerLock: shared.auditLock, exportTo: cfg.auditSink, onExportError: (e: unknown) => logger.error("audit_export_failed", { error: describeError(e) }) } : {}),
     onAnchor: cfg.onAuditAnchor ?? ((a) => logger.info("audit_anchor", { records: a.records, head: a.head })),
     onAnchorError: (e) => logger.error("audit_anchor_failed", { error: describeError(e) }),
   });
@@ -106,7 +113,10 @@ export function createGateway(cfg: GatewayConfig): Gateway {
     ...(cfg.hooks ? { hooks: cfg.hooks } : {}),
   });
   const idempotency = shared?.idempotency ?? new MemoryIdempotencyStore();
-  const pipeline = new Pipeline({ tools, rulebook, limiter, idempotency, audit, approval, client: cfg.servicenow, identities: cfg.servicenow, logger });
+  const pipeline = new Pipeline({
+    tools, rulebook, limiter, idempotency, audit, approval, client: cfg.servicenow, identities: cfg.servicenow, logger, clock,
+    ...(cfg.claimLeaseSeconds !== undefined ? { claimLeaseSeconds: cfg.claimLeaseSeconds } : {}),
+  });
   const pass = new PassChecker({ issuer: cfg.issuer, resource: cfg.resource, keys: cfg.keys, allowedAgentApps: cfg.allowedAgentApps }, clock);
   const http = new GatewayHttp({
     config: { resource: cfg.resource, issuer: cfg.issuer, ...(cfg.publicBaseUrl ? { publicBaseUrl: cfg.publicBaseUrl } : {}) },
@@ -114,7 +124,7 @@ export function createGateway(cfg: GatewayConfig): Gateway {
   });
   const fingerprint = toolFingerprint(tools);
   return {
-    http, pipeline, approval, proposals, audit, rulebook, limiter, approverSignInGuard: guardFor("approver"), shared, servicenow: cfg.servicenow, clock, logger, tools, fingerprint,
+    http, pipeline, approval, proposals, audit, auditStore, rulebook, limiter, approverSignInGuard: guardFor("approver"), shared, servicenow: cfg.servicenow, clock, logger, tools, fingerprint,
     async start(port = 0, host = "127.0.0.1") {
       logger.info("tool_list_fingerprint", { sha256: fingerprint, tools: tools.map((t) => t.name), rulebook_version: rulebook.version });
       return http.listen(port, host);

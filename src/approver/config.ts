@@ -21,6 +21,7 @@ export interface ApproverSettings {
   reauthSeconds: number;
   idleSeconds: number;
   absoluteSeconds: number;
+  groupsRecheckSeconds: number;
 }
 
 /**
@@ -46,6 +47,7 @@ export function loadApproverConfig(env: NodeJS.ProcessEnv = process.env): Approv
   const reauthSeconds = r.int("APPROVER_REAUTH_SECONDS", 600, 0, 86_400);
   const idleSeconds = r.int("APPROVER_IDLE_SECONDS", 900, 60, 86_400);
   const absoluteSeconds = r.int("APPROVER_ABSOLUTE_SECONDS", 28_800, 60, 7 * 86_400);
+  const groupsRecheckSeconds = r.int("APPROVER_GROUPS_RECHECK_SECONDS", 60, 0, 3600);
   if (r.problems.length) throw new ConfigError(`The approval page cannot start:\n- ${r.problems.join("\n- ")}`);
-  return { issuer, clientId, clientSecret, authorizationEndpoint, tokenEndpoint, userinfoEndpoint, jwksUrl, publicUrl, scope, port, host, reauthSeconds, idleSeconds, absoluteSeconds };
+  return { issuer, clientId, clientSecret, authorizationEndpoint, tokenEndpoint, userinfoEndpoint, jwksUrl, publicUrl, scope, port, host, reauthSeconds, idleSeconds, absoluteSeconds, groupsRecheckSeconds };
 }

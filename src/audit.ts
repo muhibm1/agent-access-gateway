@@ -59,6 +59,15 @@ export interface AuditLogOptions {
    * first re-reads the head of the chain from the sink, so the chain continues correctly whoever wrote last.
    */
   writerLock?: AuditWriterLock;
+  /**
+   * A copy of every record for the customer's log system (a JSONL file or stdout). The sink stays the system of
+   * record. Each new record is copied after it is stored, under the writer lock, and any records the copy missed
+   * (an earlier copy that failed) are copied first when the copy can say how far it got. A failed copy does not fail
+   * the record.
+   */
+  exportTo?: AuditSink;
+  /** Called when copying a record to exportTo fails. */
+  onExportError?: (e: unknown) => void;
 }
 
 /** A lock held across processes while one record is appended, such as a database advisory lock. */
@@ -86,6 +95,8 @@ export interface AuditSink {
   readAll(): Promise<string[]>;
   /** Returns the last line written, if the sink can find it without reading everything. */
   readLast?(): Promise<string | undefined>;
+  /** Returns the lines after a sequence number, in order, if the sink can. */
+  readAfter?(seq: number): Promise<string[]>;
 }
 
 /** Keeps audit lines in memory, for tests. */
@@ -148,6 +159,21 @@ export class FileAuditSink implements AuditSink {
   }
 }
 
+/** Writes each audit line to standard output, as a stream for a log collector. It cannot be read back. */
+export class StdoutAuditSink implements AuditSink {
+  constructor(private readonly out: NodeJS.WritableStream = process.stdout) {}
+
+  /** Writes the line and a newline. */
+  async append(line: string): Promise<void> {
+    await new Promise<void>((resolve, reject) => this.out.write(`${line}\n`, (e) => (e ? reject(e) : resolve())));
+  }
+
+  /** A stream keeps nothing to read back. */
+  async readAll(): Promise<string[]> {
+    return [];
+  }
+}
+
 /** Reduces a value to a short, id-like string so free text can never enter the log. */
 function safe(value: string | null | undefined, max = 80): string | null {
   if (value === null || value === undefined) return null;
@@ -196,6 +222,25 @@ export class AuditLog {
     return this.state;
   }
 
+  /** Copies a stored record to the export stream, first filling in anything the stream missed. Never throws. */
+  private async copyOut(seq: number, line: string): Promise<void> {
+    const target = this.options.exportTo;
+    if (!target) return;
+    try {
+      if (target.readLast && this.sink.readAfter) {
+        const last = await target.readLast();
+        const have = last === undefined ? 0 : (JSON.parse(last) as AuditRecord).seq;
+        if (have >= seq) return;
+        for (const l of await this.sink.readAfter(have)) {
+          if ((JSON.parse(l) as AuditRecord).seq < seq) await target.append(l);
+        }
+      }
+      await target.append(line);
+    } catch (e) {
+      this.options.onExportError?.(e);
+    }
+  }
+
   private async write(input: AuditInput): Promise<AuditRecord> {
     const state = await this.load();
     const body = {
@@ -225,6 +270,7 @@ export class AuditLog {
     const line = JSON.stringify(rec);
     await this.sink.append(line);
     this.state = { seq: rec.seq, prev: mac(this.key, line) };
+    await this.copyOut(rec.seq, line);
     if (this.options.onAnchor) {
       try { await this.options.onAnchor({ records: rec.seq, head: this.state.prev }); } catch (e) { this.options.onAnchorError?.(e); }
     }

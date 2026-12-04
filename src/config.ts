@@ -1,4 +1,5 @@
 import { parseAuditKey } from "./auditkey.js";
+import { DEFAULT_RETENTION, type RetentionWindows } from "./store/retention.js";
 import { ConfigError, decodeKey, readSecretFile } from "./secretfile.js";
 
 export { ConfigError } from "./secretfile.js";
@@ -50,6 +51,13 @@ export interface GatewaySettings {
   servicenow: ServiceNowSettings;
   /** The shared Postgres database. Without it every store is in this process's memory. */
   database?: DatabaseSettings;
+  /**
+   * Where the audit stream for the customer's log system goes. With a database the audit table is the record and this
+   * is a copy; without one the file is the record itself. stdout needs a database.
+   */
+  auditExport: "file" | "stdout";
+  /** How long the retention job keeps each kind of shared state, and how often it runs. Used only with a database. */
+  retention: RetentionWindows & { intervalSeconds: number };
 }
 
 /** Where the shared state lives. */
@@ -192,6 +200,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewaySetting
     database = { url: dbUrl, ...(password ? { password } : {}) };
   }
 
+  const auditExport = (r.opt("GATEWAY_AUDIT_EXPORT") ?? "file") as "file" | "stdout";
+  if (auditExport !== "file" && auditExport !== "stdout") r.problems.push("GATEWAY_AUDIT_EXPORT must be file or stdout.");
+  else if (auditExport === "stdout" && !database) r.problems.push("GATEWAY_AUDIT_EXPORT=stdout needs GATEWAY_DATABASE_URL: without the database the audit file is the only record.");
+  const retention = {
+    sessionsSeconds: r.int("GATEWAY_RETAIN_SESSIONS_SECONDS", DEFAULT_RETENTION.sessionsSeconds, 3600, 365 * 86_400),
+    countersSeconds: r.int("GATEWAY_RETAIN_COUNTERS_SECONDS", DEFAULT_RETENTION.countersSeconds, 86_400, 365 * 86_400),
+    idempotencySeconds: r.int("GATEWAY_RETAIN_IDEMPOTENCY_SECONDS", DEFAULT_RETENTION.idempotencySeconds, 86_400, 365 * 86_400),
+    proposalsSeconds: r.int("GATEWAY_RETAIN_PROPOSALS_SECONDS", DEFAULT_RETENTION.proposalsSeconds, 86_400, 3650 * 86_400),
+    intervalSeconds: r.int("GATEWAY_RETENTION_INTERVAL_SECONDS", 3600, 60, 86_400),
+  };
+
   if (r.problems.length) throw new ConfigError(`The gateway cannot start:\n- ${r.problems.join("\n- ")}`);
-  return { issuer, resource, jwksUrl, allowedApps, ...(publicUrl ? { publicUrl } : {}), port, host, auditFile, auditKey, servicenow, ...(database ? { database } : {}) };
+  return { issuer, resource, jwksUrl, allowedApps, ...(publicUrl ? { publicUrl } : {}), port, host, auditFile, auditKey, servicenow, ...(database ? { database } : {}), auditExport, retention };
 }

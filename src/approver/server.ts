@@ -13,7 +13,7 @@ import { type FailedSignInLimiter, sourceLabel, type WindowSummary } from "../si
 import { sha256 } from "../util.js";
 import { continuePage, detailPage, escapeHtml, type ListItem, listPage, messagePage, STYLESHEET } from "./html.js";
 import { OidcClient, type OidcConfig, pkcePair, randomToken, sameText, SignInError } from "./oidc.js";
-import { type ApproverSession, PendingLogins, type SessionBackend, SessionStore } from "./sessions.js";
+import { type ApproverSession, type PendingLoginBackend, PendingLogins, type SessionBackend, SessionStore } from "./sessions.js";
 
 export interface ApproverHttpConfig {
   /** The identity provider settings; the redirect URI is this listener's public URL plus /callback. */
@@ -28,6 +28,11 @@ export interface ApproverHttpConfig {
   idleSeconds?: number;
   /** A session ends this long after sign-in, in seconds. Defaults to 28800. */
   absoluteSeconds?: number;
+  /**
+   * Viewing the list or a proposal asks the identity provider for the approver's groups again once the last answer
+   * (at sign-in or a later re-check) is older than this, in seconds. Defaults to 60. Approving always asks.
+   */
+  groupsRecheckSeconds?: number;
 }
 
 export interface ApproverHttpDeps {
@@ -43,6 +48,8 @@ export interface ApproverHttpDeps {
   guard: FailedSignInLimiter;
   /** Where sessions are kept; this process's memory unless the shared database is given. */
   sessionBackend?: SessionBackend;
+  /** Where sign-ins in progress are kept; this process's memory unless the shared database is given. */
+  loginBackend?: PendingLoginBackend;
 }
 
 const CSP = "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
@@ -70,7 +77,7 @@ export class ApproverHttp {
   constructor(private readonly deps: ApproverHttpDeps) {
     const c = deps.config;
     this.sessions = new SessionStore(deps.clock, { idleSeconds: c.idleSeconds ?? 900, absoluteSeconds: c.absoluteSeconds ?? 28_800 }, deps.sessionBackend);
-    this.logins = new PendingLogins(deps.clock);
+    this.logins = new PendingLogins(deps.clock, 600, deps.loginBackend);
     // The __Host- prefix makes the browser refuse the cookie unless it is Secure, host-only and for path /.
     this.sessionCookie = c.secureCookies ? "__Host-aag_approver" : "aag_approver";
     this.loginCookie = c.secureCookies ? "__Host-aag_login" : "aag_login";
@@ -117,7 +124,7 @@ export class ApproverHttp {
       if (path === "/assets/style.css" && method === "GET") {
         return this.raw(res, 200, "text/css; charset=utf-8", STYLESHEET, { "Cache-Control": "public, max-age=3600" });
       }
-      if (path === "/login" && method === "GET") return this.login(res, url);
+      if (path === "/login" && method === "GET") return await this.login(res, url);
       if (path === "/callback" && method === "GET") return await this.callback(req, res, url, requestId);
 
       const found = await this.sessions.lookup(this.cookie(req, this.sessionCookie));
@@ -135,9 +142,14 @@ export class ApproverHttp {
 
       if (method === "GET") {
         if (path === "/") return this.redirect(res, "/proposals");
-        if (path === "/proposals") return await this.list(res, session);
         const m = /^\/proposals\/([^/]+)$/.exec(path);
-        if (m) return await this.detail(res, session, m[1]!, requestId);
+        if (path === "/proposals" || m) {
+          // The groups behind what a person may see are confirmed with the identity provider, as at approve.
+          const back = path === "/proposals" ? "/proposals" : `/proposals/${m![1]!}`;
+          if (!(await this.recheckGroups(session, requestId, back, res))) return;
+          if (m) return await this.detail(res, session, m[1]!, requestId);
+          return await this.list(res, session);
+        }
         return this.page(res, 404, messagePage("Not found", "There is no such page.", session));
       }
       if (method !== "POST") return this.page(res, 405, messagePage("Not allowed", "That method is not allowed here.", session), { Allow: "GET, POST" });
@@ -181,7 +193,7 @@ export class ApproverHttp {
   }
 
   /** Starts a sign-in: remembers the PKCE verifier, nonce and state, binds them to this browser, and sends it to the provider. */
-  private login(res: ServerResponse, url: URL): void {
+  private async login(res: ServerResponse, url: URL): Promise<void> {
     const wanted = url.searchParams.get("return") ?? "";
     const returnTo = RETURN_PATH.test(wanted) ? wanted : "/proposals";
     const reauth = url.searchParams.get("reauth") === "1";
@@ -189,7 +201,7 @@ export class ApproverHttp {
     const nonce = randomToken(24);
     const binding = randomToken(24);
     const maxAgeSeconds = reauth ? 0 : this.reauthSeconds;
-    const state = this.logins.add({ verifier, nonce, bindingHash: sha256(binding), returnTo, maxAgeSeconds });
+    const state = await this.logins.add({ verifier, nonce, bindingHash: sha256(binding), returnTo, maxAgeSeconds });
     const location = this.oidc!.authorizationUrl({ state, nonce, challenge, maxAgeSeconds, forceLogin: reauth });
     // Lax, not Strict: the provider sends the browser back from another site, and a Strict cookie would not come with it.
     this.redirect(res, location, { "Set-Cookie": this.cookieHeader(this.loginCookie, binding, { sameSite: "Lax", maxAge: 600 }) });
@@ -201,7 +213,7 @@ export class ApproverHttp {
     const fail = (code: string): Promise<void> => this.signInFailed(req, res, requestId, `approver.signin.${code}`,
       messagePage("Sign-in failed", "The sign-in could not be completed. Nothing was changed.", undefined, { href: "/login", text: "Try again" }), { "Set-Cookie": clearLogin });
     const state = url.searchParams.get("state");
-    const taken = state ? this.logins.take(state) : undefined;
+    const taken = state ? await this.logins.take(state) : undefined;
     if (!taken) return fail("bad_state");
     const binding = this.cookie(req, this.loginCookie);
     if (!binding || !sameText(sha256(binding), taken.login.bindingHash)) return fail("bad_state");
@@ -231,6 +243,30 @@ export class ApproverHttp {
     const maxAge = this.deps.config.absoluteSeconds ?? 28_800;
     res.setHeader("Set-Cookie", [this.cookieHeader(this.sessionCookie, cookieValue, { sameSite: "Strict", maxAge }), clearLogin]);
     this.raw(res, 200, "text/html; charset=utf-8", continuePage(taken.login.returnTo));
+  }
+
+  /**
+   * Asks the identity provider for the approver's groups when the last answer is older than the re-check window, and
+   * keeps the new answer on the session. When the provider cannot answer, shows a refusal and returns false.
+   */
+  private async recheckGroups(s: ApproverSession, requestId: string, back: string, res: ServerResponse): Promise<boolean> {
+    const windowMs = (this.deps.config.groupsRecheckSeconds ?? 60) * 1000;
+    if (this.deps.clock.now() - s.groupsCheckedAt <= windowMs) return true;
+    const groups = await this.currentGroups(s);
+    if (groups) {
+      await this.sessions.updateGroups(s, groups);
+      return true;
+    }
+    await this.record({ stage: "approval", requestId, subject: null, tool: "approver", approver: s.subject, verdict: "deny", ruleId: "approver.view.groups_unverified", detail: authDetail(s) });
+    this.page(res, 401, messagePage("Not shown", "Your current groups could not be checked. Confirm your sign-in to see proposals.", s, { href: `/login?return=${encodeURIComponent(back)}&reauth=1`, text: "Confirm your sign-in" }));
+    return false;
+  }
+
+  /** The approver's groups as the identity provider reports them now, or undefined when it cannot say. */
+  private async currentGroups(s: ApproverSession): Promise<string[] | undefined> {
+    const token = this.sessions.accessToken(s);
+    if (!token) return undefined;
+    try { return await this.oidc!.currentGroups(token, s.subject); } catch { return undefined; }
   }
 
   /** Shows the proposals this approver may decide: pending, unexpired, not their own, approver group held, record readable as them. */
@@ -284,13 +320,10 @@ export class ApproverHttp {
         return refuse(401, "reauth_required", "Approving needs a recent sign-in. Confirm your sign-in with the company identity provider, then approve again.", reauthLink);
       }
       // Group membership can change after sign-in: ask the provider again, and refuse when it cannot say.
-      const token = this.sessions.accessToken(s);
-      if (!token) return refuse(401, "groups_unverified", "Your current groups could not be checked. Confirm your sign-in, then approve again.", reauthLink);
-      try {
-        groups = await this.oidc!.currentGroups(token, s.subject);
-      } catch {
-        return refuse(401, "groups_unverified", "Your current groups could not be checked. Confirm your sign-in, then approve again.", reauthLink);
-      }
+      const fresh = await this.currentGroups(s);
+      if (!fresh) return refuse(401, "groups_unverified", "Your current groups could not be checked. Confirm your sign-in, then approve again.", reauthLink);
+      groups = fresh;
+      await this.sessions.updateGroups(s, groups);
       if (!groups.some((g) => this.deps.rulebook.approverGroups.includes(g))) return refuse(403, "not_an_approver", "You no longer hold an approver group, so you cannot approve.");
     }
     const who = { subject: s.subject, groups };
@@ -419,6 +452,6 @@ function authDetail(s: ApproverSession): string {
 export function createApprover(gateway: Pick<Gateway, "approval" | "rulebook" | "servicenow" | "audit" | "clock" | "logger" | "approverSignInGuard" | "shared">, config: ApproverHttpConfig): ApproverHttp {
   return new ApproverHttp({
     config, approval: gateway.approval, rulebook: gateway.rulebook, servicenow: gateway.servicenow, audit: gateway.audit, clock: gateway.clock, logger: gateway.logger,
-    guard: gateway.approverSignInGuard, ...(gateway.shared ? { sessionBackend: gateway.shared.sessions } : {}),
+    guard: gateway.approverSignInGuard, ...(gateway.shared ? { sessionBackend: gateway.shared.sessions, loginBackend: gateway.shared.logins } : {}),
   });
 }
