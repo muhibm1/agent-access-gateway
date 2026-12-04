@@ -40,6 +40,12 @@ export interface Proposal {
   /** Which process is applying the change and until when; another process may take over only after this time. */
   applyLease?: { owner: string; until: number };
   result?: { status: number; writeSeq: number | null; recovered: boolean };
+  /**
+   * The record's version (sys_mod_count) right after this change was written, when ServiceNow said. A repeat of the
+   * same change is answered with this proposal only while the record is still at this version; once the record has
+   * moved on (a reopened incident, say) the same change is a new request and needs a new approval.
+   */
+  appliedVersion?: string;
   reason?: string;
 }
 
@@ -221,8 +227,11 @@ export class ApprovalService {
     const all = await d.store.loadAll();
     const sameChange = (p: Proposal) => p.requester === input.requester.subject && p.table === input.table && p.recordId === recordId && p.action === input.action && canonicalJson(p.payload) === canonicalJson(input.payload);
     // A retry of a change someone already approved returns that proposal, so the caller can apply it (once) instead of filing a new one.
+    // An applied one counts only while the record is still as that change left it: if the record has moved on since
+    // (or its version after the write is not known), asking for the same change again is a new request.
+    const stillAsApplied = (p: Proposal) => p.status !== "applied" || (p.appliedVersion !== undefined && p.appliedVersion === recordVersion);
     const decided = all
-      .filter((p) => DECIDED.includes(p.status) && p.expiresAt > now && p.agentApp === input.requester.agentApp && sameChange(p))
+      .filter((p) => DECIDED.includes(p.status) && p.expiresAt > now && p.agentApp === input.requester.agentApp && sameChange(p) && stillAsApplied(p))
       .sort((a, b) => b.createdAt - a.createdAt)[0];
     if (decided) return { proposal: decided, reused: true };
     const same = all.find((p) => p.status === "pending" && p.expiresAt > now && p.recordVersion === recordVersion && sameChange(p));
@@ -362,7 +371,7 @@ export class ApprovalService {
       try { earlier = await d.identities.forSubject(p.requester); } catch { earlier = undefined; }
       if (earlier) {
         const found = await d.client.findWriteByCorrelation(earlier, p.id);
-        if (found) return this.finish(p, from, lease, requestId, 200, found.historySeq, true);
+        if (found) return this.finish(p, from, lease, requestId, 200, found.historySeq, true, found.record.sys_mod_count);
       }
     }
 
@@ -414,9 +423,11 @@ export class ApprovalService {
     }
 
     let writeSeq: number | null;
+    let appliedVersion: string | undefined;
     try {
       const w = await d.client.update(who, p.table, p.recordId, p.payload, { correlationId: p.id });
       writeSeq = w.historySeq;
+      appliedVersion = w.record.sys_mod_count;
     } catch (e) {
       if (e instanceof ServiceNowError) {
         p.status = "failed";
@@ -430,12 +441,13 @@ export class ApprovalService {
       return { ok: false, code: "outcome_unknown", message: "The result of the change is unknown. Try again; the gateway will check before writing.", proposal: p };
     }
     await d.hooks?.afterWrite?.(p);
-    return this.finish(p, "applying", lease, requestId, 200, writeSeq, false);
+    return this.finish(p, "applying", lease, requestId, 200, writeSeq, false, appliedVersion);
   }
 
-  private async finish(p: Proposal, from: ProposalStatus, lease: LeaseClaim, requestId: string, status: number, writeSeq: number | null, recovered: boolean): Promise<ApprovalOutcome> {
+  private async finish(p: Proposal, from: ProposalStatus, lease: LeaseClaim, requestId: string, status: number, writeSeq: number | null, recovered: boolean, appliedVersion: string | undefined): Promise<ApprovalOutcome> {
     p.status = "applied";
     p.result = { status, writeSeq, recovered };
+    if (typeof appliedVersion === "string") p.appliedVersion = appliedVersion;
     delete p.applyLease;
     if (!(await this.deps.store.swap(p, from, lease))) {
       const now = await this.deps.store.load(p.id);

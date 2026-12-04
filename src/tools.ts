@@ -169,8 +169,8 @@ export function buildTools(): ToolDef[] {
     }),
     define({
       name: "update_incident", title: "Update an incident", kind: "write",
-      description: "Change fields of an incident as you. Listed fields: short_description, category, subcategory, priority 2 to 5. Changing assigned_to or assignment_group, or setting priority 1 (critical), needs another person's approval and returns a pending proposal.",
-      shape: { number: incNumber, fields: z.record(z.string().max(64), z.string().max(2000)).refine((o) => Object.keys(o).length > 0 && Object.keys(o).length <= 10, "Between 1 and 10 fields") },
+      description: "Change fields of an incident as you. Listed fields: short_description, category, subcategory, priority 2 to 5. Changing assigned_to or assignment_group, or setting priority 1 (critical), needs another person's approval and returns a pending proposal. Send the same client_request_id when you retry, so the change is made only once.",
+      shape: { number: incNumber, fields: z.record(z.string().max(64), z.string().max(2000)).refine((o) => Object.keys(o).length > 0 && Object.keys(o).length <= 10, "Between 1 and 10 fields"), client_request_id: clientRequestId.optional() },
       plan: (a) => {
         const action = classifyUpdate(a.fields);
         // Every spelling of critical is written down as the one canonical value, so what is approved is what is applied.
@@ -185,8 +185,8 @@ export function buildTools(): ToolDef[] {
     }),
     define({
       name: "resolve_incident", title: "Resolve an incident", kind: "write",
-      description: "Resolve an incident with a close code and notes. Needs another person's approval and returns a pending proposal.",
-      shape: { number: incNumber, close_code: z.string().min(1).max(100), close_notes: z.string().min(1).max(2000) },
+      description: "Resolve an incident with a close code and notes. Needs another person's approval and returns a pending proposal. Send the same client_request_id when you retry, so the change is made only once.",
+      shape: { number: incNumber, close_code: z.string().min(1).max(100), close_notes: z.string().min(1).max(2000), client_request_id: clientRequestId.optional() },
       plan: (a) => ({ action: "resolve", table: "incident", write: "update", recordId: a.number, changes: { state: "6", close_code: a.close_code, close_notes: a.close_notes } }),
       probes: [{ label: "resolve an incident (needs approval)", plan: { action: "resolve", table: "incident", changes: { state: "6", close_code: "x", close_notes: "x" } } }],
     }),

@@ -136,7 +136,8 @@ export class Pipeline {
 
     const ctx: Ctx = { caller, requestId, toolName, tool, args, plan, decision, base, common, stop };
     const clientRequestId = typeof args.client_request_id === "string" ? args.client_request_id : undefined;
-    if (decision.verdict === "allow" && plan.write && clientRequestId) return this.idempotent(ctx, clientRequestId);
+    // A change that needs approval is kept by client request id too, but only once it has been applied (see idempotent()).
+    if ((decision.verdict === "allow" || decision.verdict === "ask") && plan.write && clientRequestId) return this.idempotent(ctx, clientRequestId);
     return this.execute(ctx);
   }
 
@@ -187,7 +188,8 @@ export class Pipeline {
       let out: ToolOutcome;
       try { out = await this.execute(ctx); } catch (e) { await d.idempotency.release(key, this.owner); throw e; }
       // Only an outcome where nothing was written may be tried again; a landed write (even an unrecorded one) is remembered.
-      const landed = out.ok || out.meta.rule === "audit.result_unavailable";
+      // A change that needs approval has landed only when it was applied: a pending proposal is asked about again with the same id.
+      const landed = ctx.decision.verdict === "ask" ? out.ok && out.meta.status === "done" : out.ok || out.meta.rule === "audit.result_unavailable";
       if (landed) await d.idempotency.complete(key, fingerprint, out);
       else await d.idempotency.release(key, this.owner);
       return { kind: "fresh", outcome: out };
@@ -274,8 +276,9 @@ export class Pipeline {
     } catch (e) {
       if (e instanceof CredentialNeededError && e.reason === "identity_provider_unavailable") {
         // Not ServiceNow's answer: the sign-in server could not give a ServiceNow credential for this person just now.
-        result = { ...result, downstreamStatus: null, detail: "identity_provider.unavailable" };
-        outcome = { ok: false, meta: { verdict: decision.verdict, rule: decision.ruleId, status: "identity_provider_unavailable", message: "The sign-in server could not be reached to act as you in ServiceNow. Nothing was done. Try again shortly." } };
+        // The status and the recorded 401 stay as before; the message and the audit detail say what happened.
+        result = { ...result, downstreamStatus: e.status, detail: "identity_provider.unavailable" };
+        outcome = { ok: false, meta: { verdict: decision.verdict, rule: decision.ruleId, status: "refused_by_servicenow", downstream_status: e.status, reason: "identity_provider_unavailable", message: "The sign-in server could not be reached to act as you in ServiceNow. Nothing was done. Try again shortly." } };
       } else if (e instanceof ServiceNowError) {
         result = { ...result, downstreamStatus: e.status, detail: "downstream.error" };
         outcome = { ok: false, meta: { verdict: decision.verdict, rule: decision.ruleId, status: "refused_by_servicenow", downstream_status: e.status, message: GENERIC_STATUS_MESSAGE[e.status] ?? "ServiceNow could not do that." } };

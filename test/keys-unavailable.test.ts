@@ -120,7 +120,8 @@ describe("an identity provider that cannot exchange a token", () => {
     try {
       for (let i = 0; i < 20; i++) h.idp!.failNext.push(503);
       const r = await h.call("alice.okafor", "list_my_incidents", {});
-      expect(r.meta, JSON.stringify(r.meta)).toMatchObject({ status: "identity_provider_unavailable" });
+      expect(r.meta).toMatchObject({ status: "refused_by_servicenow", reason: "identity_provider_unavailable" });
+      expect((await h.records()).some((x) => x.stage === "result" && x.detail === "identity_provider.unavailable")).toBe(true);
       expect(String(r.meta.message)).toMatch(/sign-in server could not be reached/);
       expect(r.allText).not.toContain("does not know you");
       h.idp!.failNext.length = 0;
