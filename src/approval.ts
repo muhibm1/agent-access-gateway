@@ -327,6 +327,7 @@ export class ApprovalService {
     if (!p) return { ok: false, code: "not_found", message: "No such proposal." };
     if (p.status !== "pending") return { ok: false, code: "not_pending", message: `The proposal is ${p.status}.`, proposal: p };
     if (!approver.groups.some((g) => this.deps.rulebook.approverGroups.includes(g))) return { ok: false, code: "not_an_approver", message: "The approver does not hold an approver group.", proposal: p };
+    const before = structuredClone(p);
     p.status = "rejected";
     p.approver = approver.subject;
     if (context) {
@@ -337,7 +338,14 @@ export class ApprovalService {
       const now = await this.deps.store.load(id);
       return { ok: false, code: "not_pending", message: `The proposal is ${now?.status ?? "gone"}.`, ...(now ? { proposal: now } : {}) };
     }
-    await this.auditApproval(requestId, p, approver.subject, "deny", "approval.rejected", context ? contextDetail(context) : undefined);
+    try {
+      await this.auditApproval(requestId, p, approver.subject, "deny", "approval.rejected", context ? contextDetail(context) : undefined);
+    } catch (e) {
+      // As with an approval: a decision the audit log does not hold is not kept.
+      await this.deps.store.swap(before, "rejected");
+      this.deps.logger.error("audit_unavailable", { error: describeError(e) });
+      return { ok: false, code: "audit_unavailable", message: "The rejection could not be recorded in the audit log, so it was not accepted." };
+    }
     return { ok: true, proposal: p };
   }
 
