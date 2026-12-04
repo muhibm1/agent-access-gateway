@@ -72,8 +72,35 @@ export class Pipeline {
     for (const t of deps.tools) this.byName.set(t.name, t);
   }
 
-  /** Runs one tool call for a verified caller and returns what to tell them. */
+  /**
+   * Runs one tool call for a verified caller and returns what to tell them. A failure of a service the gateway itself
+   * depends on (its database, most often) never reaches the caller as it is: the call is refused in plain words with a
+   * reference, the refusal is audited, and if the audit cannot be written either a structured fail_closed event is logged.
+   */
   async call(caller: CallerIdentity, requestId: string, toolName: string, rawArgs: unknown): Promise<ToolOutcome> {
+    try {
+      return await this.run(caller, requestId, toolName, rawArgs);
+    } catch (e) {
+      return this.failClosed(caller, requestId, toolName, e);
+    }
+  }
+
+  /** Refuses a call that failed inside the gateway: logs the error kind, audits the refusal if it can, and echoes nothing internal. */
+  private async failClosed(caller: CallerIdentity, requestId: string, toolName: string, e: unknown): Promise<ToolOutcome> {
+    const d = this.deps;
+    const kind = errorKind(e);
+    let audited = true;
+    try {
+      await d.audit.record({ requestId, subject: caller.subject, agentApp: caller.agentApp, tool: toolName, stage: "decision", verdict: "deny", ruleId: "gateway.unavailable", rulebookVersion: d.rulebook.version, detail: kind });
+    } catch {
+      audited = false;
+    }
+    d.logger.error("fail_closed", { requestId, subject: caller.subject, tool: toolName, error_kind: kind, audited, error: describeError(e) });
+    return { ok: false, meta: { verdict: "deny", rule: "gateway.unavailable", message: `The gateway could not complete the request because a service it depends on is unavailable. Nothing was done. Try again shortly, or quote reference ${requestId} to an administrator.` } };
+  }
+
+  /** The body of call(): every step from the tool lookup to the recorded result. */
+  private async run(caller: CallerIdentity, requestId: string, toolName: string, rawArgs: unknown): Promise<ToolOutcome> {
     const d = this.deps;
     const base = { requestId, subject: caller.subject, agentApp: caller.agentApp, tool: toolName } as const;
     const stop = async (extra: Omit<AuditInput, "stage" | "requestId">, meta: Record<string, unknown>): Promise<ToolOutcome> => {
@@ -273,4 +300,12 @@ export class Pipeline {
     }
     return outcome;
   }
+}
+
+/** A short, fixed label for an internal error, safe for the audit log: a code like ENOTFOUND or a Postgres SQLSTATE, never the message. */
+export function errorKind(e: unknown): string {
+  const code = (e as { code?: unknown } | null)?.code;
+  if (typeof code === "string" && /^[A-Z0-9_]{2,24}$/.test(code)) return `error.${code}`;
+  if (e instanceof Error && /^[A-Za-z]{1,40}$/.test(e.name)) return `error.${e.name}`;
+  return "error.unknown";
 }
