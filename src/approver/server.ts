@@ -9,10 +9,11 @@ import { takeAuthorization } from "../http.js";
 import { describeError, type Logger } from "../log.js";
 import type { Rulebook } from "../rulebook.js";
 import type { DownstreamIdentity, ServiceNowClient } from "../servicenow/client.js";
+import { type FailedSignInLimiter, sourceLabel, type WindowSummary } from "../signinguard.js";
 import { sha256 } from "../util.js";
 import { continuePage, detailPage, escapeHtml, type ListItem, listPage, messagePage, STYLESHEET } from "./html.js";
 import { OidcClient, type OidcConfig, pkcePair, randomToken, sameText, SignInError } from "./oidc.js";
-import { type ApproverSession, PendingLogins, SessionStore } from "./sessions.js";
+import { type ApproverSession, PendingLogins, type SessionBackend, SessionStore } from "./sessions.js";
 
 export interface ApproverHttpConfig {
   /** The identity provider settings; the redirect URI is this listener's public URL plus /callback. */
@@ -38,6 +39,10 @@ export interface ApproverHttpDeps {
   audit: AuditLog;
   clock: Clock;
   logger: Logger;
+  /** Counts failed sign-ins per source, the same limiter the MCP endpoint uses. */
+  guard: FailedSignInLimiter;
+  /** Where sessions are kept; this process's memory unless the shared database is given. */
+  sessionBackend?: SessionBackend;
 }
 
 const CSP = "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
@@ -64,7 +69,7 @@ export class ApproverHttp {
 
   constructor(private readonly deps: ApproverHttpDeps) {
     const c = deps.config;
-    this.sessions = new SessionStore(deps.clock, { idleSeconds: c.idleSeconds ?? 900, absoluteSeconds: c.absoluteSeconds ?? 28_800 });
+    this.sessions = new SessionStore(deps.clock, { idleSeconds: c.idleSeconds ?? 900, absoluteSeconds: c.absoluteSeconds ?? 28_800 }, deps.sessionBackend);
     this.logins = new PendingLogins(deps.clock);
     // The __Host- prefix makes the browser refuse the cookie unless it is Secure, host-only and for path /.
     this.sessionCookie = c.secureCookies ? "__Host-aag_approver" : "aag_approver";
@@ -83,11 +88,12 @@ export class ApproverHttp {
     return { port: addr.port, url };
   }
 
-  /** Stops listening and drops open connections. */
+  /** Stops listening, summarises any open failed sign-in windows, and drops open connections. */
   async close(): Promise<void> {
     const s = this.server;
     if (!s) return;
     this.server = undefined;
+    try { await this.auditSummaries(await this.deps.guard.drain()); } catch (e) { this.deps.logger.error("signin_drain_failed", { error: describeError(e) }); }
     await new Promise<void>((resolve) => { s.close(() => resolve()); s.closeAllConnections(); });
   }
 
@@ -102,11 +108,10 @@ export class ApproverHttp {
       const path = url.pathname;
       const method = req.method ?? "GET";
 
-      // This listener takes only its own session cookie. A bearer token (an MCP access token or anything else) is refused outright, and scrubbed first.
+      // This listener takes only its own session cookie. A bearer token (an MCP access token or anything else) is refused outright, scrubbed first, and counted as a failed sign-in.
       if (req.headers.authorization !== undefined) {
         takeAuthorization(req);
-        await this.record({ stage: "signin", requestId, verdict: "deny", ruleId: "approver.bearer_refused", tool: "approver" });
-        return this.page(res, 401, messagePage("Not accepted here", "This page does not accept bearer tokens. Sign in with your company account instead."));
+        return await this.signInFailed(req, res, requestId, "approver.bearer_refused", messagePage("Not accepted here", "This page does not accept bearer tokens. Sign in with your company account instead."));
       }
 
       if (path === "/assets/style.css" && method === "GET") {
@@ -115,7 +120,7 @@ export class ApproverHttp {
       if (path === "/login" && method === "GET") return this.login(res, url);
       if (path === "/callback" && method === "GET") return await this.callback(req, res, url, requestId);
 
-      const found = this.sessions.lookup(this.cookie(req, this.sessionCookie));
+      const found = await this.sessions.lookup(this.cookie(req, this.sessionCookie));
       if (found.state === "expired") {
         await this.record({ stage: "signin", requestId, subject: found.session.subject, verdict: "deny", ruleId: `approver.session_expired.${found.reason}`, tool: "approver", detail: `sid.${found.session.hash.slice(0, 24)}` });
       }
@@ -154,6 +159,27 @@ export class ApproverHttp {
     }
   }
 
+  /**
+   * Counts a failed sign-in from the request's source and answers it. Within the allowance each failure is audited
+   * under its own rule; past it the source gets 429, the first refusal is audited once and the rest are summarised later.
+   */
+  private async signInFailed(req: IncomingMessage, res: ServerResponse, requestId: string, ruleId: string, html: string, extra: Record<string, string> = {}): Promise<void> {
+    const source = req.socket.remoteAddress ?? "unknown";
+    await this.auditSummaries(await this.deps.guard.sweep());
+    const verdict = await this.deps.guard.recordFailure(source);
+    if (verdict.kind === "within") {
+      await this.record({ stage: "signin", requestId, verdict: "deny", ruleId, tool: "approver" });
+      return this.page(res, 401, html, extra);
+    }
+    if (verdict.kind === "first_over") await this.record({ stage: "signin", requestId, verdict: "deny", ruleId: "approver.signin.rate_limited", tool: "approver", detail: `${sourceLabel(source)}.limit_started` });
+    this.page(res, 429, messagePage("Too many attempts", `Too many failed sign-ins from this address. Try again in ${verdict.retryAfterSeconds} seconds.`), { ...extra, "Retry-After": String(verdict.retryAfterSeconds) });
+  }
+
+  /** Writes one audit line per closed window that refused sign-ins without recording each one. */
+  private async auditSummaries(summaries: WindowSummary[]): Promise<void> {
+    for (const s of summaries) await this.record({ stage: "signin", requestId: `summary_${randomUUID().replaceAll("-", "").slice(0, 8)}`, verdict: "deny", ruleId: "approver.signin.rate_limited.summary", tool: "approver", detail: `${s.source}.suppressed_${s.suppressed}` });
+  }
+
   /** Starts a sign-in: remembers the PKCE verifier, nonce and state, binds them to this browser, and sends it to the provider. */
   private login(res: ServerResponse, url: URL): void {
     const wanted = url.searchParams.get("return") ?? "";
@@ -172,10 +198,8 @@ export class ApproverHttp {
   /** Finishes a sign-in: checks state and the browser binding, redeems the code with the verifier, verifies the ID token, and starts a session. */
   private async callback(req: IncomingMessage, res: ServerResponse, url: URL, requestId: string): Promise<void> {
     const clearLogin = this.clearCookie(this.loginCookie);
-    const fail = async (code: string): Promise<void> => {
-      await this.record({ stage: "signin", requestId, verdict: "deny", ruleId: `approver.signin.${code}`, tool: "approver" });
-      this.page(res, 401, messagePage("Sign-in failed", "The sign-in could not be completed. Nothing was changed.", undefined, { href: "/login", text: "Try again" }), { "Set-Cookie": clearLogin });
-    };
+    const fail = (code: string): Promise<void> => this.signInFailed(req, res, requestId, `approver.signin.${code}`,
+      messagePage("Sign-in failed", "The sign-in could not be completed. Nothing was changed.", undefined, { href: "/login", text: "Try again" }), { "Set-Cookie": clearLogin });
     const state = url.searchParams.get("state");
     const taken = state ? this.logins.take(state) : undefined;
     if (!taken) return fail("bad_state");
@@ -196,12 +220,12 @@ export class ApproverHttp {
       throw e;
     }
     // A new sign-in always gets a new session id; any session this browser had is ended.
-    const old = this.sessions.lookup(this.cookie(req, this.sessionCookie));
-    if (old.state === "ok") this.sessions.destroy(old.session.hash);
-    const { session, cookieValue } = this.sessions.create(who, accessToken);
+    const old = await this.sessions.lookup(this.cookie(req, this.sessionCookie));
+    if (old.state === "ok") await this.sessions.destroy(old.session.hash);
+    const { session, cookieValue } = await this.sessions.create(who, accessToken);
     const ok = await this.record({ stage: "signin", requestId, subject: session.subject, verdict: "allow", ruleId: "approver.signin", tool: "approver", detail: authDetail(session) });
     if (!ok) {
-      this.sessions.destroy(session.hash);
+      await this.sessions.destroy(session.hash);
       return this.page(res, 503, messagePage("Unavailable", "The sign-in could not be recorded, so it was not accepted."), { "Set-Cookie": clearLogin });
     }
     const maxAge = this.deps.config.absoluteSeconds ?? 28_800;
@@ -213,7 +237,8 @@ export class ApproverHttp {
   private async list(res: ServerResponse, s: ApproverSession): Promise<void> {
     const now = this.deps.clock.now();
     const items: ListItem[] = [];
-    for (const p of this.deps.approval.list().filter((x) => x.status === "pending" && x.expiresAt >= now).sort((a, b) => a.createdAt - b.createdAt)) {
+    const all = await this.deps.approval.loadAll();
+    for (const p of all.filter((x) => x.status === "pending" && x.expiresAt >= now).sort((a, b) => a.createdAt - b.createdAt)) {
       const seen = await this.visible(s, p);
       if (seen.ok) items.push({ proposal: p, number: seen.record.number });
     }
@@ -222,7 +247,7 @@ export class ApproverHttp {
 
   /** Shows one proposal, audited; anything this approver may not see looks exactly like a missing proposal. */
   private async detail(res: ServerResponse, s: ApproverSession, id: string, requestId: string): Promise<void> {
-    const p = PROPOSAL_ID.test(id) ? this.deps.approval.get(id) : undefined;
+    const p = PROPOSAL_ID.test(id) ? await this.deps.approval.load(id) : undefined;
     const seen = p && p.status === "pending" ? await this.visible(s, p) : { ok: false as const, reason: "not_found" as Hidden };
     if (!seen.ok || !p) {
       await this.record({ ...this.about(p, s, requestId), stage: "approval", verdict: "deny", ruleId: `approver.view.${seen.ok ? "not_found" : seen.reason}`, proposalId: id });
@@ -233,10 +258,14 @@ export class ApproverHttp {
     this.page(res, 200, detailPage(p, seen.record, s, this.deps.clock.now()));
   }
 
-  /** Approves or rejects, after the CSRF check (already done), the visibility check, the hash shown on the page, and for approve a recent sign-in. */
+  /**
+   * Approves or rejects, after the CSRF check (already done), the visibility check and the hash shown on the page.
+   * Approving also needs a recent sign-in, and the approver's groups are asked of the identity provider again, now.
+   */
   private async decide(res: ServerResponse, s: ApproverSession, id: string, verb: "approve" | "reject", hash: string, requestId: string): Promise<void> {
-    const p = PROPOSAL_ID.test(id) ? this.deps.approval.get(id) : undefined;
+    const p = PROPOSAL_ID.test(id) ? await this.deps.approval.load(id) : undefined;
     const back = { href: "/proposals", text: "Back to the list" };
+    const reauthLink = { href: `/login?return=${encodeURIComponent(`/proposals/${id}`)}&reauth=1`, text: "Confirm your sign-in" };
     const refuse = async (status: number, rule: string, message: string, link = back): Promise<void> => {
       await this.record({ ...this.about(p, s, requestId), stage: "approval", verdict: "deny", ruleId: `approver.${verb}.${rule}`, proposalId: id, detail: authDetail(s) });
       this.page(res, status, messagePage(verb === "approve" ? "Not approved" : "Not rejected", message, s, link));
@@ -249,10 +278,22 @@ export class ApproverHttp {
     if (!hash || !sameText(hash, p.hash) || proposalHash(p) !== p.hash) {
       return refuse(409, "stale_hash", "This proposal changed after the page was shown. Look at it again before deciding.", { href: `/proposals/${p.id}`, text: "Show the proposal again" });
     }
-    if (verb === "approve" && this.deps.clock.now() / 1000 - s.authTime > this.reauthSeconds) {
-      return refuse(401, "reauth_required", "Approving needs a recent sign-in. Confirm your sign-in with the company identity provider, then approve again.", { href: `/login?return=${encodeURIComponent(`/proposals/${p.id}`)}&reauth=1`, text: "Confirm your sign-in" });
+    let groups = s.groups;
+    if (verb === "approve") {
+      if (this.deps.clock.now() / 1000 - s.authTime > this.reauthSeconds) {
+        return refuse(401, "reauth_required", "Approving needs a recent sign-in. Confirm your sign-in with the company identity provider, then approve again.", reauthLink);
+      }
+      // Group membership can change after sign-in: ask the provider again, and refuse when it cannot say.
+      const token = this.sessions.accessToken(s);
+      if (!token) return refuse(401, "groups_unverified", "Your current groups could not be checked. Confirm your sign-in, then approve again.", reauthLink);
+      try {
+        groups = await this.oidc!.currentGroups(token, s.subject);
+      } catch {
+        return refuse(401, "groups_unverified", "Your current groups could not be checked. Confirm your sign-in, then approve again.", reauthLink);
+      }
+      if (!groups.some((g) => this.deps.rulebook.approverGroups.includes(g))) return refuse(403, "not_an_approver", "You no longer hold an approver group, so you cannot approve.");
     }
-    const who = { subject: s.subject, groups: s.groups };
+    const who = { subject: s.subject, groups };
     const context = { authTime: s.authTime, sessionHash: s.hash };
     const out: ApprovalOutcome = await this.sessions.runAs(s, () => verb === "approve"
       ? this.deps.approval.recordApproval(p.id, who, requestId, context)
@@ -270,7 +311,7 @@ export class ApproverHttp {
 
   /** Ends the session and clears the cookie. */
   private async logout(res: ServerResponse, s: ApproverSession, requestId: string): Promise<void> {
-    this.sessions.destroy(s.hash);
+    await this.sessions.destroy(s.hash);
     await this.record({ stage: "signin", requestId, subject: s.subject, verdict: "allow", ruleId: "approver.signout", tool: "approver", detail: `sid.${s.hash.slice(0, 24)}` });
     this.page(res, 200, messagePage("Signed out", "You are signed out of the approval page.", undefined, { href: "/login", text: "Sign in again" }), { "Set-Cookie": this.clearCookie(this.sessionCookie) });
   }
@@ -374,7 +415,10 @@ function authDetail(s: ApproverSession): string {
   return `auth_time.${s.authTime}.sid.${s.hash.slice(0, 24)}`;
 }
 
-/** Builds the approval page on top of a gateway's approval service, audit log, rulebook and ServiceNow backend. */
-export function createApprover(gateway: Pick<Gateway, "approval" | "rulebook" | "servicenow" | "audit" | "clock" | "logger">, config: ApproverHttpConfig): ApproverHttp {
-  return new ApproverHttp({ config, approval: gateway.approval, rulebook: gateway.rulebook, servicenow: gateway.servicenow, audit: gateway.audit, clock: gateway.clock, logger: gateway.logger });
+/** Builds the approval page on top of a gateway's approval service, audit log, rulebook, ServiceNow backend, sign-in limiter and (when shared) session store. */
+export function createApprover(gateway: Pick<Gateway, "approval" | "rulebook" | "servicenow" | "audit" | "clock" | "logger" | "approverSignInGuard" | "shared">, config: ApproverHttpConfig): ApproverHttp {
+  return new ApproverHttp({
+    config, approval: gateway.approval, rulebook: gateway.rulebook, servicenow: gateway.servicenow, audit: gateway.audit, clock: gateway.clock, logger: gateway.logger,
+    guard: gateway.approverSignInGuard, ...(gateway.shared ? { sessionBackend: gateway.shared.sessions } : {}),
+  });
 }

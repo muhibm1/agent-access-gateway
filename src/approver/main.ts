@@ -1,25 +1,19 @@
-import { FileAuditSink } from "../audit.js";
-import { buildServiceNow } from "../backend.js";
-import { ConfigError, loadConfig } from "../config.js";
-import { createGateway } from "../gateway.js";
-import { remoteKeys } from "../passcheck.js";
+import { ConfigError, type GatewaySettings, loadConfig } from "../config.js";
+import { runApprover } from "../run.js";
 import { type ApproverSettings, loadApproverConfig } from "./config.js";
-import { createApprover } from "./server.js";
 
 /**
- * Starts the approval page on its own port, next to the MCP endpoint on its port. The two are separate listeners with
- * separate sign-in (the page takes only its own session cookie, the MCP endpoint only bearer tokens), so each can be
- * bound and network-restricted on its own. They share one process for now: proposals live in memory and the audit
- * chain has a single writer, so a separate approval process would see no proposals until a shared store exists.
+ * Starts the approval page on its own, in its own process. It shares proposals, sessions, failed sign-in counts and
+ * the audit writer lock with the MCP process through the Postgres database named by GATEWAY_DATABASE_URL, and
+ * appends to the same audit file (GATEWAY_AUDIT_FILE, on storage both processes can reach).
  */
 async function main(): Promise<void> {
+  let settings: GatewaySettings;
   let approver: ApproverSettings;
-  let settings;
-  let servicenow;
   try {
     settings = loadConfig();
     approver = loadApproverConfig();
-    servicenow = buildServiceNow(settings);
+    if (!settings.database) throw new ConfigError("The approval page cannot start:\n- GATEWAY_DATABASE_URL is required: the page shares proposals with the MCP process through the database.");
   } catch (e) {
     if (e instanceof ConfigError) {
       process.stderr.write(`${e.message}\nSee the README.\n`);
@@ -27,31 +21,8 @@ async function main(): Promise<void> {
     }
     throw e;
   }
-  const gateway = createGateway({
-    issuer: settings.issuer,
-    resource: settings.resource,
-    keys: remoteKeys(settings.jwksUrl),
-    allowedAgentApps: settings.allowedApps,
-    auditKey: settings.auditKey,
-    auditSink: new FileAuditSink(settings.auditFile),
-    servicenow,
-    ...(settings.publicUrl ? { publicBaseUrl: settings.publicUrl } : {}),
-  });
-  const page = createApprover(gateway, {
-    oidc: {
-      issuer: approver.issuer, clientId: approver.clientId, clientSecret: approver.clientSecret,
-      authorizationEndpoint: approver.authorizationEndpoint, tokenEndpoint: approver.tokenEndpoint,
-      keys: remoteKeys(approver.jwksUrl), scope: approver.scope,
-    },
-    publicUrl: approver.publicUrl,
-    secureCookies: true,
-    reauthSeconds: approver.reauthSeconds,
-    idleSeconds: approver.idleSeconds,
-    absoluteSeconds: approver.absoluteSeconds,
-  });
-  const mcp = await gateway.start(settings.port, settings.host);
-  const ui = await page.listen(approver.port, approver.host);
-  process.stderr.write(`Gateway listening on ${mcp.url}/mcp; approval page listening on ${ui.url} (public address ${approver.publicUrl})\n`);
+  const { url } = await runApprover(settings, approver);
+  process.stderr.write(`Approval page listening on ${url} (public address ${approver.publicUrl})\n`);
 }
 
 await main();

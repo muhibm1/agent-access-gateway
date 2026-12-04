@@ -10,7 +10,7 @@ export interface BucketSpec {
 export type TakeResult = { ok: true } | { ok: false; key: string; retryAfterMs: number };
 export type DailyResult = { ok: true; count: number } | { ok: false; count: number };
 
-/** Where counters live. In memory now; a Postgres version can implement the same two methods later. */
+/** Where counters live when they answer at once: in memory, per process. SharedLimitStore is the database version. */
 export interface LimitStore {
   /** Takes one token from every bucket, or none of them if any bucket is empty. */
   takeAll(items: Array<{ key: string; spec: BucketSpec }>, nowMs: number): TakeResult;
@@ -71,34 +71,86 @@ export type LimitResult =
   | { ok: true }
   | { ok: false; limit: "person" | "app" | "tool" | "global" | "daily_changes"; retryAfterSeconds: number };
 
+/** Counters kept in another system (the shared database), so every call waits for an answer. */
+export interface SharedLimitStore {
+  /** Takes one token from every bucket, or none of them if any bucket is empty, atomically across processes. */
+  takeAll(items: Array<{ key: string; spec: BucketSpec }>, nowMs: number): Promise<TakeResult>;
+  /** Adds one to a daily counter unless it is already at the cap, atomically across processes. */
+  incrementDaily(key: string, day: string, cap: number): Promise<DailyResult>;
+}
+
+/** What the pipeline and the approval service call: the in-memory Limiter answers at once, the shared one after a round trip. */
+export interface RequestLimiter {
+  /** Takes a token from the person, application, tool and global buckets for one tool call. */
+  checkRequest(who: { subject: string; agentApp: string; tool: string }): LimitResult | Promise<LimitResult>;
+  /** Counts one change against the person's cap for today (UTC). */
+  consumeChange(subject: string): LimitResult | Promise<LimitResult>;
+}
+
+/** The buckets one tool call draws from. */
+function requestItems(c: LimitConfig, who: { subject: string; agentApp: string; tool: string }): Array<{ key: string; spec: BucketSpec }> {
+  return [
+    { key: `person:${who.subject}`, spec: c.person },
+    { key: `app:${who.agentApp}`, spec: c.app },
+    { key: `tool:${who.tool}`, spec: c.tool },
+    { key: "global", spec: c.global },
+  ];
+}
+
+/** Turns a bucket answer into a limit result naming the bucket that refused. */
+function requestResult(r: TakeResult): LimitResult {
+  if (r.ok) return { ok: true };
+  const limit = r.key.startsWith("person:") ? "person" : r.key.startsWith("app:") ? "app" : r.key.startsWith("tool:") ? "tool" : "global";
+  return { ok: false, limit, retryAfterSeconds: Math.max(1, Math.ceil(r.retryAfterMs / 1000)) };
+}
+
+/** Turns a daily counter answer into a limit result that waits until the next UTC midnight. */
+function dailyResult(r: DailyResult, now: number, day: string): LimitResult {
+  if (r.ok) return { ok: true };
+  const midnight = Date.parse(`${day}T00:00:00.000Z`) + 86_400_000;
+  return { ok: false, limit: "daily_changes", retryAfterSeconds: Math.max(1, Math.ceil((midnight - now) / 1000)) };
+}
+
 /** Applies the token buckets (per person, per agent application, per tool, global) and the daily cap on changes. */
-export class Limiter {
+export class Limiter implements RequestLimiter {
   constructor(private readonly store: LimitStore, private readonly clock: Clock, private readonly config: LimitConfig = DEFAULT_LIMITS) {}
 
   /** Takes a token from the person, application, tool and global buckets for one tool call. */
   checkRequest(who: { subject: string; agentApp: string; tool: string }): LimitResult {
-    const c = this.config;
-    const r = this.store.takeAll(
-      [
-        { key: `person:${who.subject}`, spec: c.person },
-        { key: `app:${who.agentApp}`, spec: c.app },
-        { key: `tool:${who.tool}`, spec: c.tool },
-        { key: "global", spec: c.global },
-      ],
-      this.clock.now(),
-    );
-    if (r.ok) return { ok: true };
-    const limit = r.key.startsWith("person:") ? "person" : r.key.startsWith("app:") ? "app" : r.key.startsWith("tool:") ? "tool" : "global";
-    return { ok: false, limit, retryAfterSeconds: Math.max(1, Math.ceil(r.retryAfterMs / 1000)) };
+    return requestResult(this.store.takeAll(requestItems(this.config, who), this.clock.now()));
   }
 
   /** Counts one change against the person's cap for today (UTC). */
   consumeChange(subject: string): LimitResult {
     const now = this.clock.now();
     const day = new Date(now).toISOString().slice(0, 10);
-    const r = this.store.incrementDaily(`changes:${subject}`, day, this.config.dailyChangesPerPerson);
-    if (r.ok) return { ok: true };
-    const midnight = Date.parse(`${day}T00:00:00.000Z`) + 86_400_000;
-    return { ok: false, limit: "daily_changes", retryAfterSeconds: Math.max(1, Math.ceil((midnight - now) / 1000)) };
+    return dailyResult(this.store.incrementDaily(`changes:${subject}`, day, this.config.dailyChangesPerPerson), now, day);
   }
+}
+
+/** The same limits over a shared store, so every process behind one database draws from the same buckets. */
+export class SharedLimiter implements RequestLimiter {
+  constructor(private readonly store: SharedLimitStore, private readonly clock: Clock, private readonly config: LimitConfig = DEFAULT_LIMITS) {}
+
+  /** Takes a token from the person, application, tool and global buckets for one tool call. */
+  async checkRequest(who: { subject: string; agentApp: string; tool: string }): Promise<LimitResult> {
+    return requestResult(await this.store.takeAll(requestItems(this.config, who), this.clock.now()));
+  }
+
+  /** Counts one change against the person's cap for today (UTC). */
+  async consumeChange(subject: string): Promise<LimitResult> {
+    const now = this.clock.now();
+    const day = new Date(now).toISOString().slice(0, 10);
+    return dailyResult(await this.store.incrementDaily(`changes:${subject}`, day, this.config.dailyChangesPerPerson), now, day);
+  }
+}
+
+/** Refills a bucket for the time passed since it was last used. Shared by the memory and database stores. */
+export function refilled(tokens: number, atMs: number, nowMs: number, spec: BucketSpec): number {
+  return Math.min(spec.capacity, tokens + (Math.max(0, nowMs - atMs) / 1000) * spec.refillPerSecond);
+}
+
+/** How long until a bucket holding this many tokens has one again. */
+export function waitForToken(tokens: number, spec: BucketSpec): number {
+  return spec.refillPerSecond > 0 ? Math.ceil(((1 - tokens) / spec.refillPerSecond) * 1000) : 86_400_000;
 }

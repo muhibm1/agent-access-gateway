@@ -13,6 +13,8 @@ export interface OidcConfig {
   clientSecret: string;
   authorizationEndpoint: string;
   tokenEndpoint: string;
+  /** The provider's userinfo endpoint, asked for the approver's current groups before every approve. */
+  userinfoEndpoint: string;
   /** Looks up the provider's signing keys, usually from its JWKS. */
   keys: JWTVerifyGetKey;
   /** Where the provider sends the browser back: this listener's /callback. */
@@ -134,6 +136,27 @@ export class OidcClient {
     const o = json as { id_token?: unknown; access_token?: unknown };
     if (typeof o?.id_token !== "string" || o.id_token.length === 0) throw new SignInError("invalid_response");
     return { idToken: o.id_token, ...(typeof o.access_token === "string" && o.access_token ? { accessToken: o.access_token } : {}) };
+  }
+
+  /**
+   * Asks the provider's userinfo endpoint who the access token belongs to now and which groups they hold. Refuses an
+   * answer about anyone other than the expected person. Throws a SignInError when the provider cannot or will not answer.
+   */
+  async currentGroups(accessToken: string, subject: string): Promise<string[]> {
+    const c = this.config;
+    let res: Response;
+    try {
+      res = await (c.fetch ?? fetch)(c.userinfoEndpoint, { headers: { Authorization: `Bearer ${accessToken}`, Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(c.timeoutMs ?? 10_000) });
+    } catch {
+      throw new SignInError("provider_unavailable");
+    }
+    if (res.status >= 500) { await res.body?.cancel(); throw new SignInError("provider_unavailable"); }
+    if (res.status !== 200) { await res.body?.cancel(); throw new SignInError("code_rejected"); }
+    let json: unknown;
+    try { json = await res.json(); } catch { throw new SignInError("invalid_response"); }
+    const o = json as { sub?: unknown; groups?: unknown };
+    if (typeof o?.sub !== "string" || o.sub !== subject) throw new SignInError("invalid_response");
+    return Array.isArray(o.groups) ? o.groups.filter((g): g is string => typeof g === "string") : [];
   }
 
   /** Verifies an ID token against the provider's keys and the expected nonce and max_age, and returns who signed in. */

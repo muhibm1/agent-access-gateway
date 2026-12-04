@@ -48,10 +48,20 @@ export interface GatewaySettings {
   /** The audit chain key, read from a file. */
   auditKey: Buffer;
   servicenow: ServiceNowSettings;
+  /** The shared Postgres database. Without it every store is in this process's memory. */
+  database?: DatabaseSettings;
+}
+
+/** Where the shared state lives. */
+export interface DatabaseSettings {
+  /** A postgres:// address with no password in it. */
+  url: string;
+  /** Read from a file. */
+  password?: string;
 }
 
 /** Secrets that must never be given as plain environment variables; each has a *_FILE setting instead. */
-const INLINE_SECRETS = ["GATEWAY_AUDIT_KEY", "IDP_CLIENT_SECRET", "LINK_KEY", "SERVICENOW_ADMIN_TOKEN", "SERVICENOW_CLIENT_SECRET"];
+const INLINE_SECRETS = ["GATEWAY_AUDIT_KEY", "IDP_CLIENT_SECRET", "LINK_KEY", "SERVICENOW_ADMIN_TOKEN", "SERVICENOW_CLIENT_SECRET", "GATEWAY_DATABASE_PASSWORD", "PGPASSWORD"];
 
 /** Collects every problem found, so one run of the loader reports them all. */
 export class Reader {
@@ -167,6 +177,21 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewaySetting
     if (identity) servicenow = { mode: "rest", instanceUrl, timeoutMs, writeTimeoutMs, ...(historyTable ? { historyTable } : {}), identity };
   }
 
+  let database: DatabaseSettings | undefined;
+  const dbUrl = r.opt("GATEWAY_DATABASE_URL");
+  if (dbUrl) {
+    try {
+      const u = new URL(dbUrl);
+      if (u.protocol !== "postgres:" && u.protocol !== "postgresql:") r.problems.push("GATEWAY_DATABASE_URL must be a postgres:// address.");
+      if (u.password) r.problems.push("GATEWAY_DATABASE_URL must not carry a password: use GATEWAY_DATABASE_PASSWORD_FILE.");
+    } catch {
+      r.problems.push("GATEWAY_DATABASE_URL is not a valid address.");
+    }
+    const passwordFile = r.opt("GATEWAY_DATABASE_PASSWORD_FILE");
+    const password = passwordFile ? r.secret("GATEWAY_DATABASE_PASSWORD") : undefined;
+    database = { url: dbUrl, ...(password ? { password } : {}) };
+  }
+
   if (r.problems.length) throw new ConfigError(`The gateway cannot start:\n- ${r.problems.join("\n- ")}`);
-  return { issuer, resource, jwksUrl, allowedApps, ...(publicUrl ? { publicUrl } : {}), port, host, auditFile, auditKey, servicenow };
+  return { issuer, resource, jwksUrl, allowedApps, ...(publicUrl ? { publicUrl } : {}), port, host, auditFile, auditKey, servicenow, ...(database ? { database } : {}) };
 }

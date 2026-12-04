@@ -4,12 +4,14 @@ import { ApprovalService, type ApprovalHooks, MemoryProposalStore, type Proposal
 import { type AuditAnchor, AuditLog, type AuditSink } from "./audit.js";
 import { type Clock, systemClock } from "./clock.js";
 import { GatewayHttp } from "./http.js";
-import { DEFAULT_LIMITS, type LimitConfig, Limiter, type LimitStore, MemoryLimitStore } from "./limits.js";
+import { MemoryIdempotencyStore } from "./idempotency.js";
+import { DEFAULT_LIMITS, type LimitConfig, Limiter, type LimitStore, MemoryLimitStore, type RequestLimiter, SharedLimiter } from "./limits.js";
 import { describeError, Logger } from "./log.js";
 import { PassChecker } from "./passcheck.js";
 import { Pipeline } from "./pipeline.js";
 import { loadRulebook, type Rulebook } from "./rulebook.js";
-import { DEFAULT_SIGN_IN_LIMIT, type SignInLimit, SignInGuard } from "./signinguard.js";
+import { DEFAULT_SIGN_IN_LIMIT, type FailedSignInLimiter, type SignInLimit, SignInGuard } from "./signinguard.js";
+import type { SharedStores } from "./store/postgres.js";
 import type { DownstreamIdentity, ServiceNowClient } from "./servicenow/client.js";
 import { buildTools, toolFingerprint, type ToolDef } from "./tools.js";
 
@@ -37,6 +39,14 @@ export interface GatewayConfig {
   logger?: Logger;
   hooks?: ApprovalHooks;
   publicBaseUrl?: string;
+  /**
+   * The shared database stores. When given, proposals, limit counters, client request ids, failed sign-in counts and
+   * approver sessions live there, and the audit log takes the database's writer lock before every append, so several
+   * processes can share one database and one audit file. Without them everything is in this process's memory.
+   */
+  shared?: SharedStores;
+  /** How long one process holds the right to apply a proposal before another may take over, in seconds. */
+  applyLeaseSeconds?: number;
 }
 
 export interface Gateway {
@@ -47,7 +57,11 @@ export interface Gateway {
   proposals: ProposalStore;
   audit: AuditLog;
   rulebook: Rulebook;
-  limiter: Limiter;
+  limiter: RequestLimiter;
+  /** Counts failed sign-ins on the approval page, with the same limit and store as the MCP endpoint's. */
+  approverSignInGuard: FailedSignInLimiter;
+  /** The shared database stores, when the gateway runs on them. */
+  shared: SharedStores | undefined;
   /** The system of record the gateway acts in, shared with the approval page for the approver's read check. */
   servicenow: ServiceNowClient & DownstreamIdentity;
   clock: Clock;
@@ -71,29 +85,36 @@ export function createGateway(cfg: GatewayConfig): Gateway {
   const clock = cfg.clock ?? systemClock;
   const logger = cfg.logger ?? new Logger();
   const rulebook = loadRulebook(cfg.rulebookPath ?? defaultRulebookPath());
-  const limiter = new Limiter(cfg.limitStore ?? new MemoryLimitStore(), clock, cfg.limits ?? DEFAULT_LIMITS);
+  const shared = cfg.shared;
+  const limits = cfg.limits ?? DEFAULT_LIMITS;
+  const limiter: RequestLimiter = shared ? new SharedLimiter(shared.limits, clock, limits) : new Limiter(cfg.limitStore ?? new MemoryLimitStore(), clock, limits);
+  const signInLimit = cfg.signInLimit ?? DEFAULT_SIGN_IN_LIMIT;
+  const guardFor = (prefix: string): FailedSignInLimiter => shared ? shared.signInGuard(prefix, signInLimit) : new SignInGuard(clock, signInLimit);
   // The head of the audit chain goes to the log stream after every write; the deployment ships that stream to a system the gateway's host cannot edit.
   const audit = new AuditLog(cfg.auditSink, clock, {
     ...(cfg.auditKey ? { key: cfg.auditKey } : {}),
+    ...(shared ? { writerLock: shared.auditLock } : {}),
     onAnchor: cfg.onAuditAnchor ?? ((a) => logger.info("audit_anchor", { records: a.records, head: a.head })),
     onAnchorError: (e) => logger.error("audit_anchor_failed", { error: describeError(e) }),
   });
   const tools = buildTools();
-  const proposals = cfg.proposalStore ?? new MemoryProposalStore();
+  const proposals = cfg.proposalStore ?? shared?.proposals ?? new MemoryProposalStore();
   const approval = new ApprovalService({
     store: proposals, audit, rulebook, limiter, identities: cfg.servicenow, client: cfg.servicenow, clock, logger,
     ...(cfg.proposalTtlSeconds !== undefined ? { ttlSeconds: cfg.proposalTtlSeconds } : {}),
+    ...(cfg.applyLeaseSeconds !== undefined ? { applyLeaseSeconds: cfg.applyLeaseSeconds } : {}),
     ...(cfg.hooks ? { hooks: cfg.hooks } : {}),
   });
-  const pipeline = new Pipeline({ tools, rulebook, limiter, audit, approval, client: cfg.servicenow, identities: cfg.servicenow, logger });
+  const idempotency = shared?.idempotency ?? new MemoryIdempotencyStore();
+  const pipeline = new Pipeline({ tools, rulebook, limiter, idempotency, audit, approval, client: cfg.servicenow, identities: cfg.servicenow, logger });
   const pass = new PassChecker({ issuer: cfg.issuer, resource: cfg.resource, keys: cfg.keys, allowedAgentApps: cfg.allowedAgentApps }, clock);
   const http = new GatewayHttp({
     config: { resource: cfg.resource, issuer: cfg.issuer, ...(cfg.publicBaseUrl ? { publicBaseUrl: cfg.publicBaseUrl } : {}) },
-    pass, pipeline, tools, audit, logger, guard: new SignInGuard(clock, cfg.signInLimit ?? DEFAULT_SIGN_IN_LIMIT),
+    pass, pipeline, tools, audit, logger, guard: guardFor("mcp"),
   });
   const fingerprint = toolFingerprint(tools);
   return {
-    http, pipeline, approval, proposals, audit, rulebook, limiter, servicenow: cfg.servicenow, clock, logger, tools, fingerprint,
+    http, pipeline, approval, proposals, audit, rulebook, limiter, approverSignInGuard: guardFor("approver"), shared, servicenow: cfg.servicenow, clock, logger, tools, fingerprint,
     async start(port = 0, host = "127.0.0.1") {
       logger.info("tool_list_fingerprint", { sha256: fingerprint, tools: tools.map((t) => t.name), rulebook_version: rulebook.version });
       return http.listen(port, host);

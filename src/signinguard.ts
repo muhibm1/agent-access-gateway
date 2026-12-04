@@ -25,6 +25,23 @@ export interface WindowSummary {
 
 const MAX_SOURCES = 10_000;
 
+/** What the MCP endpoint and the approval page call: the in-memory SignInGuard answers at once, a shared one after a round trip. */
+export interface FailedSignInLimiter {
+  /** Records one failed sign-in from a source and says whether it is within the allowance. */
+  recordFailure(source: string): FailureVerdict | Promise<FailureVerdict>;
+  /** Removes closed windows and returns a summary for each that refused requests without auditing them one by one. */
+  sweep(): WindowSummary[] | Promise<WindowSummary[]>;
+  /** Returns summaries for open windows that refused requests and clears them; used when a listener stops. */
+  drain(): WindowSummary[] | Promise<WindowSummary[]>;
+}
+
+/** Decides the verdict for a failure count in a window. Shared by the memory and database guards. */
+export function verdictFor(failures: number, windowStart: number, now: number, limit: SignInLimit): FailureVerdict {
+  if (failures <= limit.maxFailures) return { kind: "within" };
+  const retryAfterSeconds = Math.max(1, Math.ceil((windowStart + limit.windowSeconds * 1000 - now) / 1000));
+  return failures === limit.maxFailures + 1 ? { kind: "first_over", retryAfterSeconds } : { kind: "over", retryAfterSeconds };
+}
+
 /** Returns a short, stable, non-reversible label for a network source. */
 export function sourceLabel(source: string): string {
   return `src_${sha256(source).slice(0, 12)}`;
@@ -35,7 +52,7 @@ export function sourceLabel(source: string): string {
  * gets a refusal, the first refusal is audited once, the rest are only counted and summarised when the window closes. A valid
  * token is never refused by this guard, so one noisy source cannot lock out other people behind the same address.
  */
-export class SignInGuard {
+export class SignInGuard implements FailedSignInLimiter {
   private readonly sources = new Map<string, { windowStart: number; failures: number; suppressed: number }>();
 
   constructor(private readonly clock: Clock, private readonly limit: SignInLimit = DEFAULT_SIGN_IN_LIMIT) {}

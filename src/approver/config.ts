@@ -10,6 +10,8 @@ export interface ApproverSettings {
   clientSecret: string;
   authorizationEndpoint: string;
   tokenEndpoint: string;
+  /** Asked for the approver's current groups before every approve. */
+  userinfoEndpoint: string;
   jwksUrl: string;
   /** The https address people open; /callback under it is the redirect URI registered at the provider. */
   publicUrl: string;
@@ -34,6 +36,7 @@ export function loadApproverConfig(env: NodeJS.ProcessEnv = process.env): Approv
   const clientSecret = r.secret("APPROVER_CLIENT_SECRET");
   const authorizationEndpoint = r.https("APPROVER_AUTHORIZATION_ENDPOINT", r.req("APPROVER_AUTHORIZATION_ENDPOINT"));
   const tokenEndpoint = r.https("APPROVER_TOKEN_ENDPOINT", r.req("APPROVER_TOKEN_ENDPOINT"));
+  const userinfoEndpoint = r.https("APPROVER_USERINFO_ENDPOINT", r.req("APPROVER_USERINFO_ENDPOINT"));
   const jwksUrl = r.https("APPROVER_JWKS_URL", r.req("APPROVER_JWKS_URL"));
   const publicUrl = r.https("APPROVER_PUBLIC_URL", r.req("APPROVER_PUBLIC_URL"));
   const scope = r.opt("APPROVER_SCOPE") ?? "openid";
@@ -44,5 +47,5 @@ export function loadApproverConfig(env: NodeJS.ProcessEnv = process.env): Approv
   const idleSeconds = r.int("APPROVER_IDLE_SECONDS", 900, 60, 86_400);
   const absoluteSeconds = r.int("APPROVER_ABSOLUTE_SECONDS", 28_800, 60, 7 * 86_400);
   if (r.problems.length) throw new ConfigError(`The approval page cannot start:\n- ${r.problems.join("\n- ")}`);
-  return { issuer, clientId, clientSecret, authorizationEndpoint, tokenEndpoint, jwksUrl, publicUrl, scope, port, host, reauthSeconds, idleSeconds, absoluteSeconds };
+  return { issuer, clientId, clientSecret, authorizationEndpoint, tokenEndpoint, userinfoEndpoint, jwksUrl, publicUrl, scope, port, host, reauthSeconds, idleSeconds, absoluteSeconds };
 }

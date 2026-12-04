@@ -8,7 +8,7 @@ import { describeError, type Logger } from "./log.js";
 import { buildMcpServer } from "./mcp.js";
 import { bearerFrom, type PassChecker, type PassFailure } from "./passcheck.js";
 import type { Pipeline } from "./pipeline.js";
-import { type SignInGuard, sourceLabel, type WindowSummary } from "./signinguard.js";
+import { type FailedSignInLimiter, sourceLabel, type WindowSummary } from "./signinguard.js";
 import { SCOPE_READ, SCOPE_WRITE, type ToolDef } from "./tools.js";
 import type { CallerIdentity } from "./types.js";
 
@@ -29,7 +29,7 @@ export interface HttpDeps {
   audit: AuditLog;
   logger: Logger;
   /** Limits failed sign-ins per source. */
-  guard: SignInGuard;
+  guard: FailedSignInLimiter;
 }
 
 const DESCRIPTIONS: Record<PassFailure, string> = {
@@ -64,7 +64,7 @@ export class GatewayHttp {
     const addr = server.address() as AddressInfo;
     this.baseUrl = this.deps.config.publicBaseUrl ?? `http://${host}:${addr.port}`;
     // Close out finished windows even when no further failed sign-in arrives to trigger it.
-    this.sweeper = setInterval(() => { void this.auditSummaries(this.deps.guard.sweep()); }, 15_000);
+    this.sweeper = setInterval(() => { void this.sweepNow(); }, 15_000);
     this.sweeper.unref();
     return { port: addr.port, url: `http://${host}:${addr.port}` };
   }
@@ -75,7 +75,7 @@ export class GatewayHttp {
     if (!s) return;
     this.server = undefined;
     if (this.sweeper) { clearInterval(this.sweeper); this.sweeper = undefined; }
-    await this.auditSummaries(this.deps.guard.drain());
+    await this.auditSummaries(await this.deps.guard.drain());
     await new Promise<void>((resolve) => { s.close(() => resolve()); s.closeAllConnections(); });
   }
 
@@ -106,8 +106,8 @@ export class GatewayHttp {
       const pass = await d.pass.verify(inbound);
       if (!pass.ok) {
         const source = req.socket.remoteAddress ?? "unknown";
-        await this.auditSummaries(d.guard.sweep());
-        const verdict = d.guard.recordFailure(source);
+        await this.auditSummaries(await d.guard.sweep());
+        const verdict = await d.guard.recordFailure(source);
         if (verdict.kind === "within") {
           await this.auditSignin(requestId, pass.subject, `pass.${pass.failure}`);
         } else if (verdict.kind === "first_over") {
@@ -175,6 +175,11 @@ export class GatewayHttp {
     } catch (e) {
       this.deps.logger.error("audit_unavailable", { requestId, error: describeError(e) });
     }
+  }
+
+  /** Closes finished windows and audits their summaries, logging rather than throwing when the store cannot be reached. */
+  private async sweepNow(): Promise<void> {
+    try { await this.auditSummaries(await this.deps.guard.sweep()); } catch (e) { this.deps.logger.error("signin_sweep_failed", { error: describeError(e) }); }
   }
 
   /** Writes one audit line per closed window that refused requests without recording each one. */

@@ -54,6 +54,17 @@ export interface AuditLogOptions {
   onAnchor?: (anchor: AuditAnchor) => void | Promise<void>;
   /** Called if onAnchor throws; the log carries on, because the record itself is already stored. */
   onAnchorError?: (e: unknown) => void;
+  /**
+   * Makes this log one of several writers to one sink (several processes). Each write then runs inside the lock and
+   * first re-reads the head of the chain from the sink, so the chain continues correctly whoever wrote last.
+   */
+  writerLock?: AuditWriterLock;
+}
+
+/** A lock held across processes while one record is appended, such as a database advisory lock. */
+export interface AuditWriterLock {
+  /** Runs fn while holding the lock, and releases it afterwards whatever happens. */
+  run<T>(fn: () => Promise<T>): Promise<T>;
 }
 
 /** Returns the lowercase hex HMAC-SHA256 of a string under a key. */
@@ -73,6 +84,8 @@ export interface AuditSink {
   append(line: string): Promise<void>;
   /** Returns every line written so far. */
   readAll(): Promise<string[]>;
+  /** Returns the last line written, if the sink can find it without reading everything. */
+  readLast?(): Promise<string | undefined>;
 }
 
 /** Keeps audit lines in memory, for tests. */
@@ -101,6 +114,27 @@ export class FileAuditSink implements AuditSink {
     await appendFile(this.path, `${line}\n`, "utf8");
     const fh = await open(this.path, "r");
     try { await fh.sync(); } finally { await fh.close(); }
+  }
+
+  /** Reads the last line from the end of the file (falling back to the whole file for a very long line); a missing file has none. */
+  async readLast(): Promise<string | undefined> {
+    let fh;
+    try { fh = await open(this.path, "r"); } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+      throw e;
+    }
+    try {
+      const size = (await fh.stat()).size;
+      const len = Math.min(size, 256 * 1024);
+      const buf = Buffer.alloc(len);
+      await fh.read(buf, 0, len, size - len);
+      const lines = buf.toString("utf8").split("\n").filter((l) => l.length > 0);
+      if (lines.length >= 2 || len === size) return lines[lines.length - 1];
+    } finally {
+      await fh.close();
+    }
+    const all = await this.readAll();
+    return all[all.length - 1];
   }
 
   /** Reads the file's lines; a missing file is an empty log. */
@@ -136,7 +170,9 @@ export class AuditLog {
 
   /** Writes one record and resolves with it, or rejects if it could not be stored. */
   record(input: AuditInput): Promise<AuditRecord> {
-    const run = this.queue.then(() => this.write(input));
+    const lock = this.options.writerLock;
+    // With other writers, the head of the chain is re-read under the lock before every write.
+    const run = this.queue.then(() => lock ? lock.run(() => { this.state = undefined; return this.write(input); }) : this.write(input));
     this.queue = run.catch(() => undefined);
     return run;
   }
@@ -144,6 +180,7 @@ export class AuditLog {
   /** Returns the current anchor (record count and head MAC) for storing outside the log. */
   anchor(): Promise<AuditAnchor> {
     const run = this.queue.then(async () => {
+      if (this.options.writerLock) this.state = undefined;
       const s = await this.load();
       return { records: s.seq, head: s.prev };
     });
@@ -153,8 +190,7 @@ export class AuditLog {
 
   private async load(): Promise<{ seq: number; prev: string }> {
     if (!this.state) {
-      const lines = await this.sink.readAll();
-      const last = lines[lines.length - 1];
+      const last = this.sink.readLast ? await this.sink.readLast() : (await this.sink.readAll()).at(-1);
       this.state = last === undefined ? { seq: 0, prev: GENESIS } : { seq: (JSON.parse(last) as AuditRecord).seq, prev: mac(this.key, last) };
     }
     return this.state;
