@@ -149,8 +149,20 @@ describe("approval rules", () => {
     expect(h.mock.history()).toHaveLength(0);
   });
 
-  it("the approval does not give the requester more than they could do themselves: ServiceNow still refuses", async () => {
+  it("a change ServiceNow would never let the requester make is refused at once and never queued", async () => {
     h = await startHarness();
+    // ben is not in the alpha assignment group, so ServiceNow refuses the change before any approver is asked.
+    const r = await h.call(ben, "resolve_incident", { number: "INC0010002", close_code: "x", close_notes: "y" });
+    expect(r.isError).toBe(true);
+    expect(r.meta).toMatchObject({ status: "refused_by_servicenow", downstream_status: 403 });
+    expect(r.meta.proposal_id).toBeUndefined();
+    expect(h.gateway.approval.list()).toHaveLength(0);
+    expect(h.mock.history()).toHaveLength(0);
+  });
+
+  it("the approval does not give the requester more than they could do themselves: ServiceNow still refuses", async () => {
+    // Without the write check the change is queued; ServiceNow's own refusal at apply time still holds.
+    h = await startHarness({ noWriteCheck: true });
     // ben is not in the alpha assignment group, so as ben the write is refused by the mock even once approved.
     const r = await h.call(ben, "resolve_incident", { number: "INC0010002", close_code: "x", close_notes: "y" });
     const id = r.meta.proposal_id as string;

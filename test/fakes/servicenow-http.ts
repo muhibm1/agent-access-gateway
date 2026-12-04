@@ -38,6 +38,8 @@ interface ParsedQuery {
   like?: { fields: string[]; value: string };
 }
 
+/** Where the fake serves the write check endpoint. */
+export const WRITE_CHECK_PATH = "/api/x_aag/write_check/v1/check";
 const TABLE_PATH = /^\/api\/now\/table\/([a-z][a-z0-9_]*)(?:\/([0-9a-f]{32}))?$/;
 const TERM = /^(OR)?([a-z][a-z0-9_.]*)(LIKE|=)([\s\S]*)$/;
 
@@ -205,6 +207,20 @@ export class FakeServiceNowHttp {
       if (!user && m && this.resolveToken) user = await this.resolveToken(m[1]!);
       if (!user) throw new ServiceNowError(401, "User Not Authenticated");
       const who = await this.mock.forSubject(user);
+      if (rec.path === WRITE_CHECK_PATH) {
+        // Stands in for the scripted REST endpoint in deploy/servicenow/write-check.md: answers, as the caller, whether
+        // the update would be allowed, and writes nothing. A record the caller cannot see is a 404, as on a real instance.
+        if (rec.method !== "POST") throw new ServiceNowError(405, "Method not allowed");
+        const body = JSON.parse(rec.body || "{}") as { table?: unknown; sys_id?: unknown; fields?: unknown };
+        if (typeof body.table !== "string" || typeof body.sys_id !== "string" || !body.fields || typeof body.fields !== "object") throw new ServiceNowError(400, "Bad request");
+        try {
+          await this.mock.checkWrite(who, body.table, body.sys_id, body.fields as Record<string, string>);
+          return send(res, 200, { result: { allowed: true } });
+        } catch (e) {
+          if (e instanceof ServiceNowError && (e.status === 403 || e.status === 400)) return send(res, 200, { result: { allowed: false } });
+          throw e;
+        }
+      }
       const route = TABLE_PATH.exec(rec.path);
       if (!route) throw new ServiceNowError(404, "Requested URI does not represent any resource");
       const [, table, sysId] = route as unknown as [string, string, string | undefined];

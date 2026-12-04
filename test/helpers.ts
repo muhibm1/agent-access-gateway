@@ -20,7 +20,7 @@ import type { DownstreamIdentity, ServiceNowClient } from "../src/servicenow/cli
 import { PEOPLE } from "../src/servicenow/mock/fixtures.js";
 import { MockServiceNow } from "../src/servicenow/mock/instance.js";
 import { RestServiceNowClient } from "../src/servicenow/rest.js";
-import { type FakeOptions, FakeServiceNowHttp } from "./fakes/servicenow-http.js";
+import { type FakeOptions, FakeServiceNowHttp, WRITE_CHECK_PATH } from "./fakes/servicenow-http.js";
 import type { Database } from "../src/store/db.js";
 import { sharedStores } from "../src/store/postgres.js";
 import { freshDatabase, type TestDatabase } from "./pg.js";
@@ -154,6 +154,8 @@ export interface HarnessOptions {
   limitStore?: LimitStore;
   /** Extra gateway settings, passed through as given. */
   gateway?: Partial<GatewayConfig>;
+  /** Leaves out ServiceNow's write check, as against an instance without the endpoint, so changes are queued unchecked. */
+  noWriteCheck?: boolean;
 }
 
 /** Where a harness keeps proposals, counters, client request ids and sign-in failure counts. */
@@ -228,7 +230,11 @@ export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> 
         return makeCredential(subject, t, null);
       },
     };
-    servicenow = composeServiceNow(new RestServiceNowClient({ baseUrl: f.url, allowInsecureHttp: true, historyTable: "sys_audit", clock, ...(opts.rest?.fetch ? { fetch: opts.rest.fetch } : {}) }), identity);
+    servicenow = composeServiceNow(new RestServiceNowClient({ baseUrl: f.url, allowInsecureHttp: true, historyTable: "sys_audit", writeCheckPath: WRITE_CHECK_PATH, clock, ...(opts.rest?.fetch ? { fetch: opts.rest.fetch } : {}) }), identity);
+  }
+  if (opts.noWriteCheck) {
+    const { checkWrite: _dropped, ...rest } = composeServiceNow(servicenow, servicenow);
+    servicenow = rest;
   }
   const dir = mkdtempSync(join(tmpdir(), "aag-"));
   const sink = new FileAuditSink(join(dir, "audit.jsonl"));

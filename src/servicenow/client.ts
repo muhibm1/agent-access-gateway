@@ -73,4 +73,10 @@ export interface ServiceNowClient {
   update(who: ActingIdentity, table: string, idOrNumber: string, fields: Record<string, string>, opts?: WriteOptions): Promise<WriteResult>;
   /** Finds a write this person made earlier with the given correlation id, or null. */
   findWriteByCorrelation(who: ActingIdentity, correlationId: string): Promise<WriteResult | null>;
+  /**
+   * Asks the system of record, as the acting person, whether an update would be allowed, without writing. Throws the
+   * ServiceNowError the update itself would throw. Answers "unknown" when this backend has no way to ask. Optional:
+   * without it the gateway cannot check before it queues a change for approval.
+   */
+  checkWrite?(who: ActingIdentity, table: string, idOrNumber: string, fields: Record<string, string>): Promise<"allowed" | "unknown">;
 }

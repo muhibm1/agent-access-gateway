@@ -151,6 +151,22 @@ export class MockServiceNow implements ServiceNowClient, DownstreamIdentity {
   async update(who: ActingIdentity, table: string, idOrNumber: string, fields: Record<string, string>, opts: WriteOptions = {}): Promise<WriteResult> {
     await yieldTurn();
     const p = this.person(who);
+    const { row, next } = this.prepareUpdate(p, table, idOrNumber, fields);
+    if (opts.correlationId) next.correlation_id = opts.correlationId;
+    Object.assign(row, next);
+    const entry = this.record("incident", row, "update", p.userName, fields, opts.correlationId);
+    return { record: this.afterWrite(p, row), historySeq: entry.seq };
+  }
+
+  /** Answers whether this person may make this update, by running every rule an update runs and writing nothing. */
+  async checkWrite(who: ActingIdentity, table: string, idOrNumber: string, fields: Record<string, string>): Promise<"allowed"> {
+    await yieldTurn();
+    this.prepareUpdate(this.person(who), table, idOrNumber, fields);
+    return "allowed";
+  }
+
+  /** Checks an update against every table, record, field and value rule and returns the row with its next values, changing nothing. */
+  private prepareUpdate(p: Person, table: string, idOrNumber: string, fields: Record<string, string>): { row: Row; next: Row } {
     if (table !== "incident") throw new ServiceNowError(403, `Table ${table} is not writable`);
     const row = this.tables.incident!.find((r) => (r.sys_id === idOrNumber || r.number === idOrNumber) && this.canReadIncident(p, r));
     if (!row) throw new ServiceNowError(404, "No Record found");
@@ -181,10 +197,7 @@ export class MockServiceNow implements ServiceNowClient, DownstreamIdentity {
     next.active = next.state === "6" || next.state === "7" ? "false" : "true";
     next.sys_updated_on = now;
     next.sys_mod_count = String(Number(row.sys_mod_count) + 1);
-    if (opts.correlationId) next.correlation_id = opts.correlationId;
-    Object.assign(row, next);
-    const entry = this.record("incident", row, "update", p.userName, fields, opts.correlationId);
-    return { record: this.afterWrite(p, row), historySeq: entry.seq };
+    return { row, next };
   }
 
   /** Finds this person's own earlier write by correlation id. */

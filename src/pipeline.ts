@@ -254,9 +254,21 @@ export class Pipeline {
 
     let outcome: ToolOutcome;
     let result: Omit<AuditInput, "stage" | "requestId"> = { ...common, verdict: decision.verdict, correlationId: requestId };
+    // Set when ServiceNow itself refused a change before it was queued for approval.
+    let refusedBeforeQueue = false;
     try {
       const who = await d.identities.forSubject(caller.subject);
       if (decision.verdict === "ask") {
+        // Ask ServiceNow first, as the person, whether it would let them make this change at all. A change the person
+        // could never make is refused now rather than queued for an approver who cannot make it possible.
+        if (plan.write === "update" && d.client.checkWrite) {
+          try {
+            await d.client.checkWrite(who, plan.table, plan.recordId ?? "", plan.changes ?? {});
+          } catch (e) {
+            if (e instanceof ServiceNowError && !(e instanceof CredentialNeededError) && e.status >= 400 && e.status < 500 && e.status !== 429) refusedBeforeQueue = true;
+            throw e;
+          }
+        }
         const { proposal, reused } = await d.approval.propose({ requester: caller, action: plan.action, table: plan.table, recordId: plan.recordId ?? "", payload: plan.changes ?? {}, ruleId: decision.ruleId, countsAgainstCap: decision.countsAgainstCap === true });
         if (proposal.status === "pending") {
           result = { ...result, recordId: proposal.recordId, proposalId: proposal.id, downstreamStatus: 200, detail: reused ? "proposal.reused" : "proposal.created" };
@@ -289,8 +301,9 @@ export class Pipeline {
         result = { ...result, downstreamStatus: e.status, detail: "identity_provider.unavailable" };
         outcome = { ok: false, meta: { verdict: decision.verdict, rule: decision.ruleId, status: "refused_by_servicenow", downstream_status: e.status, reason: "identity_provider_unavailable", message: "The sign-in server could not be reached to act as you in ServiceNow. Nothing was done. Try again shortly." } };
       } else if (e instanceof ServiceNowError) {
-        result = { ...result, downstreamStatus: e.status, detail: "downstream.error" };
-        outcome = { ok: false, meta: { verdict: decision.verdict, rule: decision.ruleId, status: "refused_by_servicenow", downstream_status: e.status, message: GENERIC_STATUS_MESSAGE[e.status] ?? "ServiceNow could not do that." } };
+        result = { ...result, downstreamStatus: e.status, detail: refusedBeforeQueue ? "precheck.refused" : "downstream.error" };
+        const message = GENERIC_STATUS_MESSAGE[e.status] ?? "ServiceNow could not do that.";
+        outcome = { ok: false, meta: { verdict: decision.verdict, rule: decision.ruleId, status: "refused_by_servicenow", downstream_status: e.status, message: refusedBeforeQueue ? `${message} Nothing was queued for approval, because no approval can make this change possible for you.` : message } };
       } else {
         d.logger.error("tool_failed", { requestId, tool: toolName, error: describeError(e) });
         result = { ...result, downstreamStatus: 500, detail: "gateway.error" };

@@ -154,6 +154,17 @@ export function buildTools(): ToolDef[] {
       },
     }),
     define({
+      name: "search_change_requests", title: "Search change requests", kind: "read",
+      description: `Search the change requests you are allowed to see, by words in their title or description. Use it when you need a change request but do not know its number. ${DATA_NOTE}`,
+      shape: { query: z.string().min(1).max(200).optional(), limit: limit(25, 10) },
+      plan: () => ({ action: "search", table: "change_request", scope: "own" }),
+      probes: [{ label: "search change requests", plan: { action: "search", table: "change_request", scope: "own" } }],
+      async run(env, a, _plan, decision) {
+        const rows = trim(await env.client.query(env.who, "change_request", { limit: a.limit, ...(a.query ? { textContains: a.query } : {}) }), decision.replyFields);
+        return { meta: { count: rows.length }, untrusted: { change_requests: rows } };
+      },
+    }),
+    define({
       name: "create_incident", title: "Create an incident", kind: "write",
       description: "Create a new incident as you. Allowed urgency and impact are 2 or 3. Counts against your daily limit on changes. Send the same client_request_id when you retry, so the incident is created only once.",
       shape: { short_description: z.string().min(1).max(160), description: z.string().max(2000).optional(), category: categories.optional(), urgency: level.optional(), impact: level.optional(), client_request_id: clientRequestId.optional() },

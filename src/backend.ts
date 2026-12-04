@@ -12,7 +12,7 @@ export function buildServiceNow(s: GatewaySettings): ServiceNowClient & Downstre
   const sn = s.servicenow;
   if (sn.mode === "mock") return new MockServiceNow();
   const id = sn.identity;
-  const client = new RestServiceNowClient({ baseUrl: sn.instanceUrl, timeoutMs: sn.timeoutMs, writeTimeoutMs: sn.writeTimeoutMs, ...(sn.historyTable ? { historyTable: sn.historyTable } : {}) });
+  const client = new RestServiceNowClient({ baseUrl: sn.instanceUrl, timeoutMs: sn.timeoutMs, writeTimeoutMs: sn.writeTimeoutMs, ...(sn.historyTable ? { historyTable: sn.historyTable } : {}), ...(sn.writeCheckPath ? { writeCheckPath: sn.writeCheckPath } : {}) });
   if (id.kind === "token-exchange") {
     // The inbound token reaches the provider only through the request's opaque context (see src/identity/inbound.ts).
     const exchange = new TokenExchangeProvider({

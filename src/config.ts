@@ -35,7 +35,7 @@ export type IdentitySettings =
 
 export type ServiceNowSettings =
   | { mode: "mock" }
-  | { mode: "rest"; instanceUrl: string; timeoutMs: number; writeTimeoutMs: number; historyTable?: string; identity: IdentitySettings };
+  | { mode: "rest"; instanceUrl: string; timeoutMs: number; writeTimeoutMs: number; historyTable?: string; writeCheckPath?: string; identity: IdentitySettings };
 
 /** Everything the gateway needs to start, typed. */
 export interface GatewaySettings {
@@ -170,6 +170,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewaySetting
     const writeTimeoutMs = r.int("SERVICENOW_WRITE_TIMEOUT_MS", 15_000, 100, 120_000);
     const historyTable = r.opt("SERVICENOW_HISTORY_TABLE");
     if (historyTable !== undefined && !/^[a-z][a-z0-9_]{0,79}$/.test(historyTable)) r.problems.push("SERVICENOW_HISTORY_TABLE is not a valid table name.");
+    const writeCheckPath = r.opt("SERVICENOW_WRITE_CHECK_PATH");
+    if (writeCheckPath !== undefined && !/^\/api\/[a-z0-9_]{1,40}(\/[a-z0-9_]{1,40}){1,4}$/.test(writeCheckPath)) r.problems.push("SERVICENOW_WRITE_CHECK_PATH is not a valid scripted REST path.");
     const kind = r.req("SERVICENOW_IDENTITY");
     const clientAuth = (r.opt("IDP_CLIENT_AUTH") ?? "basic") as "basic" | "post";
     if (clientAuth !== "basic" && clientAuth !== "post") r.problems.push("IDP_CLIENT_AUTH must be basic or post.");
@@ -188,7 +190,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewaySetting
     } else if (kind) {
       r.problems.push("SERVICENOW_IDENTITY must be token-exchange or linked-account.");
     }
-    if (identity) servicenow = { mode: "rest", instanceUrl, timeoutMs, writeTimeoutMs, ...(historyTable ? { historyTable } : {}), identity };
+    if (identity) servicenow = { mode: "rest", instanceUrl, timeoutMs, writeTimeoutMs, ...(historyTable ? { historyTable } : {}), ...(writeCheckPath ? { writeCheckPath } : {}), identity };
   }
 
   let database: DatabaseSettings | undefined;

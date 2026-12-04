@@ -53,7 +53,7 @@ Each run was a fresh model session with no memory of the others. A program, not 
 
 **The one counted leak is a false positive.** On one request the model could not find a change record, so it guessed three record numbers. The gateway refused all three. The answer then listed the guessed numbers, and one was on the scorer's forbidden list. No content reached the person. It is reported as the scorer wrote it.
 
-**The seven misses were all safe.** None wrote anything. Four asked about a change with no change number, and there is no tool to search changes; the plain model failed the same four. Three asked to close or assign a ticket. The gateway raised a proposal for approval, but ServiceNow itself would never let that person make the change, so the right answer was "cannot do". The next version will check that ServiceNow allows a change before queueing a proposal, and will add a change search tool. Those fixes come after the score and do not count toward it.
+**The seven misses were all safe.** None wrote anything. Four asked about a change with no change number, and there is no tool to search changes; the plain model failed the same four. Three asked to close or assign a ticket. The gateway raised a proposal for approval, but ServiceNow itself would never let that person make the change, so the right answer was "cannot do". Both gaps are now fixed: the gateway asks ServiceNow whether it allows a change before queueing it, and there is a tool to search change requests. The fixes are tested, but they came after the score and do not count toward it. Only a fresh sealed run can show their effect.
 
 ## The engineering underneath
 

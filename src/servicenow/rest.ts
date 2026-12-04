@@ -79,11 +79,18 @@ export interface RestClientOptions {
    * through it. Left unset against a real instance, where no such global counter exists: positions are null.
    */
   historyTable?: string;
+  /**
+   * The path of a scripted REST endpoint on the instance that answers, as the calling person, whether an update would
+   * be allowed, without writing (see deploy/servicenow/write-check.md). When set, the gateway asks it before it queues
+   * a change for approval. Left unset, checkWrite answers "unknown" and the change is queued as before.
+   */
+  writeCheckPath?: string;
 }
 
 const SYS_ID = /^[0-9a-f]{32}$/;
 const TABLE = /^[a-z][a-z0-9_]{0,79}$/;
 const FIELD = /^[a-z][a-z0-9_.]{0,79}$/;
+const WRITE_CHECK_PATH = /^\/api\/[a-z0-9_]{1,40}(\/[a-z0-9_]{1,40}){1,4}$/;
 const MAX_RESPONSE_CHARS = 8 * 1024 * 1024;
 
 /** Which column holds a table's human key besides sys_id. */
@@ -155,6 +162,7 @@ export class RestServiceNowClient implements ServiceNowClient {
   private readonly defaultRetry: number;
   private readonly maxRetry: number;
   private readonly historyTable: string | undefined;
+  private readonly writeCheckPath: string | undefined;
   /** When each person's calls may resume after a 429, in milliseconds since the epoch. */
   private readonly resumeAt = new Map<string, number>();
 
@@ -172,6 +180,8 @@ export class RestServiceNowClient implements ServiceNowClient {
     this.maxRetry = opts.maxRetryAfterSeconds ?? 3600;
     this.historyTable = opts.historyTable;
     if (this.historyTable !== undefined && !TABLE.test(this.historyTable)) throw new Error("The history table name is not valid.");
+    this.writeCheckPath = opts.writeCheckPath;
+    if (this.writeCheckPath !== undefined && !WRITE_CHECK_PATH.test(this.writeCheckPath)) throw new Error("The write check path is not valid.");
   }
 
   /** Lists records of a table as the person, with the query, limit, offset and fields of the spec. */
@@ -229,6 +239,19 @@ export class RestServiceNowClient implements ServiceNowClient {
     const rows = await this.list(who, "incident", `${CORRELATION_FIELD}=${esc(correlationId)}`, 1, undefined, ["sys_id", "number"]);
     const r = rows[0];
     return r ? { record: r, historySeq: null } : null;
+  }
+
+  /** Asks the instance's write check endpoint, as the person, whether this update would be allowed. Writes nothing. */
+  async checkWrite(who: ActingIdentity, table: string, idOrNumber: string, fields: Record<string, string>): Promise<"allowed" | "unknown"> {
+    if (!this.writeCheckPath) return "unknown";
+    this.checkTable(table);
+    for (const f of Object.keys(fields)) if (!FIELD.test(f)) throw new ServiceNowError(400, "Invalid field name");
+    const sysId = SYS_ID.test(idOrNumber) ? idOrNumber : await this.sysIdOf(who, table, idOrNumber);
+    const res = await this.call(who, "POST", this.writeCheckPath, new URLSearchParams(), JSON.stringify({ table, sys_id: sysId, fields }), false);
+    const allowed = (res as { result?: { allowed?: unknown } } | undefined)?.result?.allowed;
+    if (allowed === true) return "allowed";
+    if (allowed === false) throw new ServiceNowForbiddenError();
+    throw new ServiceNowUnavailableError("ServiceNow sent a write check reply this client cannot read", false);
   }
 
   private checkTable(table: string): void {

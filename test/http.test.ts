@@ -110,11 +110,11 @@ describe("transport rules", () => {
 });
 
 describe("tools", () => {
-  it("lists a fixed set of ten tools, with no approve, delete or user admin tool", async () => {
+  it("lists a fixed set of eleven tools, with no approve, delete or user admin tool", async () => {
     h = await startHarness();
     const r = await h.raw(await h.token(alice), { jsonrpc: "2.0", id: 1, method: "tools/list" });
     const names = (JSON.parse(r.text).result.tools as Array<{ name: string }>).map((t) => t.name).sort();
-    expect(names).toEqual(["add_work_note", "create_incident", "get_change_request", "get_incident", "list_my_incidents", "resolve_incident", "search_incidents", "search_knowledge", "update_incident", "whoami"]);
+    expect(names).toEqual(["add_work_note", "create_incident", "get_change_request", "get_incident", "list_my_incidents", "resolve_incident", "search_change_requests", "search_incidents", "search_knowledge", "update_incident", "whoami"]);
     expect(names.some((n) => /approv|delete|remove|user|role|admin|bulk/.test(n))).toBe(false);
   });
 

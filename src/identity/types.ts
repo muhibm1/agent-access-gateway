@@ -81,5 +81,6 @@ export function composeServiceNow(client: ServiceNowClient, identity: Downstream
     create: (w, t, f, o) => client.create(w, t, f, o),
     update: (w, t, i, f, o) => client.update(w, t, i, f, o),
     findWriteByCorrelation: (w, c) => client.findWriteByCorrelation(w, c),
+    ...(client.checkWrite ? { checkWrite: (w: ActingIdentity, t: string, i: string, f: Record<string, string>) => client.checkWrite!(w, t, i, f) } : {}),
   };
 }

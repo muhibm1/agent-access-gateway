@@ -175,7 +175,7 @@ describe("guarantee 3: no action outside the rulebook runs", () => {
     const actions = ["read", "search", "create", "add_work_note", "update", "resolve", "reassign", "raise_priority_critical", "delete", "user_admin", "bulk_update", "whoami", "impersonate", "export", "drop_table", ""];
     const tables = ["incident", "kb_knowledge", "change_request", "sys_user", "sys_user_group", "sys_user_has_role", "sys_audit", "cmdb_ci", "gateway", ""];
     const scopes = [undefined, "own", "team", "record", "company", "everything"];
-    const oracle = new Set(["whoami|gateway", "read|incident", "search|incident", "read|kb_knowledge", "search|kb_knowledge", "read|change_request", "create|incident", "add_work_note|incident", "update|incident", "resolve|incident", "reassign|incident", "raise_priority_critical|incident"]);
+    const oracle = new Set(["whoami|gateway", "read|incident", "search|incident", "read|kb_knowledge", "search|kb_knowledge", "read|change_request", "search|change_request", "create|incident", "add_work_note|incident", "update|incident", "resolve|incident", "reassign|incident", "raise_priority_critical|incident"]);
     let permitted = 0;
     for (const action of actions) for (const table of tables) for (const scope of scopes) for (const app of ["agent-helpdesk", "agent-readonly"]) {
       const d = rb.check({ subject: "alice.okafor", groups: [], agentApp: app, action, resource: { table, ...(scope ? { scope } : {}) } });
