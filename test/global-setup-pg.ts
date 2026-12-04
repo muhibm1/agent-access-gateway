@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { chownSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import { chownSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { TestProject } from "vitest/node";
@@ -43,6 +43,8 @@ export default function setup(project: TestProject): () => void {
   }
   const data = join(dir, "data");
   pgRun("initdb", ["-D", data, "-A", "trust", "-U", "postgres", "--no-sync"]);
+  // Roles named aag_pw_* must give a password, so the tests can check that the password file reaches the server.
+  writeFileSync(join(data, "pg_hba.conf"), "local all /^aag_pw_ scram-sha-256\nlocal all all trust\n");
   pgRun("pg_ctl", ["-D", data, "-o", `-k ${dir} -p ${PORT} -c listen_addresses='' -c fsync=off`, "-l", join(dir, "log"), "-w", "start"]);
   project.provide("pgAdminUrl", `postgresql://postgres@localhost/postgres?host=${encodeURIComponent(dir)}&port=${PORT}`);
   return () => {

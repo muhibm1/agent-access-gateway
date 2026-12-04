@@ -7,9 +7,10 @@ import { createLocalJWKSet, exportJWK, generateKeyPair, type JSONWebKeySet, type
 import { FileAuditSink, readRecords, type AuditRecord } from "../src/audit.js";
 import { ManualClock } from "../src/clock.js";
 import { unwrapUntrusted } from "../src/envelope.js";
-import { createGateway, type Gateway } from "../src/gateway.js";
+import { createGateway, type Gateway, type GatewayConfig } from "../src/gateway.js";
 import type { ApprovalHooks } from "../src/approval.js";
-import type { LimitConfig } from "../src/limits.js";
+import type { LimitConfig, LimitStore } from "../src/limits.js";
+import type { JWTVerifyGetKey } from "jose";
 import { Logger } from "../src/log.js";
 import { runWithInbound } from "../src/identity/inbound.js";
 import { TokenExchangeProvider } from "../src/identity/token-exchange.js";
@@ -145,6 +146,14 @@ export interface HarnessOptions {
    * harness in context, so a caller (the approval page) supplies the approver's own token instead.
    */
   noApprovalContext?: boolean;
+  /** A rulebook file to load instead of the shipped one. */
+  rulebookPath?: string;
+  /** Wraps the key lookup the pass checker uses, e.g. to make the signing keys unreachable for a while. */
+  wrapKeys?: (keys: JWTVerifyGetKey) => JWTVerifyGetKey;
+  /** A limit store to use instead of a new in-memory one (memory store only), e.g. one that fails like a lost database. */
+  limitStore?: LimitStore;
+  /** Extra gateway settings, passed through as given. */
+  gateway?: Partial<GatewayConfig>;
 }
 
 /** Where a harness keeps proposals, counters, client request ids and sign-in failure counts. */
@@ -234,8 +243,12 @@ export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> 
     ? { append: async (l: string) => { if (opts.failAudit!.value) throw new Error("audit disk unavailable"); await sink.append(l); }, readAll: () => sink.readAll() }
     : sink;
   const gateway = createGateway({
-    issuer: ISSUER, resource: RESOURCE, allowedAgentApps: ALLOWED_APPS, keys: createLocalJWKSet(keys.jwks),
+    issuer: ISSUER, resource: RESOURCE, allowedAgentApps: ALLOWED_APPS,
+    keys: opts.wrapKeys ? opts.wrapKeys(createLocalJWKSet(keys.jwks)) : createLocalJWKSet(keys.jwks),
     auditSink, servicenow, clock, logger,
+    ...(opts.rulebookPath ? { rulebookPath: opts.rulebookPath } : {}),
+    ...(opts.limitStore ? { limitStore: opts.limitStore } : {}),
+    ...opts.gateway,
     ...(database ? { shared: sharedStores(database.db, clock, logger) } : {}),
     limits: { ...BIG, ...opts.limits },
     ...(opts.hooks ? { hooks: opts.hooks } : {}),

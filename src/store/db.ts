@@ -17,19 +17,80 @@ export interface DatabaseOptions {
   password?: string;
   /** Most connections the pool opens. Defaults to 10. */
   max?: number;
+  /** How long to wait for a connection to the server, in milliseconds. Defaults to 5000. */
+  connectTimeoutMs?: number;
+  /** How long one statement (including a wait for a lock) may run before the server cancels it, in milliseconds. Defaults to 10000. */
+  statementTimeoutMs?: number;
 }
 
 /** Fixed advisory lock ids (first key) for the things that must run one at a time across processes. */
 export const LOCKS = { migrations: 7_310_001, auditWriter: 7_310_002, retention: 7_310_003 } as const;
 
-/** Opens a pool to the shared database and checks it answers. */
+/** Query parameters a connection address may carry; anything else is refused rather than silently dropped. */
+const ADDRESS_PARAMS = new Set(["host", "port", "sslmode", "sslrootcert", "application_name"]);
+
+/** Thrown when a connection address cannot be used as given. */
+export class DatabaseAddressError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "DatabaseAddressError";
+  }
+}
+
+/**
+ * Turns a postgres:// address and a separately read password into explicit pool settings. The address is split into
+ * host, port, user and database, so the password is always the one given here: an address carrying a password of its
+ * own (even an empty one) is refused, as is any parameter this function does not understand.
+ */
+export function poolSettings(o: DatabaseOptions): pg.PoolConfig {
+  let u: URL;
+  try { u = new URL(o.connectionString); } catch { throw new DatabaseAddressError("The database address is not a valid address."); }
+  if (u.protocol !== "postgres:" && u.protocol !== "postgresql:") throw new DatabaseAddressError("The database address must be a postgres:// address.");
+  if (u.password || /^[a-z]+:\/\/[^/@]*:[^/@]*@/i.test(o.connectionString)) throw new DatabaseAddressError("The database address must not carry a password; give it as a file instead.");
+  for (const k of u.searchParams.keys()) if (!ADDRESS_PARAMS.has(k)) throw new DatabaseAddressError(`The database address has a parameter that is not supported: ${k}.`);
+  const q = u.searchParams;
+  const host = q.get("host") ?? (u.hostname ? decodeURIComponent(u.hostname.replace(/^\[|\]$/g, "")) : undefined);
+  const port = Number(q.get("port") ?? (u.port || "5432"));
+  const sslmode = q.get("sslmode") ?? "disable";
+  if (!["disable", "require", "verify-ca", "verify-full"].includes(sslmode)) throw new DatabaseAddressError("The database address has an sslmode that is not supported.");
+  const rootcert = q.get("sslrootcert");
+  const statementTimeout = o.statementTimeoutMs ?? 10_000;
+  return {
+    ...(host ? { host } : {}),
+    port,
+    ...(u.username ? { user: decodeURIComponent(u.username) } : {}),
+    ...(u.pathname.length > 1 ? { database: decodeURIComponent(u.pathname.slice(1)) } : {}),
+    ...(o.password !== undefined ? { password: o.password } : {}),
+    ...(q.get("application_name") ? { application_name: q.get("application_name")! } : {}),
+    // Every mode that asks for TLS verifies the server's certificate and name; there is no unverified TLS.
+    ...(sslmode === "disable" ? {} : { ssl: { rejectUnauthorized: true, ...(rootcert ? { ca: readFileSync(rootcert, "utf8") } : {}) } }),
+    max: o.max ?? 10,
+    connectionTimeoutMillis: o.connectTimeoutMs ?? 5_000,
+    statement_timeout: statementTimeout,
+    // The client gives up a little after the server should have, in case the server cannot answer at all.
+    query_timeout: statementTimeout + 2_000,
+    idle_in_transaction_session_timeout: statementTimeout * 3,
+  };
+}
+
+/** Opens a pool to the shared database and checks it answers, within the connect timeout. */
 export async function openDatabase(o: DatabaseOptions): Promise<Database> {
-  const pool = new pg.Pool({ connectionString: o.connectionString, max: o.max ?? 10, ...(o.password !== undefined ? { password: o.password } : {}) });
+  const pool = new pg.Pool(poolSettings(o));
   // An idle client that loses its connection must not crash the process; the next query reconnects.
   pool.on("error", () => undefined);
-  const c = await pool.connect();
-  c.release();
+  try {
+    const c = await pool.connect();
+    c.release();
+  } catch (e) {
+    await pool.end().catch(() => undefined);
+    throw e;
+  }
   return { pool, close: () => pool.end() };
+}
+
+/** Says whether the database answers a trivial query now. */
+export async function databaseAnswers(db: Database): Promise<boolean> {
+  try { await db.pool.query("SELECT 1"); return true; } catch { return false; }
 }
 
 /** The folder of plain SQL migrations shipped with the gateway. */

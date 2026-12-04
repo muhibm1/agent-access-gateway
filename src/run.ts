@@ -33,7 +33,8 @@ export async function buildRuntime(settings: GatewaySettings, o: RuntimeOverride
   const logger = o.logger ?? new Logger();
   let db: Database | undefined;
   if (settings.database) {
-    db = await openDatabase({ connectionString: settings.database.url, ...(settings.database.password ? { password: settings.database.password } : {}) });
+    const d = settings.database;
+    db = await openDatabase({ connectionString: d.url, connectTimeoutMs: d.connectTimeoutMs, statementTimeoutMs: d.statementTimeoutMs, ...(d.password ? { password: d.password } : {}) });
     await migrate(db);
   }
   const gateway = createGateway({
@@ -48,6 +49,7 @@ export async function buildRuntime(settings: GatewaySettings, o: RuntimeOverride
     ...(o.clock ? { clock: o.clock } : {}),
     ...(db ? { shared: sharedStores(db, o.clock ?? { now: () => Date.now() }, logger) } : {}),
     ...(settings.publicUrl ? { publicBaseUrl: settings.publicUrl } : {}),
+    ...(settings.rulebookPath ? { rulebookPath: settings.rulebookPath } : {}),
   });
   return { gateway, db };
 }

@@ -1,4 +1,6 @@
 import { parseAuditKey } from "./auditkey.js";
+import { loadRulebook } from "./rulebook.js";
+import { poolSettings } from "./store/db.js";
 import { DEFAULT_RETENTION, type RetentionWindows } from "./store/retention.js";
 import { ConfigError, decodeKey, readSecretFile } from "./secretfile.js";
 
@@ -56,6 +58,8 @@ export interface GatewaySettings {
    * is a copy; without one the file is the record itself. stdout needs a database.
    */
   auditExport: "file" | "stdout";
+  /** The rulebook file, when one is mounted in place of the rulebook shipped with the gateway. Checked at start. */
+  rulebookPath?: string;
   /** How long the retention job keeps each kind of shared state, and how often it runs. Used only with a database. */
   retention: RetentionWindows & { intervalSeconds: number };
 }
@@ -66,6 +70,8 @@ export interface DatabaseSettings {
   url: string;
   /** Read from a file. */
   password?: string;
+  connectTimeoutMs: number;
+  statementTimeoutMs: number;
 }
 
 /** Secrets that must never be given as plain environment variables; each has a *_FILE setting instead. */
@@ -195,9 +201,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewaySetting
     } catch {
       r.problems.push("GATEWAY_DATABASE_URL is not a valid address.");
     }
+    if (!r.problems.some((p) => p.startsWith("GATEWAY_DATABASE_URL"))) {
+      try { poolSettings({ connectionString: dbUrl }); } catch (e) { r.problems.push(`GATEWAY_DATABASE_URL: ${(e as Error).message}`); }
+    }
     const passwordFile = r.opt("GATEWAY_DATABASE_PASSWORD_FILE");
     const password = passwordFile ? r.secret("GATEWAY_DATABASE_PASSWORD") : undefined;
-    database = { url: dbUrl, ...(password ? { password } : {}) };
+    const connectTimeoutMs = r.int("GATEWAY_DATABASE_CONNECT_TIMEOUT_MS", 5_000, 100, 60_000);
+    const statementTimeoutMs = r.int("GATEWAY_DATABASE_STATEMENT_TIMEOUT_MS", 10_000, 100, 120_000);
+    database = { url: dbUrl, ...(password ? { password } : {}), connectTimeoutMs, statementTimeoutMs };
   }
 
   const auditExport = (r.opt("GATEWAY_AUDIT_EXPORT") ?? "file") as "file" | "stdout";
@@ -211,6 +222,21 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewaySetting
     intervalSeconds: r.int("GATEWAY_RETENTION_INTERVAL_SECONDS", 3600, 60, 86_400),
   };
 
+  const rulebookPath = r.opt("GATEWAY_RULEBOOK_FILE");
+  if (rulebookPath) {
+    try { loadRulebook(rulebookPath); } catch (e) { r.problems.push(`GATEWAY_RULEBOOK_FILE: the rulebook cannot be used (${rulebookProblem(e)}).`); }
+  }
+
   if (r.problems.length) throw new ConfigError(`The gateway cannot start:\n- ${r.problems.join("\n- ")}`);
-  return { issuer, resource, jwksUrl, allowedApps, ...(publicUrl ? { publicUrl } : {}), port, host, auditFile, auditKey, servicenow, ...(database ? { database } : {}), auditExport, retention };
+  return {
+    ...(rulebookPath ? { rulebookPath } : {}), issuer, resource, jwksUrl, allowedApps, ...(publicUrl ? { publicUrl } : {}), port, host, auditFile, auditKey, servicenow, ...(database ? { database } : {}), auditExport, retention };
+}
+
+/** Describes why a rulebook file failed to load, by kind only (a rulebook holds no secrets, but its text is not echoed). */
+function rulebookProblem(e: unknown): string {
+  const code = (e as NodeJS.ErrnoException).code;
+  if (code === "ENOENT") return "the file does not exist";
+  if (code === "EACCES") return "the file cannot be read";
+  if (e instanceof SyntaxError) return "the file is not valid JSON";
+  return "it does not have the shape of a rulebook";
 }

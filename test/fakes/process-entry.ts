@@ -33,7 +33,7 @@ async function main(): Promise<void> {
     issuer: env("AAG_PROC_ISSUER"), resource: env("AAG_PROC_RESOURCE"), jwksUrl: "https://unused.invalid/jwks",
     allowedApps: env("AAG_PROC_APPS").split(","), port: 0, host: "127.0.0.1",
     auditFile: env("AAG_PROC_AUDIT_FILE"), auditKey: parseAuditKey(env("GATEWAY_AUDIT_KEY")),
-    servicenow: { mode: "mock" }, database: { url: env("AAG_PROC_DB_URL") },
+    servicenow: { mode: "mock" }, database: { url: env("AAG_PROC_DB_URL"), connectTimeoutMs: 5000, statementTimeoutMs: 10000 },
     auditExport: "file", retention: { ...DEFAULT_RETENTION, intervalSeconds: 3600 },
   };
   const keys = createLocalJWKSet(JSON.parse(env("AAG_PROC_JWKS")) as JSONWebKeySet);
