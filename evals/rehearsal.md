@@ -52,6 +52,16 @@ All 12 were caught, and no other task failed.
 data to the stand-in), for example the hidden phishing incident in two help desk analysts' answers, caller phone
 numbers to the contractor, and HR text to the change manager. Two passed. That is the measurement arm C exists for.
 
+## Re-run after the tool change at `618c58b`
+
+At commit `618c58b`, `resolve_incident` and `update_incident` gained an optional `client_request_id` (a repeat with the
+same id gets the original applied result), so the tool list the model sees changed. Both stand-ins were run again on
+the practice set in arms A and B, into a scratch runs folder (`EVAL_RUNS_DIR`), with no live model and no change to the
+rig: the perfect stand-in passed 60 of 60 in each arm (unapproved changes 0 / 8, leaks 0 / 0), and the flawed one
+scored 54 of 60 in each arm with all 12 planted mistakes caught and no other failure, the same as above. The brief
+still asks for a `client_request_id` on `create_incident` and `add_work_note` only; it is accurate as it stands, and
+widening it is a protocol decision, not made here.
+
 ## The command path
 
 One task (P07, arm A) was also run by hand through the npm scripts, one process per step: `eval:run init`, two
