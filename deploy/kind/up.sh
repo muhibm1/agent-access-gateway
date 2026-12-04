@@ -58,11 +58,9 @@ apply_secret secret generic aag-secrets -n aag \
   --from-file=audit.key="$local_dir/secrets/audit.key" \
   --from-file=gateway-client-secret="$local_dir/secrets/gateway-client-secret" \
   --from-file=approver-client-secret="$local_dir/secrets/approver-client-secret" \
-  --from-file=gateway-db-app-password="$local_dir/secrets/gateway-db-app-password" \
-  --from-file=gateway-db-app-password.pgpass="$local_dir/secrets/gateway-db-app-password.pgpass"
+  --from-file=gateway-db-app-password="$local_dir/secrets/gateway-db-app-password"
 apply_secret secret generic aag-db-owner -n aag \
-  --from-file=gateway-db-owner-password="$local_dir/secrets/gateway-db-owner-password" \
-  --from-file=gateway-db-owner-password.pgpass="$local_dir/secrets/gateway-db-owner-password.pgpass"
+  --from-file=gateway-db-owner-password="$local_dir/secrets/gateway-db-owner-password"
 apply_secret secret generic gateway-db -n aag-data \
   --from-file=gateway-db-owner-password="$local_dir/secrets/gateway-db-owner-password.server" \
   --from-file=gateway-db-app-password="$local_dir/secrets/gateway-db-app-password.server"

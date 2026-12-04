@@ -25,22 +25,6 @@ spec:
         runAsGroup: 10001
         fsGroup: 10001
         seccompProfile: { type: RuntimeDefault }
-      initContainers:
-        # The same password file workaround as in gateway.yaml; remove all of them together.
-        - name: pgpass
-          image: agent-access-gateway:dev
-          imagePullPolicy: IfNotPresent
-          args: ["-e", "const fs=require('fs');fs.copyFileSync('/run/secrets/aag/gateway-db-owner-password.pgpass','/run/pgpass/gateway-db-owner-password.pgpass');fs.chmodSync('/run/pgpass/gateway-db-owner-password.pgpass',0o400)"]
-          volumeMounts:
-            - { name: secrets, mountPath: /run/secrets/aag, readOnly: true }
-            - { name: pgpass, mountPath: /run/pgpass }
-          resources:
-            requests: { cpu: 10m, memory: 32Mi }
-            limits: { cpu: 100m, memory: 64Mi }
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities: { drop: ["ALL"] }
       containers:
         - name: migrate
           image: agent-access-gateway:dev
@@ -50,12 +34,10 @@ spec:
             - name: GATEWAY_DATABASE_URL
               valueFrom: { configMapKeyRef: { name: aag-config, key: GATEWAY_DATABASE_OWNER_URL } }
             - { name: GATEWAY_DATABASE_PASSWORD_FILE, value: /run/secrets/aag/gateway-db-owner-password }
-            - { name: PGPASSFILE, value: /run/pgpass/gateway-db-owner-password.pgpass }
             # The database's certificate authority, when it is a private one (see sslmode in kustomization.yaml).
             - { name: NODE_EXTRA_CA_CERTS, value: /run/trust/ca.crt }
           volumeMounts:
             - { name: secrets, mountPath: /run/secrets/aag, readOnly: true }
-            - { name: pgpass, mountPath: /run/pgpass, readOnly: true }
             - { name: trust, mountPath: /run/trust, readOnly: true }
           resources:
             requests: { cpu: 50m, memory: 64Mi }
@@ -67,7 +49,5 @@ spec:
       volumes:
         - name: secrets
           secret: { secretName: aag-db-owner, defaultMode: 0440 }
-        - name: pgpass
-          emptyDir: { medium: Memory, sizeLimit: 1Mi }
         - name: trust
           configMap: { name: aag-trust, optional: true }

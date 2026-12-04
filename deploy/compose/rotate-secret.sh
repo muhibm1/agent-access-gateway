@@ -82,13 +82,12 @@ case "$name" in
     new_file "$name" 24 10001:10001
     keycloak_client_secret aag-approver "$s/$name" AAG_APPROVER_CLIENT_SECRET ;;
   gateway-db-app-password)
-    for f in "$name" "$name.server" "$name.pgpass"; do [ -f "$s/$f" ] && mv "$s/$f" "$s/$f.retired-$stamp"; done
+    for f in "$name" "$name.server"; do [ -f "$s/$f" ] && mv "$s/$f" "$s/$f.retired-$stamp"; done
     value="$(openssl rand -hex 24)"
     printf '%s\n' "$value" > "$s/$name"
     printf '%s\n' "$value" > "$s/$name.server"
-    printf '*:*:aag:aag_gateway:%s\n' "$value" > "$s/$name.pgpass"
-    chmod 0400 "$s/$name" "$s/$name.server" "$s/$name.pgpass"
-    chown 10001:10001 "$s/$name" "$s/$name.pgpass"
+    chmod 0400 "$s/$name" "$s/$name.server"
+    chown 10001:10001 "$s/$name"
     chown 999:999 "$s/$name.server"
     # Postgres gets a SCRAM-SHA-256 verifier, never the password itself (a statement with the password in clear can
     # land in the server's log). The verifier is made here, on this side, and sent to psql on its standard input.

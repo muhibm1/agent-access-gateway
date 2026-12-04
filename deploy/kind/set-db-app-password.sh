@@ -24,7 +24,6 @@ printf "ALTER ROLE aag_gateway PASSWORD '%s';\n" "$verifier" |
   --from-file=audit.key="$s/audit.key" \
   --from-file=gateway-client-secret="$s/gateway-client-secret" \
   --from-file=approver-client-secret="$s/approver-client-secret" \
-  --from-file=gateway-db-app-password="$s/gateway-db-app-password" \
-  --from-file=gateway-db-app-password.pgpass="$s/gateway-db-app-password.pgpass" --dry-run=client -o yaml | "${k[@]}" apply -f - >/dev/null
+  --from-file=gateway-db-app-password="$s/gateway-db-app-password" --dry-run=client -o yaml | "${k[@]}" apply -f - >/dev/null
 "${k[@]}" -n aag rollout restart deploy/aag-gateway deploy/aag-approver
 echo "set the aag_gateway password in the cluster's database and Secrets"

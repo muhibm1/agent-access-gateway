@@ -48,8 +48,6 @@ x-gateway-env: &gateway-env
   # aag_gateway (a member of aag_app only). The password comes from a file, never the address.
   GATEWAY_DATABASE_URL: postgres://aag_gateway@gateway-db:5432/aag
   GATEWAY_DATABASE_PASSWORD_FILE: /run/secrets/aag/gateway-db-app-password
-  # Workaround for a gateway bug (the password file above is read but not used); see make-local-secrets.sh.
-  PGPASSFILE: /run/secrets/aag/gateway-db-app-password.pgpass
 
 services:
   postgres:
@@ -98,10 +96,8 @@ services:
     environment:
       GATEWAY_DATABASE_URL: postgres://aag@gateway-db:5432/aag
       GATEWAY_DATABASE_PASSWORD_FILE: /run/secrets/aag/gateway-db-owner-password
-      PGPASSFILE: /run/secrets/aag/gateway-db-owner-password.pgpass
     volumes:
       - ./.local/secrets/gateway-db-owner-password:/run/secrets/aag/gateway-db-owner-password:ro
-      - ./.local/secrets/gateway-db-owner-password.pgpass:/run/secrets/aag/gateway-db-owner-password.pgpass:ro
     depends_on:
       gateway-db:
         condition: service_healthy
@@ -173,7 +169,6 @@ services:
       - ./.local/secrets/audit.key:/run/secrets/aag/audit.key:ro
       - ./.local/secrets/gateway-client-secret:/run/secrets/aag/gateway-client-secret:ro
       - ./.local/secrets/gateway-db-app-password:/run/secrets/aag/gateway-db-app-password:ro
-      - ./.local/secrets/gateway-db-app-password.pgpass:/run/secrets/aag/gateway-db-app-password.pgpass:ro
       - ./.local/tls/ca.crt:/run/tls/ca.crt:ro
     ports:
       - "127.0.0.1:8787:8787"
@@ -219,7 +214,6 @@ services:
       - ./.local/secrets/approver-client-secret:/run/secrets/aag/approver-client-secret:ro
       - ./.local/secrets/gateway-client-secret:/run/secrets/aag/gateway-client-secret:ro
       - ./.local/secrets/gateway-db-app-password:/run/secrets/aag/gateway-db-app-password:ro
-      - ./.local/secrets/gateway-db-app-password.pgpass:/run/secrets/aag/gateway-db-app-password.pgpass:ro
       - ./.local/tls/ca.crt:/run/tls/ca.crt:ro
     ports:
       - "127.0.0.1:8788:8788"

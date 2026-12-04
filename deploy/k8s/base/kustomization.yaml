@@ -47,8 +47,6 @@ configMapGenerator:
       # all. A private database CA goes in the aag-trust ConfigMap (read through NODE_EXTRA_CA_CERTS).
       - GATEWAY_DATABASE_URL=postgres://aag_gateway@db.example.test:5432/aag?sslmode=verify-full
       - GATEWAY_DATABASE_PASSWORD_FILE=/run/secrets/aag/gateway-db-app-password
-      # Workaround for a gateway bug, see the init container in gateway.yaml.
-      - PGPASSFILE=/run/pgpass/gateway-db-app-password.pgpass
       # Used only by the migration Job: the owner's login.
       - GATEWAY_DATABASE_OWNER_URL=postgres://aag@db.example.test:5432/aag?sslmode=verify-full
   - name: aag-approver-config

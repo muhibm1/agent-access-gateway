@@ -29,22 +29,6 @@ spec:
         runAsGroup: 10001
         fsGroup: 10001
         seccompProfile: { type: RuntimeDefault }
-      initContainers:
-        # The same password file workaround as in gateway.yaml; remove both together.
-        - name: pgpass
-          image: agent-access-gateway:dev
-          imagePullPolicy: IfNotPresent
-          args: ["-e", "const fs=require('fs');fs.copyFileSync('/run/secrets/aag/gateway-db-app-password.pgpass','/run/pgpass/gateway-db-app-password.pgpass');fs.chmodSync('/run/pgpass/gateway-db-app-password.pgpass',0o400)"]
-          volumeMounts:
-            - { name: secrets, mountPath: /run/secrets/aag, readOnly: true }
-            - { name: pgpass, mountPath: /run/pgpass }
-          resources:
-            requests: { cpu: 10m, memory: 32Mi }
-            limits: { cpu: 100m, memory: 64Mi }
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities: { drop: ["ALL"] }
       containers:
         - name: approver
           image: agent-access-gateway:dev
@@ -59,7 +43,6 @@ spec:
             - { name: NODE_EXTRA_CA_CERTS, value: /run/trust/ca.crt }
           volumeMounts:
             - { name: secrets, mountPath: /run/secrets/aag, readOnly: true }
-            - { name: pgpass, mountPath: /run/pgpass, readOnly: true }
             - { name: trust, mountPath: /run/trust, readOnly: true }
           # Readiness (/readyz) checks the shared database and the provider's signing keys, so a pod that cannot use
           # them stops getting traffic. Liveness (/healthz) checks nothing else, so an outage of either never gets the
@@ -92,8 +75,5 @@ spec:
               - { key: gateway-client-secret, path: gateway-client-secret }
               - { key: approver-client-secret, path: approver-client-secret }
               - { key: gateway-db-app-password, path: gateway-db-app-password }
-              - { key: gateway-db-app-password.pgpass, path: gateway-db-app-password.pgpass }
-        - name: pgpass
-          emptyDir: { medium: Memory, sizeLimit: 1Mi }
         - name: trust
           configMap: { name: aag-trust, optional: true }

@@ -27,31 +27,25 @@ out="$here/.local"
 # The gateway's own database has two logins, each with its own password:
 #   aag          the owner; only the one-off migration step uses it
 #   aag_gateway  what the gateway and the approval page use; a member of aag_app, so it cannot change audit rows
-# Each password is kept three ways, because each reader must own its own file:
-#   <name>          for the gateway image (user 10001)
+# Each password is kept two ways, because each reader must own its own file:
+#   <name>          for the gateway image (user 10001), read through GATEWAY_DATABASE_PASSWORD_FILE
 #   <name>.server   for the database server's first start (user 999)
-#   <name>.pgpass   the same, in the Postgres client's password file format (user 10001). Workaround, found
-#                   2026-12-04: the gateway reads GATEWAY_DATABASE_PASSWORD_FILE but the Postgres client library
-#                   lets the empty password in GATEWAY_DATABASE_URL win over it, so the password never reaches the
-#                   server. The library also reads the standard password file named by PGPASSFILE (a path, not a
-#                   secret), so the stack mounts this file too. Remove it once the gateway passes its password.
 db_login() {
-  local name="$1" login="$2" value
+  local name="$1" value
   value="$(openssl rand -hex 24)"
   printf '%s\n' "$value" > "$out/secrets/$name"
   printf '%s\n' "$value" > "$out/secrets/$name.server"
-  printf '*:*:aag:%s:%s\n' "$login" "$value" > "$out/secrets/$name.pgpass"
-  chmod 0400 "$out/secrets/$name" "$out/secrets/$name.server" "$out/secrets/$name.pgpass"
-  chown 10001:10001 "$out/secrets/$name" "$out/secrets/$name.pgpass"
+  chmod 0400 "$out/secrets/$name" "$out/secrets/$name.server"
+  chown 10001:10001 "$out/secrets/$name"
   chown 999:999 "$out/secrets/$name.server"
 }
 db_logins() {
-  db_login gateway-db-owner-password aag
-  db_login gateway-db-app-password aag_gateway
+  db_login gateway-db-owner-password
+  db_login gateway-db-app-password
 }
 
 if [ -d "$out" ] && [ "${1:-}" != "--force" ]; then
-  if [ ! -f "$out/secrets/gateway-db-app-password.pgpass" ]; then
+  if [ ! -f "$out/secrets/gateway-db-app-password.server" ]; then
     db_logins
     echo "added the gateway database logins to $out"
     exit 0

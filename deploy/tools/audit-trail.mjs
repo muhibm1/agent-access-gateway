@@ -32,7 +32,7 @@ async function connect() {
   const { default: pg } = await import("pg");
   const file = process.env.GATEWAY_DATABASE_PASSWORD_FILE;
   const password = file && existsSync(file) ? readFileSync(file, "utf8").trim() : undefined;
-  // Pass the password as its own setting and not in the address (see the note on PGPASSFILE in the deploy kit).
+  // Pass the password as its own setting and not in the address (the address never carries a secret).
   const client = new pg.Client({ ...pgParts(process.env.GATEWAY_DATABASE_URL), ...(password ? { password } : {}) });
   await client.connect();
   return client;

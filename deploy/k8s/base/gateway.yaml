@@ -30,26 +30,6 @@ spec:
         # Secret files are mounted group-readable (0440) for this group; the gateway refuses any file "other" users can read.
         fsGroup: 10001
         seccompProfile: { type: RuntimeDefault }
-      initContainers:
-        # Workaround (found 2026-12-04 at commit a3dd7a3): the gateway reads GATEWAY_DATABASE_PASSWORD_FILE, but the
-        # Postgres client lets the empty password in GATEWAY_DATABASE_URL win, so it never reaches the server. The
-        # client also reads a standard password file (PGPASSFILE), but only one that nobody else can read (0400 or
-        # 0600). A Secret volume cannot give that file to user 10001, so this copies it into memory with mode 0400.
-        # Remove this, the "pgpass" volume and PGPASSFILE once the gateway passes its password correctly.
-        - name: pgpass
-          image: agent-access-gateway:dev
-          imagePullPolicy: IfNotPresent
-          args: ["-e", "const fs=require('fs');fs.copyFileSync('/run/secrets/aag/gateway-db-app-password.pgpass','/run/pgpass/gateway-db-app-password.pgpass');fs.chmodSync('/run/pgpass/gateway-db-app-password.pgpass',0o400)"]
-          volumeMounts:
-            - { name: secrets, mountPath: /run/secrets/aag, readOnly: true }
-            - { name: pgpass, mountPath: /run/pgpass }
-          resources:
-            requests: { cpu: 10m, memory: 32Mi }
-            limits: { cpu: 100m, memory: 64Mi }
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities: { drop: ["ALL"] }
       containers:
         - name: gateway
           image: agent-access-gateway:dev
@@ -64,7 +44,6 @@ spec:
             - { name: NODE_EXTRA_CA_CERTS, value: /run/trust/ca.crt }
           volumeMounts:
             - { name: secrets, mountPath: /run/secrets/aag, readOnly: true }
-            - { name: pgpass, mountPath: /run/pgpass, readOnly: true }
             - { name: trust, mountPath: /run/trust, readOnly: true }
           # Readiness (/readyz) checks the shared database and the provider's signing keys, so a pod that cannot use
           # them stops getting traffic. Liveness (/healthz) checks nothing else, so an outage of either never gets the
@@ -97,8 +76,5 @@ spec:
               - { key: audit.key, path: audit.key }
               - { key: gateway-client-secret, path: gateway-client-secret }
               - { key: gateway-db-app-password, path: gateway-db-app-password }
-              - { key: gateway-db-app-password.pgpass, path: gateway-db-app-password.pgpass }
-        - name: pgpass
-          emptyDir: { medium: Memory, sizeLimit: 1Mi }
         - name: trust
           configMap: { name: aag-trust, optional: true }

@@ -130,7 +130,7 @@ describe("attack round 3: a database password never reaches Postgres in clear", 
     copyFileSync(join(REPO, "deploy", "tools", "scram-verifier.mjs"), join(d, "deploy", "tools", "scram-verifier.mjs"));
     const password = randomBytes(24).toString("hex");
     for (const f of ["gateway-db-app-password", "gateway-db-app-password.server"]) writeFileSync(join(secrets, f), `${password}\n`, { mode: 0o400 });
-    for (const f of ["gateway-db-owner-password.server", "audit.key", "gateway-client-secret", "approver-client-secret", "gateway-db-app-password.pgpass"]) writeFileSync(join(secrets, f), "other\n", { mode: 0o400 });
+    for (const f of ["gateway-db-owner-password.server", "audit.key", "gateway-client-secret", "approver-client-secret"]) writeFileSync(join(secrets, f), "other\n", { mode: 0o400 });
     const bin = join(d, "bin");
     mkdirSync(bin);
     const log = join(d, "calls.log");

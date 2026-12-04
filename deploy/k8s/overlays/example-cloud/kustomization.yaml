@@ -9,8 +9,8 @@
 #   - your cluster's log collection reads the gateway and approver containers' standard output (the audit copies);
 #   - an ingress with TLS in front of both Services (the approval page sets Secure cookies and needs https).
 # Create the Secrets first: aag-secrets (audit.key, gateway-client-secret, approver-client-secret,
-# gateway-db-app-password, gateway-db-app-password.pgpass) and aag-db-owner (gateway-db-owner-password,
-# gateway-db-owner-password.pgpass), ideally from your secret manager. See docs/runbook.md, part 1.
+# gateway-db-app-password) and aag-db-owner (gateway-db-owner-password), ideally from your secret manager. See
+# docs/runbook.md, part 1.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
