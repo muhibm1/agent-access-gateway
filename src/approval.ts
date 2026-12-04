@@ -32,6 +32,8 @@ export interface Proposal {
   status: ProposalStatus;
   createdAt: number;
   approver?: string;
+  /** The approver's groups when they approved, as the identity provider confirmed them; checked again at apply. */
+  approverGroups?: string[];
   approvedAt?: number;
   /** When the approver last authenticated at the identity provider (seconds since the epoch), from their ID token. */
   approverAuthTime?: number;
@@ -146,6 +148,7 @@ export type ApprovalCode =
   | "self_approval"
   | "not_an_approver"
   | "approver_cannot_read"
+  | "approver_not_authorized"
   | "payload_changed"
   | "record_changed"
   | "record_unavailable"
@@ -295,6 +298,7 @@ export class ApprovalService {
     const before = structuredClone(p);
     p.status = "approved";
     p.approver = approver.subject;
+    p.approverGroups = approver.groups.filter((g) => d.rulebook.approverGroups.includes(g));
     p.approvedAt = d.clock.now();
     if (context) {
       p.approverAuthTime = context.authTime;
@@ -402,6 +406,9 @@ export class ApprovalService {
 
     const again = d.rulebook.check({ subject: p.requester, groups: p.requesterGroups, agentApp: p.agentApp, action: p.action, resource: { table: p.table, recordId: p.recordId, changes: p.payload } });
     if (again.verdict === "deny") return this.voidIt(p, from, requestId, approver, "rulebook_denies", "The rulebook no longer allows this change.", lease);
+    // The approval page is its own process with its own rulebook. The approver must hold an approver group of the
+    // rulebook in force here, now: an approval made under a rulebook that named more groups is not enough.
+    if (!(p.approverGroups ?? []).some((g) => d.rulebook.approverGroups.includes(g))) return this.voidIt(p, from, requestId, approver, "approver_not_authorized", "The approver is not an approver under the rulebook in force, so the approval no longer applies.", lease);
 
     // Take the right to apply: only one process can move the proposal out of the state it read.
     const before = structuredClone(p);

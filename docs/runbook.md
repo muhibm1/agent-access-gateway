@@ -124,7 +124,8 @@ The rulebook is built into the image (`/app/rulebook/default.json`); there is no
    `docker compose -f deploy/compose/docker-compose.yml run --rm client call alice.okafor whoami`
    Expect: `"rulebook_version": "<new version>"`.
 Proposals made under the old version are checked again against the new rulebook when applied; one the new
-rulebook refuses is voided, nothing is written.
+rulebook refuses is voided, nothing is written. The approver's groups are checked again too: an approval by someone
+whose group the new rulebook no longer lists under `approverGroups` is voided (`approver_not_authorized`).
 
 ## 6. Rotate secrets
 
