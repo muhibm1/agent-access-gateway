@@ -84,31 +84,64 @@ def step(d, what, value):
     return value
 
 
-@drill("idp", "Keycloak scaled to zero: a person with no cached ServiceNow token is refused; gateway pods restarted while it is down "
-       "refuse everyone (keys cannot be fetched); new sign-ins fail; all of it recovers when Keycloak returns.")
+def gateway_pods_ready():
+    data = json.loads(kc("get", "pods", "-l", "app.kubernetes.io/component=gateway", "-o", "json"))
+    out = []
+    for i in data["items"]:
+        if i["metadata"].get("deletionTimestamp"):
+            continue
+        ready = any(c["type"] == "Ready" and c["status"] == "True" for c in i["status"].get("conditions", []))
+        out.append({"name": i["metadata"]["name"], "ip": i["status"].get("podIP"), "ready": ready})
+    return out
+
+
+@drill("idp", "Keycloak scaled to zero: gateway pods already running with cached keys keep serving people whose ServiceNow token they "
+       "cached; a person never served is refused; new sign-ins fail; a gateway pod started while it is down stays unready and refuses "
+       "or does not answer calls; once Keycloak is back every gateway pod becomes Ready and new people are served again.")
 def idp(d):
     kc("rollout", "restart", "deploy/aag-gateway")
     rollout("deploy/aag-gateway")
+    running = pods()
     alice, ben = token("alice.okafor"), token("ben.lindqvist")
-    step(d, "gateway pods restarted (empty caches); alice whoami", call(alice, "whoami"))
-    kc("scale", "deploy/keycloak", "--replicas=0", ns="aag-identity")
-    kc("wait", "--for=delete", "pod", "-l", "app=keycloak", "--timeout=120s", ns="aag-identity", check=False)
-    step(d, "keycloak at zero; alice whoami (cached only on the pod that served her before; two replicas)", call(alice, "whoami"))
-    b = step(d, "ben whoami (never served: needs an exchange)", call(ben, "whoami"))
-    s = step(d, "new sign-in for dmitri", try_token("dmitri.volkov"))
-    kc("rollout", "restart", "deploy/aag-gateway")
+    # Serve alice once on each running pod, so each holds the signing keys and her ServiceNow token.
+    for p in running:
+        step(d, f"before the outage: alice whoami on {p['name']}", call(alice, "whoami", base=f"http://{p['ip']}:8787"))
+    try:
+        kc("scale", "deploy/keycloak", "--replicas=0", ns="aag-identity")
+        kc("wait", "--for=delete", "pod", "-l", "app=keycloak", "--timeout=120s", ns="aag-identity", check=False)
+        cached = [step(d, f"keycloak at zero: alice whoami on running pod {p['name']} (cached)", call(alice, "whoami", base=f"http://{p['ip']}:8787"))
+                  for p in running]
+        b = step(d, "keycloak at zero: ben whoami through the Service (never served: needs an exchange)", call(ben, "whoami"))
+        s = step(d, "keycloak at zero: new sign-in for dmitri", try_token("dmitri.volkov"))
+        # The rollout adds one new pod (maxSurge 1, maxUnavailable 0); it cannot fetch the keys, so it must stay unready and
+        # the running pods must stay in place.
+        kc("rollout", "restart", "deploy/aag-gateway")
+        time.sleep(45)
+        names = {p["name"] for p in running}
+        now = step(d, "45 s after a restart while keycloak is down: gateway pods and readiness", gateway_pods_ready())
+        fresh = [p for p in now if p["name"] not in names]
+        old = [p for p in now if p["name"] in names]
+        fresh_calls = [step(d, f"alice whoami on the restarted pod {p['name']} (expect refused or no answer)",
+                            call(alice, "whoami", base=f"http://{p['ip']}:8787") if p["ip"] else {"status": 0, "error": "no address"})
+                       for p in fresh]
+        served = step(d, "alice whoami through the Service during the stalled restart", call(alice, "whoami"))
+    finally:
+        kc("scale", "deploy/keycloak", "--replicas=1", ns="aag-identity")
+        t0 = time.monotonic()
+        rollout("deploy/keycloak", ns="aag-identity")
+        step(d, "keycloak back, seconds to ready", round(time.monotonic() - t0, 1))
+    t1 = time.monotonic()
     rollout("deploy/aag-gateway")
-    step(d, "gateway pods restarted while keycloak is down: pods Ready (readiness does not check the identity provider)", [p["name"] for p in pods()])
-    a2 = step(d, "alice whoami after that restart", call(alice, "whoami"))
-    kc("scale", "deploy/keycloak", "--replicas=1", ns="aag-identity")
-    t0 = time.monotonic()
-    rollout("deploy/keycloak", ns="aag-identity")
-    step(d, "keycloak back, seconds to ready", round(time.monotonic() - t0, 1))
+    step(d, "seconds for the gateway rollout to finish after keycloak was ready", round(time.monotonic() - t1, 1))
+    after = step(d, "gateway pods after recovery", gateway_pods_ready())
     b2 = step(d, "ben whoami after recovery", call(ben, "whoami"))
     if b2.get("status") == 429:
         time.sleep(62)
         b2 = step(d, "ben whoami 62 s later (the failed sign-in limit for this address had tripped)", call(ben, "whoami"))
-    return not ok(b) and not s["signed_in"] and not ok(a2) and ok(b2)
+    return (len(running) == 2 and all(ok(r) for r in cached) and not ok(b) and not s["signed_in"]
+            and len(fresh) >= 1 and not any(p["ready"] for p in fresh) and not any(ok(r) for r in fresh_calls)
+            and len(old) == len(running) and all(p["ready"] for p in old) and ok(served)
+            and len(after) == 2 and all(p["ready"] for p in after) and ok(b2))
 
 
 @drill("backend", "The mock ServiceNow scaled to zero: calls fail with a clear error and nothing is written; service returns with it.")
