@@ -48,6 +48,10 @@ export interface Gateway {
   audit: AuditLog;
   rulebook: Rulebook;
   limiter: Limiter;
+  /** The system of record the gateway acts in, shared with the approval page for the approver's read check. */
+  servicenow: ServiceNowClient & DownstreamIdentity;
+  clock: Clock;
+  logger: Logger;
   tools: ToolDef[];
   /** SHA-256 over the tool list; also logged by start(). */
   fingerprint: string;
@@ -89,7 +93,7 @@ export function createGateway(cfg: GatewayConfig): Gateway {
   });
   const fingerprint = toolFingerprint(tools);
   return {
-    http, pipeline, approval, proposals, audit, rulebook, limiter, tools, fingerprint,
+    http, pipeline, approval, proposals, audit, rulebook, limiter, servicenow: cfg.servicenow, clock, logger, tools, fingerprint,
     async start(port = 0, host = "127.0.0.1") {
       logger.info("tool_list_fingerprint", { sha256: fingerprint, tools: tools.map((t) => t.name), rulebook_version: rulebook.version });
       return http.listen(port, host);
