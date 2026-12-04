@@ -21,17 +21,13 @@ The gateway kept 99.3% of the plain model's quality, made zero unapproved change
 1. **It checks who is asking.** Each request carries a signed digital pass for a named person. Forged, expired or misdirected passes are refused.
 2. **It acts as that person.** ServiceNow sees the person's own name, so the person's own permissions apply. If Alice may not read a confidential HR ticket, an agent working for Alice cannot read it either.
 3. **It follows a rulebook.** Each action is allowed, needs approval, or is refused. Anything not written down is refused. This is called "deny by default".
-4. **It asks a second person.** A risky change, such as closing a ticket or raising its priority, becomes a proposal. A different named person must approve exactly that change before it runs.
+4. **It asks a second person.** A risky change, such as closing a ticket or raising its priority, becomes a proposal. Before queueing it, the gateway asks ServiceNow whether this person may make the change at all; if not, it refuses at once. Otherwise a different named person must approve exactly that change before it runs.
 5. **It slows runaway behaviour.** Limits apply per person, per agent and per tool, with a daily cap on changes.
 6. **It keeps a tamper evident diary.** Every decision, including every refusal, is logged. Each line is locked to the one before it, so an edit or deletion shows. If the diary cannot be written, the action does not happen.
 
-```
- Agent ──► Gateway ──────────────────────────────────────────► ServiceNow
-           1 check the pass       4 approval by another person      (as the real person)
-           2 swap it for the      5 limits and pause switch
-             person's own token   6 chained audit log
-           3 rulebook: allow / ask / deny
-```
+![How a request flows through the gateway](system-design.svg)
+
+*How one request flows. A plain read goes straight across the top row to ServiceNow as the person. A change that needs approval drops down: ServiceNow is asked first whether the person may make it at all, then a second person approves the exact change, and it is applied once. Every step lands in the audit diary.*
 
 ## How the test worked
 
