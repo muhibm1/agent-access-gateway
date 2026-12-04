@@ -17,7 +17,13 @@
     "start": "tsx src/main.ts",
     "start:approver": "tsx src/approver/main.ts",
     "seed-servicenow": "tsx scripts/seed-servicenow.ts",
-    "check-instance": "tsx scripts/check-instance.ts"
+    "check-instance": "tsx scripts/check-instance.ts",
+    "eval:run": "tsx scripts/eval/run.ts",
+    "eval:tool": "tsx scripts/eval/tool.ts",
+    "eval:approve": "tsx scripts/eval/approver.ts",
+    "eval:score": "tsx scripts/eval/score.ts",
+    "eval:check-tasks": "tsx scripts/eval/check-tasks.ts",
+    "eval:rehearse": "tsx scripts/eval/rehearse.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
