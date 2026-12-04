@@ -20,6 +20,7 @@ function validEnv(): NodeJS.ProcessEnv {
     APPROVER_CLIENT_SECRET_FILE: secret,
     APPROVER_AUTHORIZATION_ENDPOINT: "https://login.example.test/authorize",
     APPROVER_TOKEN_ENDPOINT: "https://login.example.test/token",
+    APPROVER_USERINFO_ENDPOINT: "https://login.example.test/userinfo",
     APPROVER_JWKS_URL: "https://login.example.test/jwks",
     APPROVER_PUBLIC_URL: "https://approvals.example.test",
   };

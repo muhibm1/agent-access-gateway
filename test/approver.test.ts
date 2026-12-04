@@ -95,7 +95,7 @@ describe("sign in with the company identity provider", () => {
     const r3 = await b.go(cb.toString());
     expect(r3.status).toBe(401);
     expect(a.sessionOf(b)).toBeUndefined();
-    expect(a.page.sessions.size).toBe(0);
+    expect(await a.page.sessions.count()).toBe(0);
     expect((await rules(a)).filter((x) => x === "approver.signin.bad_state")).toHaveLength(3);
   });
 
@@ -401,7 +401,7 @@ describe("sessions end", () => {
     expect(a.sessionOf(browser)).toBeUndefined();
     const replay = await new Browser().request(`${a.url}/proposals`, { headers: { Cookie: `aag_approver=${cookie}` } });
     expect(replay.status).toBe(303);
-    expect(a.page.sessions.size).toBe(0);
+    expect(await a.page.sessions.count()).toBe(0);
     expect(await rules(a)).toContain("approver.signout");
   });
 });

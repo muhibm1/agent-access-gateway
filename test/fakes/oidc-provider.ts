@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { createLocalJWKSet, exportJWK, generateKeyPair, type JWTVerifyGetKey, SignJWT } from "jose";
-import type { ManualClock } from "../../src/clock.js";
+import { createLocalJWKSet, exportJWK, generateKeyPair, type JSONWebKeySet, type JWTVerifyGetKey, SignJWT } from "jose";
+import type { Clock } from "../../src/clock.js";
 import { s256 } from "../../src/approver/oidc.js";
 
 /** Ways to make the next ID tokens wrong, for the deny tests. */
@@ -17,11 +17,13 @@ export interface IdTokenTamper {
 }
 
 export interface FakeOidcOptions {
-  clock: ManualClock;
+  clock: Clock;
   clientId: string;
   clientSecret: string;
-  /** The groups claim each person gets. */
+  /** The groups claim each person gets. Copied: change FakeOidcProvider.groups to change them later. */
   groups: Record<string, string[]>;
+  /** Makes the access token handed out for a person; defaults to an opaque random string. */
+  accessToken?: (subject: string) => Promise<string>;
 }
 
 /** A code handed out by /authorize and not yet redeemed. */
@@ -54,10 +56,20 @@ export class FakeOidcProvider {
   readonly authentications = new Map<string, number>();
   /** Token requests refused, by reason. */
   readonly refusals: string[] = [];
+  /** The groups each person has at the provider now: what new ID tokens and /userinfo report. */
+  readonly groups: Record<string, string[]>;
+  /** While true, /userinfo answers 503. */
+  userinfoDown = false;
+  /** The bearer token of every /userinfo request, in order. */
+  readonly userinfoCalls: string[] = [];
+  /** The access token last handed out. */
+  lastAccessToken: string | undefined;
+  private readonly accessTokens = new Map<string, string>();
   private readonly lastAuth = new Map<string, number>();
   private readonly codes = new Map<string, IssuedCode>();
 
   private constructor(private readonly server: Server, readonly url: string, private readonly opts: FakeOidcOptions, private readonly key: CryptoKey, private readonly otherKey: CryptoKey, readonly keys: JWTVerifyGetKey) {
+    this.groups = structuredClone(opts.groups);
     server.on("request", (req, res) => { void this.handle(req, res); });
   }
 
@@ -74,7 +86,10 @@ export class FakeOidcProvider {
     return p;
   }
 
-  private jwks: unknown = { keys: [] };
+  private jwks: JSONWebKeySet = { keys: [] };
+
+  /** The provider's public key set, as /jwks serves it. */
+  get publicJwks(): JSONWebKeySet { return structuredClone(this.jwks); }
 
   /** The issuer identifier this provider puts in its tokens. */
   get issuer(): string { return `${this.url}/`; }
@@ -82,6 +97,8 @@ export class FakeOidcProvider {
   get authorizationEndpoint(): string { return `${this.url}/authorize`; }
   /** The token endpoint. */
   get tokenEndpoint(): string { return `${this.url}/token`; }
+  /** The userinfo endpoint. */
+  get userinfoEndpoint(): string { return `${this.url}/userinfo`; }
 
   /** Stops the provider. */
   async close(): Promise<void> {
@@ -93,6 +110,7 @@ export class FakeOidcProvider {
     if (u.pathname === "/jwks") return json(res, 200, this.jwks);
     if (u.pathname === "/authorize" && req.method === "GET") return this.authorize(u, res);
     if (u.pathname === "/token" && req.method === "POST") return this.token(req, res);
+    if (u.pathname === "/userinfo" && req.method === "GET") return this.userinfo(req, res);
     json(res, 404, { error: "not_found" });
   }
 
@@ -139,7 +157,7 @@ export class FakeOidcProvider {
     if (s256(form.get("code_verifier") ?? "") !== issued.challenge) { this.refusals.push("pkce"); return json(res, 400, { error: "invalid_grant" }); }
     const t = this.tamper;
     const now = Math.floor(this.opts.clock.now() / 1000);
-    const claims: Record<string, unknown> = { nonce: t.nonce ?? issued.nonce, groups: this.opts.groups[issued.subject] ?? [] };
+    const claims: Record<string, unknown> = { nonce: t.nonce ?? issued.nonce, groups: this.groups[issued.subject] ?? [] };
     if (!t.omitAuthTime) claims.auth_time = issued.authTime;
     const idToken = await new SignJWT(claims)
       .setProtectedHeader({ alg: "ES256", kid: "idp-key-1" })
@@ -150,7 +168,20 @@ export class FakeOidcProvider {
       .setExpirationTime(now + (t.expiresIn ?? 300))
       .sign(t.signWithOtherKey ? this.otherKey : this.key);
     this.lastIdToken = idToken;
-    json(res, 200, { id_token: idToken, access_token: `idp-access-${randomBytes(12).toString("hex")}`, token_type: "Bearer", expires_in: 300 });
+    const accessToken = this.opts.accessToken ? await this.opts.accessToken(issued.subject) : `idp-access-${randomBytes(12).toString("hex")}`;
+    this.accessTokens.set(accessToken, issued.subject);
+    this.lastAccessToken = accessToken;
+    json(res, 200, { id_token: idToken, access_token: accessToken, token_type: "Bearer", expires_in: 300 });
+  }
+
+  private userinfo(req: IncomingMessage, res: ServerResponse): void {
+    const auth = req.headers.authorization ?? "";
+    const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+    this.userinfoCalls.push(token);
+    if (this.userinfoDown) return json(res, 503, { error: "temporarily_unavailable" });
+    const subject = this.accessTokens.get(token);
+    if (!subject) return json(res, 401, { error: "invalid_token" });
+    json(res, 200, { sub: subject, groups: this.groups[subject] ?? [] });
   }
 }
 

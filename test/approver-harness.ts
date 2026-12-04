@@ -1,5 +1,5 @@
 import { ApproverHttp, type ApproverHttpConfig, createApprover } from "../src/approver/server.js";
-import { FakeOidcProvider } from "./fakes/oidc-provider.js";
+import { FakeOidcProvider, type FakeOidcOptions } from "./fakes/oidc-provider.js";
 import { GROUPS, type Harness, type HarnessOptions, startHarness } from "./helpers.js";
 
 export const APPROVER_CLIENT = { clientId: "approval-page", clientSecret: "approval-page-secret" };
@@ -100,11 +100,11 @@ export interface ApproverHarness {
 }
 
 /** Starts a gateway (mock backend), a fake identity provider and the approval page wired to them. */
-export async function startApprover(opts: { harness?: HarnessOptions; page?: Partial<Omit<ApproverHttpConfig, "oidc">> } = {}): Promise<ApproverHarness> {
+export async function startApprover(opts: { harness?: HarnessOptions; page?: Partial<Omit<ApproverHttpConfig, "oidc">>; idp?: Pick<FakeOidcOptions, "accessToken"> } = {}): Promise<ApproverHarness> {
   const h = await startHarness({ backend: "mock", ...opts.harness });
-  const idp = await FakeOidcProvider.start({ clock: h.clock, ...APPROVER_CLIENT, groups: GROUPS });
+  const idp = await FakeOidcProvider.start({ clock: h.clock, ...APPROVER_CLIENT, groups: GROUPS, ...opts.idp });
   const page = createApprover(h.gateway, {
-    oidc: { issuer: idp.issuer, ...APPROVER_CLIENT, authorizationEndpoint: idp.authorizationEndpoint, tokenEndpoint: idp.tokenEndpoint, keys: idp.keys },
+    oidc: { issuer: idp.issuer, ...APPROVER_CLIENT, authorizationEndpoint: idp.authorizationEndpoint, tokenEndpoint: idp.tokenEndpoint, userinfoEndpoint: idp.userinfoEndpoint, keys: idp.keys },
     secureCookies: false,
     ...opts.page,
   });

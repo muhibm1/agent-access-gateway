@@ -20,6 +20,9 @@ import { PEOPLE } from "../src/servicenow/mock/fixtures.js";
 import { MockServiceNow } from "../src/servicenow/mock/instance.js";
 import { RestServiceNowClient } from "../src/servicenow/rest.js";
 import { type FakeOptions, FakeServiceNowHttp } from "./fakes/servicenow-http.js";
+import type { Database } from "../src/store/db.js";
+import { sharedStores } from "../src/store/postgres.js";
+import { freshDatabase, type TestDatabase } from "./pg.js";
 
 export const ISSUER = "https://login.example.test/";
 export const RESOURCE = "https://gateway.example.test/mcp";
@@ -135,6 +138,21 @@ export interface HarnessOptions {
   failAudit?: { value: boolean };
   /** Extra claims put in every token the harness mints, e.g. a canary secret. */
   tokenExtra?: Record<string, unknown>;
+  /** Where shared state lives. Defaults to defaultStore(): a fresh Postgres database per harness, or this process's memory. */
+  store?: Store;
+  /**
+   * With the exchange backend, run approvals and rejections without the stand-in that puts a token minted by the
+   * harness in context, so a caller (the approval page) supplies the approver's own token instead.
+   */
+  noApprovalContext?: boolean;
+}
+
+/** Where a harness keeps proposals, counters, client request ids and sign-in failure counts. */
+export type Store = "memory" | "postgres";
+
+/** The store a test run uses unless the test names one: AAG_STORE=postgres selects the Postgres stores. */
+export function defaultStore(): Store {
+  return process.env.AAG_STORE === "postgres" ? "postgres" : "memory";
 }
 
 /** A whole gateway on an ephemeral port, with a mock ServiceNow, a file audit log and captured logs. */
@@ -153,6 +171,8 @@ export interface Harness {
   logs: string[];
   /** Every token the harness has minted. */
   issued: string[];
+  /** The test database and its pool, present with the Postgres store. */
+  database: { test: TestDatabase; db: Database } | undefined;
   token(person: string, over?: TokenOptions): Promise<string>;
   /** Calls one tool as a person over real HTTP and the MCP client. */
   call(person: string, tool: string, args?: Record<string, unknown>): Promise<Reply>;
@@ -204,12 +224,19 @@ export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> 
   const dir = mkdtempSync(join(tmpdir(), "aag-"));
   const sink = new FileAuditSink(join(dir, "audit.jsonl"));
   const logs: string[] = [];
+  const logger = new Logger((l) => logs.push(l));
+  let database: { test: TestDatabase; db: Database } | undefined;
+  if ((opts.store ?? defaultStore()) === "postgres") {
+    const test = await freshDatabase();
+    database = { test, db: await test.open() };
+  }
   const auditSink = opts.failAudit
     ? { append: async (l: string) => { if (opts.failAudit!.value) throw new Error("audit disk unavailable"); await sink.append(l); }, readAll: () => sink.readAll() }
     : sink;
   const gateway = createGateway({
     issuer: ISSUER, resource: RESOURCE, allowedAgentApps: ALLOWED_APPS, keys: createLocalJWKSet(keys.jwks),
-    auditSink, servicenow, clock, logger: new Logger((l) => logs.push(l)),
+    auditSink, servicenow, clock, logger,
+    ...(database ? { shared: sharedStores(database.db, clock, logger) } : {}),
     limits: { ...BIG, ...opts.limits },
     ...(opts.hooks ? { hooks: opts.hooks } : {}),
     ...(opts.proposalTtlSeconds !== undefined ? { proposalTtlSeconds: opts.proposalTtlSeconds } : {}),
@@ -223,7 +250,7 @@ export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> 
     return t;
   };
 
-  if (idp) {
+  if (idp && !opts.noApprovalContext) {
     // The approval surface does not exist yet. Stand in for it: an approval or a rejection runs in the approver's own
     // request context, and a direct apply runs in the requester's, exactly as a request of theirs would.
     const a = gateway.approval;
@@ -250,7 +277,7 @@ export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> 
   }
 
   return {
-    clock, backend, fake, idp, mock, gateway, url, auditPath: sink.path, logs, issued, token,
+    clock, backend, fake, idp, mock, gateway, url, auditPath: sink.path, logs, issued, database, token,
     async call(person, tool, args = {}) {
       const client = await clientFor(person);
       const res = await client.callTool({ name: tool, arguments: args });
@@ -271,6 +298,7 @@ export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> 
       await gateway.stop();
       await fake?.close();
       await idp?.close();
+      if (database) { await gateway.shared?.proposals.flush(); await database.db.close(); await database.test.drop(); }
       rmSync(dir, { recursive: true, force: true });
     },
   };
