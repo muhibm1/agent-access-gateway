@@ -332,9 +332,10 @@ export class ApproverHttp {
       return refuse(503, "paused", "The gateway is paused by its operators, so no decisions are being taken. Nothing was changed. Try again later.");
     }
     if (!p) return refuse(404, "not_found", "There is no such proposal waiting for you.");
-    if (p.status !== "pending") return refuse(409, "not_pending", "This proposal has already been decided.");
+    // Visibility first: a proposal this person may not see looks like a missing one, whatever state it is in.
     const seen = await this.visible(s, p);
     if (!seen.ok) return refuse(404, seen.reason, "There is no such proposal waiting for you.");
+    if (p.status !== "pending") return refuse(409, "not_pending", "This proposal has already been decided.");
     // The decision is bound to exactly what the page showed: a proposal that changed since then is refused.
     if (!hash || !sameText(hash, p.hash) || proposalHash(p) !== p.hash) {
       return refuse(409, "stale_hash", "This proposal changed after the page was shown. Look at it again before deciding.", { href: `/proposals/${p.id}`, text: "Show the proposal again" });
