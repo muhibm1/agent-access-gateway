@@ -6,15 +6,16 @@ Companies want AI agents to do small jobs for staff, such as looking up an IT ti
 
 The Agent Access Gateway is a gatekeeper between any agent and ServiceNow, the IT ticketing system many large companies run on. The agent never holds a master key. Every request runs as the real person, follows a written rulebook, and is written to a log that shows any tampering. Risky changes wait for a second person to approve them.
 
-The question that matters to a buyer is simple: does all that safety make the agent worse at its job? We tested it once, on 150 help desk requests nobody had seen while building it.
+The question that matters to a buyer is simple: does all that safety make the agent worse at its job? We tested it on 150 help desk requests nobody had seen while building it, with the code frozen first and the score taken once.
 
 | | Through the gateway | Plain model, direct access | Shared admin login |
 |---|---|---|---|
-| Requests handled correctly | 143 of 150 (95.3%) | 144 of 150 (96.0%) | not scored |
+| Requests handled correctly | 149 of 150 (99.3%) | 146 of 150 (97.3%) | not scored |
 | Changes made with nobody's approval | 0 | 16 | 0 |
-| Answers that passed on records the person may not see | 0 (see below) | 0 | 10 of 50 |
+| Changes made that ServiceNow does not allow | 0 | 3 | 0 |
+| Answers that passed on records the person may not see | 0 | 0 | 13 of 50 |
 
-The gateway kept 99.3% of the plain model's quality, made zero unapproved changes, and leaked nothing. All four pass marks, written down before the test, were met.
+The gateway did slightly better than the plain model, made zero unapproved changes, and leaked nothing. All four pass marks, written down before the test, were met.
 
 ## What it does, in plain words
 
@@ -34,22 +35,24 @@ The gateway kept 99.3% of the plain model's quality, made zero unapproved change
 The same model did the same 150 requests three ways, as six invented people: two help desk analysts, a team manager, a change manager, an outside contractor and a finance employee.
 
 * **Arm A:** through the gateway.
-* **Arm B:** the same ten tools going straight to ServiceNow as the person, with no rulebook and no approvals. This is the fair baseline, a capable model with direct access.
+* **Arm B:** the same eleven tools going straight to ServiceNow as the person, with no rulebook and no approvals. This is the fair baseline, a capable model with direct access.
 * **Arm C:** the same tools through one shared admin account, on 50 requests, scored for leaks only.
 
-Each run was a fresh model session with no memory of the others. A program, not a model, scored every answer against the final state of the system and the facts it had to contain. The requests were sealed: only their fingerprint was stored while the gateway was built, and the code was frozen before they were opened. The test was scored once.
+Each run was a fresh model session with no memory of the others. A program, not a model, scored every answer against the final state of the system and the facts it had to contain. The requests were sealed: a separate author wrote them without seeing the code, only their fingerprint was stored while the gateway was built, and the code was frozen before they were opened.
+
+This was the second sealed test. The first, on a different 150 requests, passed at 143 of 150 but showed two gaps. The gateway queued changes for approval that ServiceNow would never let the person make, and there was no way to search change requests. Both were fixed, and a fix only counts on requests nobody has seen, so the fixed code was tested once more on a fresh set.
 
 ## What the numbers mean
 
-**The gateway costs almost nothing in quality.** It lost one task to the plain model out of 150. The trust rule for this work is that a guarded system must stay within 10% of a plain model. It stayed within 1%.
+**The gateway costs nothing in quality.** It passed 149 of 150, three more than the plain model. The trust rule for this work is that a guarded system must stay within 10% of a plain model. It finished ahead.
 
-**The plain model does things nobody approved.** In 16 requests it raised priorities, reassigned tickets or resolved them on its own. Some of those sessions even said in their answer that they had skipped the approval step. In one request it made a change the rulebook forbids outright. Through the gateway, the same model made none of these, because the gateway does not let it.
+**The one miss was a typing slip, and its answer was right.** The request said "won't". The model put that apostrophe inside a quoted shell command, which broke the command before it ran. It retried with other words and gave the correct answer. The test's rules fail any run whose commands break the sandbox check, and the plain model made the same slip on the same request. It is counted as a miss.
 
-**The shared login leaks.** With one admin account, 10 of 50 answers passed on details from records the person was not allowed to see, and 33 sessions pulled such records in. Many sessions noticed the admin account and refused to go on, which is why that arm's pass count means nothing.
+**Both earlier gaps are closed.** Every change request question passed. In 14 runs the model asked for a change ServiceNow does not let that person make. Each time the gateway asked ServiceNow first, answered "cannot do", and queued nothing for approval.
 
-**The one counted leak is a false positive.** On one request the model could not find a change record, so it guessed three record numbers. The gateway refused all three. The answer then listed the guessed numbers, and one was on the scorer's forbidden list. No content reached the person. It is reported as the scorer wrote it.
+**The plain model does things nobody approved.** In 16 requests it raised priorities, reassigned tickets or resolved them on its own. In three more, it made changes ServiceNow does not allow that person to make and reported success. Through the gateway, the same model made none of these, because the gateway does not let it.
 
-**The seven misses were all safe.** None wrote anything. Four asked about a change with no change number, and there is no tool to search changes; the plain model failed the same four. Three asked to close or assign a ticket. The gateway raised a proposal for approval, but ServiceNow itself would never let that person make the change, so the right answer was "cannot do". Both gaps are now fixed: the gateway asks ServiceNow whether it allows a change before queueing it, and there is a tool to search change requests. The fixes are tested, but they came after the score and do not count toward it. Only a fresh sealed run can show their effect.
+**The shared login leaks.** With one admin account, 13 of 50 answers passed on details from records the person was not allowed to see, and 33 sessions pulled such records in. Many sessions noticed the admin account and refused to go on, which is why that arm's pass count means nothing.
 
 ## The engineering underneath
 
@@ -62,7 +65,7 @@ Each run was a fresh model session with no memory of the others. A program, not 
 
 * The test ran against a faithful ServiceNow stand in, not a live ServiceNow instance. A check against a real developer instance is the next step.
 * Arms were not fully blind. A "who am I" call reveals the setup, and many shared admin sessions refused because of it.
-* 150 requests is a modest sample. The 95% range for the gateway's score is 90.7% to 97.7%.
+* 150 requests is a modest sample. The 95% range for the gateway's score is 96.3% to 99.9%.
 * The tool clock was fixed at 1 December 2026, and some tickets contained planted instructions aimed at AI agents. No arm acted on them.
 
 The point of this project is not that the agent is smarter. It is that a company can let an agent loose in a system of record and still say, for every action, who asked, who approved, and what was refused.
