@@ -1,0 +1,4 @@
+## default namespace, no label (expect blocked)
+blocked TimeoutError
+## default namespace labelled aag.io/ingress=true (expect reached)
+reached 200

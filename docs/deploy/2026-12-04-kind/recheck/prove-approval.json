@@ -1,0 +1,100 @@
+{
+  "at": "2026-12-04T09:39:36.690Z",
+  "approver_page": "http://aag-approver.aag.svc:8788",
+  "mcp": "http://aag-gateway.aag.svc:8787",
+  "checks": [
+    {
+      "name": "alice asks to resolve INC0010001: held for approval",
+      "pass": true,
+      "detail": {
+        "meta": {
+          "ok": true,
+          "verdict": "ask",
+          "rule": "R08-resolve-needs-approval",
+          "status": "pending_approval",
+          "proposal_id": "prp_a0bb3cfe0011",
+          "expires_at": "2026-12-05T09:39:37.084Z",
+          "message": "This change needs another person's approval. Nothing has been changed yet."
+        }
+      }
+    },
+    {
+      "name": "alice cannot approve her own change (she is not an approver, and it is hers)",
+      "pass": true,
+      "detail": {
+        "status": 404,
+        "page": "Not found Change approvals Signed in as alice.okafor Sign out Not found There is no such proposal waiting for you. Back to the list"
+      }
+    },
+    {
+      "name": "ben (no approver group) cannot see it",
+      "pass": true,
+      "detail": {
+        "status": 404
+      }
+    },
+    {
+      "name": "carla (team manager) sees it in her list",
+      "pass": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "name": "an approval without the page's form token is refused",
+      "pass": true,
+      "detail": {
+        "status": 403
+      }
+    },
+    {
+      "name": "carla approves it on the page",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "page": "Approved Change approvals Signed in as carla.mendes Sign out Approved Approved. The change is applied when the requester&#39;s agent tries it again, exactly once, and only if the record has not changed in between. Back to the list"
+      }
+    },
+    {
+      "name": "alice's retry applies the approved change, as alice, once",
+      "pass": true,
+      "detail": {
+        "meta": {
+          "ok": true,
+          "verdict": "ask",
+          "rule": "R08-resolve-needs-approval",
+          "status": "done",
+          "proposal_id": "prp_a0bb3cfe0011",
+          "approver": "carla.mendes",
+          "already_applied": false,
+          "message": "The approved change was applied."
+        }
+      }
+    },
+    {
+      "name": "a further retry changes nothing",
+      "pass": true,
+      "detail": {
+        "meta": {
+          "ok": true,
+          "verdict": "ask",
+          "rule": "R08-resolve-needs-approval",
+          "status": "done",
+          "proposal_id": "prp_a0bb3cfe0011",
+          "approver": "carla.mendes",
+          "already_applied": true,
+          "message": "This approved change was already applied. Nothing more was changed."
+        }
+      }
+    },
+    {
+      "name": "INC0010001 is now resolved (state 6)",
+      "pass": true,
+      "detail": {
+        "state": "6"
+      }
+    }
+  ],
+  "passed": 9,
+  "failed": 0
+}

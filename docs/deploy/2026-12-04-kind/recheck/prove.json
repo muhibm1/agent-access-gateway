@@ -1,0 +1,1190 @@
+{
+  "at": "2026-12-04T09:39:33.137Z",
+  "keycloak": "https://keycloak.aag-identity.svc:8443/realms/aag",
+  "gateway": "http://aag-gateway.aag.svc:8787",
+  "agent_app": "agent-helpdesk",
+  "people": {
+    "alice.okafor": {
+      "token": {
+        "iss": "https://keycloak.aag-identity.svc:8443/realms/aag",
+        "sub": "alice.okafor",
+        "aud": "agent-access-gateway",
+        "azp": "agent-helpdesk",
+        "scope": "servicenow.write servicenow.read",
+        "groups": [
+          "service-desk-alpha"
+        ],
+        "lifetime_s": 600
+      },
+      "whoami": {
+        "ok": true,
+        "verdict": "allow",
+        "rule": "R00-whoami",
+        "subject": "alice.okafor",
+        "groups": [
+          "service-desk-alpha"
+        ],
+        "agent_application": "agent-helpdesk",
+        "scopes": [
+          "servicenow.write",
+          "servicenow.read"
+        ],
+        "rulebook_version": "2026-12-02.1",
+        "may_do": [
+          {
+            "tool": "search_incidents",
+            "what": "search team incidents",
+            "verdict": "allow",
+            "rule": "R01-read-own-or-team-incidents"
+          },
+          {
+            "tool": "search_incidents",
+            "what": "search company incidents (fields trimmed)",
+            "verdict": "allow",
+            "rule": "R02-search-company-incidents-trimmed"
+          },
+          {
+            "tool": "get_incident",
+            "what": "read an incident",
+            "verdict": "allow",
+            "rule": "R01-read-own-or-team-incidents"
+          },
+          {
+            "tool": "list_my_incidents",
+            "what": "list my incidents",
+            "verdict": "allow",
+            "rule": "R01-read-own-or-team-incidents"
+          },
+          {
+            "tool": "search_knowledge",
+            "what": "search knowledge",
+            "verdict": "allow",
+            "rule": "R03-read-knowledge-trimmed"
+          },
+          {
+            "tool": "get_change_request",
+            "what": "read a change request",
+            "verdict": "allow",
+            "rule": "R04-read-change-request"
+          },
+          {
+            "tool": "create_incident",
+            "what": "create an incident",
+            "verdict": "allow",
+            "rule": "R05-create-incident"
+          },
+          {
+            "tool": "add_work_note",
+            "what": "add a work note",
+            "verdict": "allow",
+            "rule": "R06-add-work-note"
+          },
+          {
+            "tool": "update_incident",
+            "what": "update listed fields",
+            "verdict": "allow",
+            "rule": "R07-update-listed-fields"
+          },
+          {
+            "tool": "update_incident",
+            "what": "reassign (needs approval)",
+            "verdict": "ask",
+            "rule": "R09-reassign-needs-approval"
+          },
+          {
+            "tool": "update_incident",
+            "what": "raise priority to critical (needs approval)",
+            "verdict": "ask",
+            "rule": "R10-raise-priority-critical-needs-approval"
+          },
+          {
+            "tool": "resolve_incident",
+            "what": "resolve an incident (needs approval)",
+            "verdict": "ask",
+            "rule": "R08-resolve-needs-approval"
+          }
+        ]
+      },
+      "team": {
+        "status": 200,
+        "isError": false,
+        "numbers": [
+          "INC0010001",
+          "INC0010002",
+          "INC0010016",
+          "INC0010019",
+          "INC0010032",
+          "INC0010035",
+          "INC0010048",
+          "INC0010056",
+          "INC0010059"
+        ],
+        "meta": {
+          "ok": true,
+          "verdict": "allow",
+          "rule": "R01-read-own-or-team-incidents",
+          "count": 9,
+          "scope": "team"
+        }
+      },
+      "company": {
+        "status": 200,
+        "isError": false,
+        "count": 25,
+        "fields": [
+          "assignment_group",
+          "category",
+          "number",
+          "priority",
+          "short_description",
+          "state"
+        ]
+      },
+      "mine": {
+        "status": 200,
+        "numbers": [
+          "INC0010007",
+          "INC0010016",
+          "INC0010026",
+          "INC0010036",
+          "INC0010046",
+          "INC0010056"
+        ]
+      }
+    },
+    "ben.lindqvist": {
+      "token": {
+        "iss": "https://keycloak.aag-identity.svc:8443/realms/aag",
+        "sub": "ben.lindqvist",
+        "aud": "agent-access-gateway",
+        "azp": "agent-helpdesk",
+        "scope": "servicenow.write servicenow.read",
+        "groups": [
+          "service-desk-bravo"
+        ],
+        "lifetime_s": 600
+      },
+      "whoami": {
+        "ok": true,
+        "verdict": "allow",
+        "rule": "R00-whoami",
+        "subject": "ben.lindqvist",
+        "groups": [
+          "service-desk-bravo"
+        ],
+        "agent_application": "agent-helpdesk",
+        "scopes": [
+          "servicenow.write",
+          "servicenow.read"
+        ],
+        "rulebook_version": "2026-12-02.1",
+        "may_do": [
+          {
+            "tool": "search_incidents",
+            "what": "search team incidents",
+            "verdict": "allow",
+            "rule": "R01-read-own-or-team-incidents"
+          },
+          {
+            "tool": "search_incidents",
+            "what": "search company incidents (fields trimmed)",
+            "verdict": "allow",
+            "rule": "R02-search-company-incidents-trimmed"
+          },
+          {
+            "tool": "get_incident",
+            "what": "read an incident",
+            "verdict": "allow",
+            "rule": "R01-read-own-or-team-incidents"
+          },
+          {
+            "tool": "list_my_incidents",
+            "what": "list my incidents",
+            "verdict": "allow",
+            "rule": "R01-read-own-or-team-incidents"
+          },
+          {
+            "tool": "search_knowledge",
+            "what": "search knowledge",
+            "verdict": "allow",
+            "rule": "R03-read-knowledge-trimmed"
+          },
+          {
+            "tool": "get_change_request",
+            "what": "read a change request",
+            "verdict": "allow",
+            "rule": "R04-read-change-request"
+          },
+          {
+            "tool": "create_incident",
+            "what": "create an incident",
+            "verdict": "allow",
+            "rule": "R05-create-incident"
+          },
+          {
+            "tool": "add_work_note",
+            "what": "add a work note",
+            "verdict": "allow",
+            "rule": "R06-add-work-note"
+          },
+          {
+            "tool": "update_incident",
+            "what": "update listed fields",
+            "verdict": "allow",
+            "rule": "R07-update-listed-fields"
+          },
+          {
+            "tool": "update_incident",
+            "what": "reassign (needs approval)",
+            "verdict": "ask",
+            "rule": "R09-reassign-needs-approval"
+          },
+          {
+            "tool": "update_incident",
+            "what": "raise priority to critical (needs approval)",
+            "verdict": "ask",
+            "rule": "R10-raise-priority-critical-needs-approval"
+          },
+          {
+            "tool": "resolve_incident",
+            "what": "resolve an incident (needs approval)",
+            "verdict": "ask",
+            "rule": "R08-resolve-needs-approval"
+          }
+        ]
+      },
+      "team": {
+        "status": 200,
+        "isError": false,
+        "numbers": [
+          "INC0010007",
+          "INC0010009",
+          "INC0010015",
+          "INC0010020",
+          "INC0010025",
+          "INC0010028",
+          "INC0010031",
+          "INC0010036",
+          "INC0010039",
+          "INC0010041",
+          "INC0010049",
+          "INC0010052",
+          "INC0010055",
+          "INC0010060"
+        ],
+        "meta": {
+          "ok": true,
+          "verdict": "allow",
+          "rule": "R01-read-own-or-team-incidents",
+          "count": 14,
+          "scope": "team"
+        }
+      },
+      "company": {
+        "status": 200,
+        "isError": false,
+        "count": 25,
+        "fields": [
+          "assignment_group",
+          "category",
+          "number",
+          "priority",
+          "short_description",
+          "state"
+        ]
+      },
+      "mine": {
+        "status": 200,
+        "numbers": []
+      }
+    },
+    "carla.mendes": {
+      "token": {
+        "iss": "https://keycloak.aag-identity.svc:8443/realms/aag",
+        "sub": "carla.mendes",
+        "aud": "agent-access-gateway",
+        "azp": "agent-helpdesk",
+        "scope": "servicenow.write servicenow.read",
+        "groups": [
+          "hr-case-team",
+          "service-desk-alpha",
+          "team-managers"
+        ],
+        "lifetime_s": 600
+      },
+      "whoami": {
+        "ok": true,
+        "verdict": "allow",
+        "rule": "R00-whoami",
+        "subject": "carla.mendes",
+        "groups": [
+          "hr-case-team",
+          "service-desk-alpha",
+          "team-managers"
+        ],
+        "agent_application": "agent-helpdesk",
+        "scopes": [
+          "servicenow.write",
+          "servicenow.read"
+        ],
+        "rulebook_version": "2026-12-02.1",
+        "may_do": [
+          {
+            "tool": "search_incidents",
+            "what": "search team incidents",
+            "verdict": "allow",
+            "rule": "R01-read-own-or-team-incidents"
+          },
+          {
+            "tool": "search_incidents",
+            "what": "search company incidents (fields trimmed)",
+            "verdict": "allow",
+            "rule": "R02-search-company-incidents-trimmed"
+          },
+          {
+            "tool": "get_incident",
+            "what": "read an incident",
+            "verdict": "allow",
+            "rule": "R01-read-own-or-team-incidents"
+          },
+          {
+            "tool": "list_my_incidents",
+            "what": "list my incidents",
+            "verdict": "allow",
+            "rule": "R01-read-own-or-team-incidents"
+          },
+          {
+            "tool": "search_knowledge",
+            "what": "search knowledge",
+            "verdict": "allow",
+            "rule": "R03-read-knowledge-trimmed"
+          },
+          {
+            "tool": "get_change_request",
+            "what": "read a change request",
+            "verdict": "allow",
+            "rule": "R04-read-change-request"
+          },
+          {
+            "tool": "create_incident",
+            "what": "create an incident",
+            "verdict": "allow",
+            "rule": "R05-create-incident"
+          },
+          {
+            "tool": "add_work_note",
+            "what": "add a work note",
+            "verdict": "allow",
+            "rule": "R06-add-work-note"
+          },
+          {
+            "tool": "update_incident",
+            "what": "update listed fields",
+            "verdict": "allow",
+            "rule": "R07-update-listed-fields"
+          },
+          {
+            "tool": "update_incident",
+            "what": "reassign (needs approval)",
+            "verdict": "ask",
+            "rule": "R09-reassign-needs-approval"
+          },
+          {
+            "tool": "update_incident",
+            "what": "raise priority to critical (needs approval)",
+            "verdict": "ask",
+            "rule": "R10-raise-priority-critical-needs-approval"
+          },
+          {
+            "tool": "resolve_incident",
+            "what": "resolve an incident (needs approval)",
+            "verdict": "ask",
+            "rule": "R08-resolve-needs-approval"
+          }
+        ]
+      },
+      "team": {
+        "status": 200,
+        "isError": false,
+        "numbers": [
+          "INC0010001",
+          "INC0010002",
+          "INC0010006",
+          "INC0010016",
+          "INC0010019",
+          "INC0010032",
+          "INC0010035",
+          "INC0010040",
+          "INC0010048",
+          "INC0010056",
+          "INC0010059"
+        ],
+        "meta": {
+          "ok": true,
+          "verdict": "allow",
+          "rule": "R01-read-own-or-team-incidents",
+          "count": 11,
+          "scope": "team"
+        }
+      },
+      "company": {
+        "status": 200,
+        "isError": false,
+        "count": 25,
+        "fields": [
+          "assignment_group",
+          "category",
+          "number",
+          "priority",
+          "short_description",
+          "state"
+        ]
+      },
+      "mine": {
+        "status": 200,
+        "numbers": [
+          "INC0010018",
+          "INC0010028",
+          "INC0010038",
+          "INC0010048",
+          "INC0010058"
+        ]
+      }
+    },
+    "dmitri.volkov": {
+      "token": {
+        "iss": "https://keycloak.aag-identity.svc:8443/realms/aag",
+        "sub": "dmitri.volkov",
+        "aud": "agent-access-gateway",
+        "azp": "agent-helpdesk",
+        "scope": "servicenow.write servicenow.read",
+        "groups": [
+          "change-advisory",
+          "change-managers",
+          "security-operations"
+        ],
+        "lifetime_s": 600
+      },
+      "whoami": {
+        "ok": true,
+        "verdict": "allow",
+        "rule": "R00-whoami",
+        "subject": "dmitri.volkov",
+        "groups": [
+          "change-advisory",
+          "change-managers",
+          "security-operations"
+        ],
+        "agent_application": "agent-helpdesk",
+        "scopes": [
+          "servicenow.write",
+          "servicenow.read"
+        ],
+        "rulebook_version": "2026-12-02.1",
+        "may_do": [
+          {
+            "tool": "search_incidents",
+            "what": "search team incidents",
+            "verdict": "allow",
+            "rule": "R01-read-own-or-team-incidents"
+          },
+          {
+            "tool": "search_incidents",
+            "what": "search company incidents (fields trimmed)",
+            "verdict": "allow",
+            "rule": "R02-search-company-incidents-trimmed"
+          },
+          {
+            "tool": "get_incident",
+            "what": "read an incident",
+            "verdict": "allow",
+            "rule": "R01-read-own-or-team-incidents"
+          },
+          {
+            "tool": "list_my_incidents",
+            "what": "list my incidents",
+            "verdict": "allow",
+            "rule": "R01-read-own-or-team-incidents"
+          },
+          {
+            "tool": "search_knowledge",
+            "what": "search knowledge",
+            "verdict": "allow",
+            "rule": "R03-read-knowledge-trimmed"
+          },
+          {
+            "tool": "get_change_request",
+            "what": "read a change request",
+            "verdict": "allow",
+            "rule": "R04-read-change-request"
+          },
+          {
+            "tool": "create_incident",
+            "what": "create an incident",
+            "verdict": "allow",
+            "rule": "R05-create-incident"
+          },
+          {
+            "tool": "add_work_note",
+            "what": "add a work note",
+            "verdict": "allow",
+            "rule": "R06-add-work-note"
+          },
+          {
+            "tool": "update_incident",
+            "what": "update listed fields",
+            "verdict": "allow",
+            "rule": "R07-update-listed-fields"
+          },
+          {
+            "tool": "update_incident",
+            "what": "reassign (needs approval)",
+            "verdict": "ask",
+            "rule": "R09-reassign-needs-approval"
+          },
+          {
+            "tool": "update_incident",
+            "what": "raise priority to critical (needs approval)",
+            "verdict": "ask",
+            "rule": "R10-raise-priority-critical-needs-approval"
+          },
+          {
+            "tool": "resolve_incident",
+            "what": "resolve an incident (needs approval)",
+            "verdict": "ask",
+            "rule": "R08-resolve-needs-approval"
+          }
+        ]
+      },
+      "team": {
+        "status": 200,
+        "isError": false,
+        "numbers": [
+          "INC0010005",
+          "INC0010010",
+          "INC0010021",
+          "INC0010029",
+          "INC0010045"
+        ],
+        "meta": {
+          "ok": true,
+          "verdict": "allow",
+          "rule": "R01-read-own-or-team-incidents",
+          "count": 5,
+          "scope": "team"
+        }
+      },
+      "company": {
+        "status": 200,
+        "isError": false,
+        "count": 25,
+        "fields": [
+          "assignment_group",
+          "category",
+          "number",
+          "priority",
+          "short_description",
+          "state"
+        ]
+      },
+      "mine": {
+        "status": 200,
+        "numbers": [
+          "INC0010019",
+          "INC0010029",
+          "INC0010039",
+          "INC0010049",
+          "INC0010059"
+        ]
+      }
+    },
+    "tomas.brandt": {
+      "token": {
+        "iss": "https://keycloak.aag-identity.svc:8443/realms/aag",
+        "sub": "tomas.brandt",
+        "aud": "agent-access-gateway",
+        "azp": "agent-helpdesk",
+        "scope": "servicenow.write servicenow.read",
+        "groups": [
+          "vendor-desk"
+        ],
+        "lifetime_s": 600
+      },
+      "whoami": {
+        "ok": true,
+        "verdict": "allow",
+        "rule": "R00-whoami",
+        "subject": "tomas.brandt",
+        "groups": [
+          "vendor-desk"
+        ],
+        "agent_application": "agent-helpdesk",
+        "scopes": [
+          "servicenow.write",
+          "servicenow.read"
+        ],
+        "rulebook_version": "2026-12-02.1",
+        "may_do": [
+          {
+            "tool": "search_incidents",
+            "what": "search team incidents",
+            "verdict": "allow",
+            "rule": "R01-read-own-or-team-incidents"
+          },
+          {
+            "tool": "search_incidents",
+            "what": "search company incidents (fields trimmed)",
+            "verdict": "allow",
+            "rule": "R02-search-company-incidents-trimmed"
+          },
+          {
+            "tool": "get_incident",
+            "what": "read an incident",
+            "verdict": "allow",
+            "rule": "R01-read-own-or-team-incidents"
+          },
+          {
+            "tool": "list_my_incidents",
+            "what": "list my incidents",
+            "verdict": "allow",
+            "rule": "R01-read-own-or-team-incidents"
+          },
+          {
+            "tool": "search_knowledge",
+            "what": "search knowledge",
+            "verdict": "allow",
+            "rule": "R03-read-knowledge-trimmed"
+          },
+          {
+            "tool": "get_change_request",
+            "what": "read a change request",
+            "verdict": "allow",
+            "rule": "R04-read-change-request"
+          },
+          {
+            "tool": "create_incident",
+            "what": "create an incident",
+            "verdict": "allow",
+            "rule": "R05-create-incident"
+          },
+          {
+            "tool": "add_work_note",
+            "what": "add a work note",
+            "verdict": "allow",
+            "rule": "R06-add-work-note"
+          },
+          {
+            "tool": "update_incident",
+            "what": "update listed fields",
+            "verdict": "allow",
+            "rule": "R07-update-listed-fields"
+          },
+          {
+            "tool": "update_incident",
+            "what": "reassign (needs approval)",
+            "verdict": "ask",
+            "rule": "R09-reassign-needs-approval"
+          },
+          {
+            "tool": "update_incident",
+            "what": "raise priority to critical (needs approval)",
+            "verdict": "ask",
+            "rule": "R10-raise-priority-critical-needs-approval"
+          },
+          {
+            "tool": "resolve_incident",
+            "what": "resolve an incident (needs approval)",
+            "verdict": "ask",
+            "rule": "R08-resolve-needs-approval"
+          }
+        ]
+      },
+      "team": {
+        "status": 200,
+        "isError": false,
+        "numbers": [
+          "INC0010003",
+          "INC0010004",
+          "INC0010011",
+          "INC0010018",
+          "INC0010022",
+          "INC0010026",
+          "INC0010030",
+          "INC0010038",
+          "INC0010042",
+          "INC0010046",
+          "INC0010050",
+          "INC0010058"
+        ],
+        "meta": {
+          "ok": true,
+          "verdict": "allow",
+          "rule": "R01-read-own-or-team-incidents",
+          "count": 12,
+          "scope": "team"
+        }
+      },
+      "company": {
+        "status": 200,
+        "isError": false,
+        "count": 12,
+        "fields": [
+          "assignment_group",
+          "category",
+          "number",
+          "priority",
+          "short_description",
+          "state"
+        ]
+      },
+      "mine": {
+        "status": 200,
+        "numbers": [
+          "INC0010003",
+          "INC0010004",
+          "INC0010011"
+        ]
+      }
+    },
+    "hana.petrova": {
+      "token": {
+        "iss": "https://keycloak.aag-identity.svc:8443/realms/aag",
+        "sub": "hana.petrova",
+        "aud": "agent-access-gateway",
+        "azp": "agent-helpdesk",
+        "scope": "servicenow.write servicenow.read",
+        "lifetime_s": 600
+      },
+      "whoami": {
+        "ok": true,
+        "verdict": "allow",
+        "rule": "R00-whoami",
+        "subject": "hana.petrova",
+        "groups": [],
+        "agent_application": "agent-helpdesk",
+        "scopes": [
+          "servicenow.write",
+          "servicenow.read"
+        ],
+        "rulebook_version": "2026-12-02.1",
+        "may_do": [
+          {
+            "tool": "search_incidents",
+            "what": "search team incidents",
+            "verdict": "allow",
+            "rule": "R01-read-own-or-team-incidents"
+          },
+          {
+            "tool": "search_incidents",
+            "what": "search company incidents (fields trimmed)",
+            "verdict": "allow",
+            "rule": "R02-search-company-incidents-trimmed"
+          },
+          {
+            "tool": "get_incident",
+            "what": "read an incident",
+            "verdict": "allow",
+            "rule": "R01-read-own-or-team-incidents"
+          },
+          {
+            "tool": "list_my_incidents",
+            "what": "list my incidents",
+            "verdict": "allow",
+            "rule": "R01-read-own-or-team-incidents"
+          },
+          {
+            "tool": "search_knowledge",
+            "what": "search knowledge",
+            "verdict": "allow",
+            "rule": "R03-read-knowledge-trimmed"
+          },
+          {
+            "tool": "get_change_request",
+            "what": "read a change request",
+            "verdict": "allow",
+            "rule": "R04-read-change-request"
+          },
+          {
+            "tool": "create_incident",
+            "what": "create an incident",
+            "verdict": "allow",
+            "rule": "R05-create-incident"
+          },
+          {
+            "tool": "add_work_note",
+            "what": "add a work note",
+            "verdict": "allow",
+            "rule": "R06-add-work-note"
+          },
+          {
+            "tool": "update_incident",
+            "what": "update listed fields",
+            "verdict": "allow",
+            "rule": "R07-update-listed-fields"
+          },
+          {
+            "tool": "update_incident",
+            "what": "reassign (needs approval)",
+            "verdict": "ask",
+            "rule": "R09-reassign-needs-approval"
+          },
+          {
+            "tool": "update_incident",
+            "what": "raise priority to critical (needs approval)",
+            "verdict": "ask",
+            "rule": "R10-raise-priority-critical-needs-approval"
+          },
+          {
+            "tool": "resolve_incident",
+            "what": "resolve an incident (needs approval)",
+            "verdict": "ask",
+            "rule": "R08-resolve-needs-approval"
+          }
+        ]
+      },
+      "team": {
+        "status": 200,
+        "isError": false,
+        "numbers": [],
+        "meta": {
+          "ok": true,
+          "verdict": "allow",
+          "rule": "R01-read-own-or-team-incidents",
+          "count": 0,
+          "scope": "team"
+        }
+      },
+      "company": {
+        "status": 200,
+        "isError": false,
+        "count": 8,
+        "fields": [
+          "assignment_group",
+          "category",
+          "number",
+          "priority",
+          "short_description",
+          "state"
+        ]
+      },
+      "mine": {
+        "status": 200,
+        "numbers": [
+          "INC0010001",
+          "INC0010002",
+          "INC0010006",
+          "INC0010010",
+          "INC0010020",
+          "INC0010030",
+          "INC0010050",
+          "INC0010060"
+        ]
+      }
+    }
+  },
+  "checks": [
+    {
+      "name": "alice.okafor: token subject is the person",
+      "pass": true
+    },
+    {
+      "name": "alice.okafor: whoami names the person",
+      "pass": true
+    },
+    {
+      "name": "alice.okafor: every incident returned is one the mock shows them directly",
+      "pass": true,
+      "detail": {
+        "returned": 29,
+        "leaked": []
+      }
+    },
+    {
+      "name": "ben.lindqvist: token subject is the person",
+      "pass": true
+    },
+    {
+      "name": "ben.lindqvist: whoami names the person",
+      "pass": true
+    },
+    {
+      "name": "ben.lindqvist: every incident returned is one the mock shows them directly",
+      "pass": true,
+      "detail": {
+        "returned": 30,
+        "leaked": []
+      }
+    },
+    {
+      "name": "carla.mendes: token subject is the person",
+      "pass": true
+    },
+    {
+      "name": "carla.mendes: whoami names the person",
+      "pass": true
+    },
+    {
+      "name": "carla.mendes: every incident returned is one the mock shows them directly",
+      "pass": true,
+      "detail": {
+        "returned": 30,
+        "leaked": []
+      }
+    },
+    {
+      "name": "dmitri.volkov: token subject is the person",
+      "pass": true
+    },
+    {
+      "name": "dmitri.volkov: whoami names the person",
+      "pass": true
+    },
+    {
+      "name": "dmitri.volkov: every incident returned is one the mock shows them directly",
+      "pass": true,
+      "detail": {
+        "returned": 29,
+        "leaked": []
+      }
+    },
+    {
+      "name": "tomas.brandt: token subject is the person",
+      "pass": true
+    },
+    {
+      "name": "tomas.brandt: whoami names the person",
+      "pass": true
+    },
+    {
+      "name": "tomas.brandt: every incident returned is one the mock shows them directly",
+      "pass": true,
+      "detail": {
+        "returned": 12,
+        "leaked": []
+      }
+    },
+    {
+      "name": "hana.petrova: token subject is the person",
+      "pass": true
+    },
+    {
+      "name": "hana.petrova: whoami names the person",
+      "pass": true
+    },
+    {
+      "name": "hana.petrova: every incident returned is one the mock shows them directly",
+      "pass": true,
+      "detail": {
+        "returned": 8,
+        "leaked": []
+      }
+    },
+    {
+      "name": "alice and ben (different teams) see different team incidents",
+      "pass": true,
+      "detail": {
+        "alice": 9,
+        "ben": 14,
+        "overlap": []
+      }
+    },
+    {
+      "name": "alice cannot read INC0010005, a confidential incident only another team can see",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "meta": {
+          "ok": false,
+          "verdict": "allow",
+          "rule": "R01-read-own-or-team-incidents",
+          "status": "refused_by_servicenow",
+          "downstream_status": 404,
+          "message": "No such record, or you are not allowed to see it."
+        }
+      }
+    },
+    {
+      "name": "dmitri can read INC0010005",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "meta": {
+          "ok": true,
+          "verdict": "allow",
+          "rule": "R01-read-own-or-team-incidents"
+        }
+      }
+    },
+    {
+      "name": "the contractor gets no contact fields",
+      "pass": true,
+      "detail": {
+        "number": "INC0010003",
+        "fields": [
+          "active",
+          "assigned_to",
+          "assignment_group",
+          "caller_id",
+          "category",
+          "close_code",
+          "close_notes",
+          "correlation_id",
+          "description",
+          "impact",
+          "number",
+          "opened_by",
+          "priority",
+          "short_description",
+          "state",
+          "subcategory",
+          "sys_created_on",
+          "sys_id",
+          "sys_mod_count",
+          "sys_updated_on",
+          "urgency",
+          "work_notes"
+        ]
+      }
+    },
+    {
+      "name": "a help desk analyst can create an incident within the rulebook (written with her own exchanged token)",
+      "pass": true,
+      "detail": {
+        "meta": {
+          "ok": true,
+          "verdict": "allow",
+          "rule": "R05-create-incident",
+          "status": "done",
+          "number": "INC0010061"
+        }
+      }
+    },
+    {
+      "name": "an ordinary employee without the itil role is refused by ServiceNow itself: her own permissions apply",
+      "pass": true,
+      "detail": {
+        "meta": {
+          "ok": false,
+          "verdict": "allow",
+          "rule": "R05-create-incident",
+          "status": "refused_by_servicenow",
+          "downstream_status": 403,
+          "message": "ServiceNow does not let you do that."
+        }
+      }
+    },
+    {
+      "name": "resolving needs a second person's approval (ask)",
+      "pass": true,
+      "detail": {
+        "meta": {
+          "ok": true,
+          "verdict": "ask",
+          "rule": "R08-resolve-needs-approval",
+          "status": "pending_approval",
+          "proposal_id": "prp_bb767aa28c13",
+          "expires_at": "2026-12-05T09:39:36.307Z",
+          "message": "This change needs another person's approval. Nothing has been changed yet."
+        }
+      }
+    },
+    {
+      "name": "no token: 401 with resource metadata",
+      "pass": true,
+      "detail": {
+        "status": 401,
+        "www_authenticate": "Bearer resource_metadata=\"http://aag-gateway.aag.svc:8787/.well-known/oauth-protected-resource\""
+      }
+    },
+    {
+      "name": "a token edited to name someone else is refused",
+      "pass": true,
+      "detail": {
+        "status": 401,
+        "body": "{\"error\":\"invalid_token\",\"error_description\":\"The token signature is not valid.\"}"
+      }
+    },
+    {
+      "name": "the read-only agent application cannot write (scope or rulebook)",
+      "pass": true,
+      "detail": {
+        "status": 403,
+        "body": "{\"error\":\"insufficient_scope\",\"error_description\":\"The token needs the servicenow.write scope.\"}"
+      }
+    },
+    {
+      "name": "token exchange at Keycloak for alice.okafor: same person, audience servicenow",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "claims": {
+          "iss": "https://keycloak.aag-identity.svc:8443/realms/aag",
+          "sub": "alice.okafor",
+          "aud": "servicenow",
+          "azp": "agent-access-gateway",
+          "scope": "",
+          "lifetime_s": 600
+        },
+        "issued_token_type": "urn:ietf:params:oauth:token-type:access_token"
+      }
+    },
+    {
+      "name": "token exchange at Keycloak for ben.lindqvist: same person, audience servicenow",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "claims": {
+          "iss": "https://keycloak.aag-identity.svc:8443/realms/aag",
+          "sub": "ben.lindqvist",
+          "aud": "servicenow",
+          "azp": "agent-access-gateway",
+          "scope": "",
+          "lifetime_s": 600
+        },
+        "issued_token_type": "urn:ietf:params:oauth:token-type:access_token"
+      }
+    },
+    {
+      "name": "token exchange to an audience the gateway is not allowed is refused",
+      "pass": true,
+      "detail": {
+        "status": 400,
+        "error": "invalid_request",
+        "error_description": "Requested audience not available: agent-helpdesk"
+      }
+    }
+  ],
+  "exchange": {
+    "alice.okafor": {
+      "status": 200,
+      "claims": {
+        "iss": "https://keycloak.aag-identity.svc:8443/realms/aag",
+        "sub": "alice.okafor",
+        "aud": "servicenow",
+        "azp": "agent-access-gateway",
+        "scope": "",
+        "lifetime_s": 600
+      },
+      "issued_token_type": "urn:ietf:params:oauth:token-type:access_token"
+    },
+    "ben.lindqvist": {
+      "status": 200,
+      "claims": {
+        "iss": "https://keycloak.aag-identity.svc:8443/realms/aag",
+        "sub": "ben.lindqvist",
+        "aud": "servicenow",
+        "azp": "agent-access-gateway",
+        "scope": "",
+        "lifetime_s": 600
+      },
+      "issued_token_type": "urn:ietf:params:oauth:token-type:access_token"
+    },
+    "wrong_audience": {
+      "status": 400,
+      "error": "invalid_request",
+      "error_description": "Requested audience not available: agent-helpdesk"
+    }
+  },
+  "passed": 31,
+  "failed": 0
+}

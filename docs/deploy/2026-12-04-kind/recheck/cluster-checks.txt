@@ -1,0 +1,72 @@
+## versions
+Client Version: v1.31.2
+Kustomize Version: v5.4.2
+Server Version: v1.31.2
+## pods
+NAMESPACE             NAME                                        READY   STATUS        RESTARTS   AGE     IP              NODE                NOMINATED NODE   READINESS GATES
+aag-data              gateway-db-0                                1/1     Running       0          2m30s   192.168.88.27   aag-control-plane   <none>           <none>
+aag-identity          keycloak-58b7457fd9-xn9mr                   1/1     Running       0          4m11s   192.168.88.22   aag-control-plane   <none>           <none>
+aag-identity          postgres-0                                  1/1     Running       0          3m10s   192.168.88.26   aag-control-plane   <none>           <none>
+aag-mock-servicenow   mock-servicenow-74fbc6f568-9hmxp            1/1     Running       0          3m14s   192.168.88.25   aag-control-plane   <none>           <none>
+aag                   aag-approver-774c75d744-bxmjr               1/1     Running       0          2m23s   192.168.88.28   aag-control-plane   <none>           <none>
+aag                   aag-approver-774c75d744-gm2zb               1/1     Running       0          2m21s   192.168.88.30   aag-control-plane   <none>           <none>
+aag                   aag-gateway-b754d464c-wj265                 1/1     Running       0          103s    192.168.88.33   aag-control-plane   <none>           <none>
+aag                   aag-gateway-b754d464c-xvmr6                 1/1     Running       0          2m8s    192.168.88.32   aag-control-plane   <none>           <none>
+aag                   aag-migrate-zqw9z                           0/1     Completed     2          12m     192.168.88.3    aag-control-plane   <none>           <none>
+aag                   test-client                                 1/1     Running       0          12m     192.168.88.4    aag-control-plane   <none>           <none>
+default               ingress-probe                               1/1     Terminating   0          43s     192.168.88.34   aag-control-plane   <none>           <none>
+kube-system           calico-kube-controllers-5d7d9cdfd8-td9bp    1/1     Running       0          12m     192.168.88.12   aag-control-plane   <none>           <none>
+kube-system           calico-node-rxqm6                           1/1     Running       0          12m     172.19.0.2      aag-control-plane   <none>           <none>
+kube-system           coredns-7c65d6cfc9-52sj8                    1/1     Running       0          12m     192.168.88.10   aag-control-plane   <none>           <none>
+kube-system           coredns-7c65d6cfc9-q56ks                    1/1     Running       0          12m     192.168.88.5    aag-control-plane   <none>           <none>
+kube-system           etcd-aag-control-plane                      1/1     Running       0          13m     172.19.0.2      aag-control-plane   <none>           <none>
+kube-system           kube-apiserver-aag-control-plane            1/1     Running       0          13m     172.19.0.2      aag-control-plane   <none>           <none>
+kube-system           kube-controller-manager-aag-control-plane   1/1     Running       0          13m     172.19.0.2      aag-control-plane   <none>           <none>
+kube-system           kube-proxy-flkvv                            1/1     Running       0          12m     172.19.0.2      aag-control-plane   <none>           <none>
+kube-system           kube-scheduler-aag-control-plane            1/1     Running       0          13m     172.19.0.2      aag-control-plane   <none>           <none>
+local-path-storage    local-path-provisioner-57c5987fd4-8qhbf     1/1     Running       0          12m     192.168.88.11   aag-control-plane   <none>           <none>
+## namespace aag pod security labels
+{"kubernetes.io/metadata.name":"aag","pod-security.kubernetes.io/enforce":"restricted","pod-security.kubernetes.io/enforce-version":"v1.31"}
+## gateway pod security context, as running
+{"fsGroup":10001,"runAsGroup":10001,"runAsNonRoot":true,"runAsUser":10001,"seccompProfile":{"type":"RuntimeDefault"}}
+gateway: {"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"readOnlyRootFilesystem":true}
+## process user inside the gateway container
+uid 10001 gid 10001 groups 10001
+## root filesystem is read-only (expect EROFS)
+EROFS
+## secret files: mode and owner (the gateway refuses any file other users can read)
+audit.key 440 uid 0 gid 10001
+gateway-client-secret 440 uid 0 gid 10001
+## network rules in force
+NAME            POD-SELECTOR                             AGE
+aag-db-egress   aag/db=true                              12m
+aag-egress      aag/egress=identity-and-servicenow       12m
+aag-ingress     app.kubernetes.io/name=aag               12m
+default-deny    <none>                                   12m
+test-client     app.kubernetes.io/name=aag-test-client   12m
+## from the gateway pod: allowed destinations (expect an HTTP status)
+reached https://keycloak.aag-identity.svc:8443/realms/aag/.well-known/openid-configuration 200
+reached https://mock-servicenow.aag-mock-servicenow.svc:8443/healthz 200
+## from the gateway pod: everything else (expect blocked)
+blocked http://postgres.aag-identity.svc:5432/ TimeoutError
+blocked https://kubernetes.default.svc/version TimeoutError
+blocked http://aag-approver.aag.svc:8788/login TimeoutError
+blocked https://example.com/ TimeoutError
+## from the test client: the mock ServiceNow directly (expect blocked; only the gateway may call it)
+blocked TimeoutError
+## the gateway's database: reachable from the gateway pod, not from the test client (expect connected, then blocked)
+connected
+blocked (timeout)
+## audit: the audit_log table in the database is the record; check its chain, from a gateway pod
+{"source":"audit_log table","anchor_checked":false,"ok":true,"records":298,"head":"e3bb9607e7d42d07dc743be9f971f278fa97a8d5d1669735fcb16aec933d5385"}
+## audit: the gateway's own login cannot change or remove audit rows (expect refused for all three)
+{"login":"aag_gateway","update":"refused (42501: permission denied for table audit_log)","delete":"refused (42501: permission denied for table audit_log)","truncate":"refused (42501: permission denied for table audit_log)"}
+## audit: copies on each pod's standard output, for the cluster's log collection (records each container wrote since it last started; a restarted container's earlier lines are only in the cluster's log store)
+aag-approver-774c75d744-bxmjr: 0
+aag-approver-774c75d744-gm2zb: 0
+aag-gateway-b754d464c-wj265: 0
+aag-gateway-b754d464c-xvmr6: 55
+## the migration Job, run as the database owner
+NAME          STATUS     COMPLETIONS   DURATION   AGE
+aag-migrate   Complete   1/1           31s        12m
+{"applied_now":[1,2,3],"recorded":["001_shared_state.sql","002_audit_leases_logins.sql","003_pause_switch.sql"]}

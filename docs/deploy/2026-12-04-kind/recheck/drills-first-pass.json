@@ -1,0 +1,298 @@
+{
+  "at": "2026-12-04T09:46:16Z",
+  "cluster": "kind v0.25.0, Kubernetes v1.31.2, Calico v3.29.1",
+  "drills": [
+    {
+      "name": "idp",
+      "expected": "Keycloak scaled to zero: a person with no cached ServiceNow token is refused; gateway pods restarted while it is down refuse everyone (keys cannot be fetched); new sign-ins fail; all of it recovers when Keycloak returns.",
+      "steps": [
+        {
+          "step": "gateway pods restarted (empty caches); alice whoami",
+          "saw": {
+            "status": 200,
+            "isError": false,
+            "meta": {
+              "ok": true,
+              "verdict": "allow",
+              "rule": "R00-whoami",
+              "subject": "alice.okafor",
+              "groups": [
+                "service-desk-alpha"
+              ],
+              "agent_application": "agent-helpdesk",
+              "scopes": [
+                "servicenow.write",
+                "servicenow.read"
+              ],
+              "rulebook_version": "2026-12-02.1",
+              "may_do": [
+                {
+                  "tool": "search_incidents",
+                  "what": "search team incidents",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "search_incidents",
+                  "what": "search company incidents (fields trimmed)",
+                  "verdict": "allow",
+                  "rule": "R02-search-company-incidents-trimmed"
+                },
+                {
+                  "tool": "get_incident",
+                  "what": "read an incident",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "list_my_incidents",
+                  "what": "list my incidents",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "search_knowledge",
+                  "what": "search knowledge",
+                  "verdict": "allow",
+                  "rule": "R03-read-knowledge-trimmed"
+                },
+                {
+                  "tool": "get_change_request",
+                  "what": "read a change request",
+                  "verdict": "allow",
+                  "rule": "R04-read-change-request"
+                },
+                {
+                  "tool": "create_incident",
+                  "what": "create an incident",
+                  "verdict": "allow",
+                  "rule": "R05-create-incident"
+                },
+                {
+                  "tool": "add_work_note",
+                  "what": "add a work note",
+                  "verdict": "allow",
+                  "rule": "R06-add-work-note"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "update listed fields",
+                  "verdict": "allow",
+                  "rule": "R07-update-listed-fields"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "reassign (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R09-reassign-needs-approval"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "raise priority to critical (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R10-raise-priority-critical-needs-approval"
+                },
+                {
+                  "tool": "resolve_incident",
+                  "what": "resolve an incident (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R08-resolve-needs-approval"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "step": "keycloak at zero; alice whoami (cached only on the pod that served her before; two replicas)",
+          "saw": {
+            "status": 200,
+            "isError": false,
+            "meta": {
+              "ok": true,
+              "verdict": "allow",
+              "rule": "R00-whoami",
+              "subject": "alice.okafor",
+              "groups": [
+                "service-desk-alpha"
+              ],
+              "agent_application": "agent-helpdesk",
+              "scopes": [
+                "servicenow.write",
+                "servicenow.read"
+              ],
+              "rulebook_version": "2026-12-02.1",
+              "may_do": [
+                {
+                  "tool": "search_incidents",
+                  "what": "search team incidents",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "search_incidents",
+                  "what": "search company incidents (fields trimmed)",
+                  "verdict": "allow",
+                  "rule": "R02-search-company-incidents-trimmed"
+                },
+                {
+                  "tool": "get_incident",
+                  "what": "read an incident",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "list_my_incidents",
+                  "what": "list my incidents",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "search_knowledge",
+                  "what": "search knowledge",
+                  "verdict": "allow",
+                  "rule": "R03-read-knowledge-trimmed"
+                },
+                {
+                  "tool": "get_change_request",
+                  "what": "read a change request",
+                  "verdict": "allow",
+                  "rule": "R04-read-change-request"
+                },
+                {
+                  "tool": "create_incident",
+                  "what": "create an incident",
+                  "verdict": "allow",
+                  "rule": "R05-create-incident"
+                },
+                {
+                  "tool": "add_work_note",
+                  "what": "add a work note",
+                  "verdict": "allow",
+                  "rule": "R06-add-work-note"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "update listed fields",
+                  "verdict": "allow",
+                  "rule": "R07-update-listed-fields"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "reassign (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R09-reassign-needs-approval"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "raise priority to critical (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R10-raise-priority-critical-needs-approval"
+                },
+                {
+                  "tool": "resolve_incident",
+                  "what": "resolve an incident (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R08-resolve-needs-approval"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "step": "ben whoami (never served: needs an exchange)",
+          "saw": {
+            "status": 200,
+            "isError": true,
+            "meta": {
+              "ok": false,
+              "verdict": "allow",
+              "rule": "R00-whoami",
+              "status": "refused_by_servicenow",
+              "downstream_status": 401,
+              "reason": "identity_provider_unavailable",
+              "message": "The sign-in server could not be reached to act as you in ServiceNow. Nothing was done. Try again shortly."
+            }
+          }
+        },
+        {
+          "step": "new sign-in for dmitri",
+          "saw": {
+            "signed_in": false,
+            "error": "command terminated with exit code 1"
+          }
+        },
+        {
+          "error": "TimeoutExpired: Command '['kubectl', '--context', 'kind-aag', '-n', 'aag', 'rollout', 'status', 'deploy/aag-gateway', '--timeout=300s']' timed out after 300 seconds"
+        }
+      ],
+      "passed": false,
+      "seconds": 328.3
+    },
+    {
+      "name": "backend",
+      "expected": "The mock ServiceNow scaled to zero: calls fail with a clear error and nothing is written; service returns with it.",
+      "steps": [
+        {
+          "error": "RuntimeError: kubectl exec -i test-client -- node /scripts/aag-client.mjs raw-token alice.okafor agent-helpdesk: error: fetch failed\ncommand terminated with exit code 1"
+        }
+      ],
+      "passed": false,
+      "seconds": 10.7
+    },
+    {
+      "name": "postgres",
+      "expected": "Keycloak's Postgres scaled to zero: the gateway does not use that database, so it keeps serving signed-in people; new sign-ins fail until Postgres returns.",
+      "steps": [
+        {
+          "error": "RuntimeError: kubectl exec -i test-client -- node /scripts/aag-client.mjs raw-token alice.okafor agent-helpdesk: error: fetch failed\ncommand terminated with exit code 1"
+        }
+      ],
+      "passed": false,
+      "seconds": 10.7
+    },
+    {
+      "name": "gateway_db",
+      "expected": "The gateway's own database scaled to zero: the gateway refuses every call (fails closed) and nothing reaches ServiceNow; the approval page cannot sign anyone in; both recover on their own when the database returns.",
+      "steps": [
+        {
+          "error": "RuntimeError: kubectl exec -i test-client -- node /scripts/aag-client.mjs raw-token alice.okafor agent-helpdesk: error: fetch failed\ncommand terminated with exit code 1"
+        }
+      ],
+      "passed": false,
+      "seconds": 10.7
+    },
+    {
+      "name": "restart_approval",
+      "expected": "Every gateway and approval page pod is replaced while a change waits for approval: the proposal stays in the shared database, is still on the page, and the requester's retry finds the same proposal.",
+      "steps": [
+        {
+          "error": "RuntimeError: kubectl exec -i test-client -- node /scripts/aag-client.mjs raw-token alice.okafor agent-helpdesk: error: fetch failed\ncommand terminated with exit code 1"
+        }
+      ],
+      "passed": false,
+      "seconds": 10.7
+    },
+    {
+      "name": "two_replicas",
+      "expected": "Two gateway pods, each called directly: the daily change cap (25 a person) holds across both, the same change asked at each pod is one proposal, and the audit table stays one valid chain.",
+      "steps": [
+        {
+          "error": "RuntimeError: kubectl exec -i test-client -- node /scripts/aag-client.mjs raw-token carla.mendes agent-helpdesk: error: fetch failed\ncommand terminated with exit code 1"
+        }
+      ],
+      "passed": false,
+      "seconds": 10.8
+    },
+    {
+      "name": "pod_loss",
+      "expected": "One gateway pod deleted while calls keep coming through the Service: the other pod keeps serving, the deleted one is replaced, and the PodDisruptionBudget keeps at least one pod during a voluntary eviction.",
+      "steps": [
+        {
+          "error": "RuntimeError: kubectl exec -i test-client -- node /scripts/aag-client.mjs raw-token alice.okafor agent-helpdesk: error: fetch failed\ncommand terminated with exit code 1"
+        }
+      ],
+      "passed": false,
+      "seconds": 10.7
+    }
+  ]
+}
