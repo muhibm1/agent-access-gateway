@@ -1,0 +1,107 @@
+# The identity provider for the kind proof: Keycloak 26.5.2 with the invented company realm, and its Postgres.
+# The Secrets (keycloak-env, keycloak-tls, postgres) and the realm ConfigMap are created by deploy/kind/up.sh.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: aag-identity
+---
+apiVersion: v1
+kind: Service
+metadata: { name: postgres, namespace: aag-identity }
+spec:
+  selector: { app: postgres }
+  ports: [{ port: 5432, targetPort: 5432 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: postgres, namespace: aag-identity }
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector: { matchLabels: { app: postgres } }
+  template:
+    metadata: { labels: { app: postgres } }
+    spec:
+      securityContext: { fsGroup: 999 }
+      containers:
+        - name: postgres
+          image: mirror.gcr.io/library/postgres:16.4-bookworm
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: POSTGRES_DB, value: keycloak }
+            - { name: POSTGRES_USER, value: keycloak }
+            - { name: POSTGRES_PASSWORD_FILE, value: /run/pg/password }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          ports: [{ containerPort: 5432 }]
+          readinessProbe:
+            exec: { command: ["pg_isready", "-U", "keycloak", "-d", "keycloak"] }
+            periodSeconds: 5
+          volumeMounts:
+            - { name: pgdata, mountPath: /var/lib/postgresql/data }
+            - { name: pw, mountPath: /run/pg, readOnly: true }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 512Mi }
+      volumes:
+        - name: pw
+          secret: { secretName: postgres, defaultMode: 0440 }
+  volumeClaimTemplates:
+    - metadata: { name: pgdata }
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources: { requests: { storage: 1Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: keycloak, namespace: aag-identity }
+spec:
+  selector: { app: keycloak }
+  ports: [{ name: https, port: 8443, targetPort: 8443 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: keycloak, namespace: aag-identity }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: keycloak } }
+  template:
+    metadata: { labels: { app: keycloak } }
+    spec:
+      securityContext: { fsGroup: 1000, runAsNonRoot: true, runAsUser: 1000 }
+      containers:
+        - name: keycloak
+          image: quay.io/keycloak/keycloak:26.5.2
+          imagePullPolicy: IfNotPresent
+          args: ["start", "--import-realm"]
+          envFrom:
+            - secretRef: { name: keycloak-env }
+          env:
+            - { name: KC_DB, value: postgres }
+            - { name: KC_DB_URL, value: "jdbc:postgresql://postgres:5432/keycloak" }
+            - { name: KC_DB_USERNAME, value: keycloak }
+            - { name: KC_HOSTNAME, value: "https://keycloak.aag-identity.svc:8443" }
+            - { name: KC_HTTP_ENABLED, value: "false" }
+            - { name: KC_HTTPS_PORT, value: "8443" }
+            - { name: KC_HTTPS_CERTIFICATE_FILE, value: /opt/keycloak/conf/tls/tls.crt }
+            - { name: KC_HTTPS_CERTIFICATE_KEY_FILE, value: /opt/keycloak/conf/tls/tls.key }
+            - { name: KC_HEALTH_ENABLED, value: "true" }
+          ports: [{ containerPort: 8443 }]
+          readinessProbe:
+            httpGet: { path: /health/ready, port: 9000, scheme: HTTPS }
+            periodSeconds: 5
+            failureThreshold: 3
+          startupProbe:
+            httpGet: { path: /health/started, port: 9000, scheme: HTTPS }
+            periodSeconds: 5
+            failureThreshold: 60
+          volumeMounts:
+            - { name: realm, mountPath: /opt/keycloak/data/import, readOnly: true }
+            - { name: tls, mountPath: /opt/keycloak/conf/tls, readOnly: true }
+          resources:
+            requests: { cpu: 250m, memory: 768Mi }
+            limits: { memory: 1536Mi }
+      volumes:
+        - name: realm
+          configMap: { name: keycloak-realm }
+        - name: tls
+          secret: { secretName: keycloak-tls, defaultMode: 0440 }

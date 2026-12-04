@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: aag-gateway
+  labels: { app.kubernetes.io/name: aag, app.kubernetes.io/component: gateway }
+spec:
+  selector: { app.kubernetes.io/name: aag, app.kubernetes.io/component: gateway }
+  ports:
+    - { name: mcp, port: 8787, targetPort: mcp }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: aag-approver
+  labels: { app.kubernetes.io/name: aag, app.kubernetes.io/component: approver }
+spec:
+  selector: { app.kubernetes.io/name: aag, app.kubernetes.io/component: approver }
+  ports:
+    - { name: page, port: 8788, targetPort: page }

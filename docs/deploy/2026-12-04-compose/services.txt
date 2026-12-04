@@ -1,0 +1,8 @@
+SERVICE           IMAGE                                                                                                                  STATUS
+approver          agent-access-gateway:dev                                                                                               Up 6 seconds (healthy)
+gateway           agent-access-gateway:dev                                                                                               Up 6 seconds (healthy)
+gateway-db        mirror.gcr.io/library/postgres:16.4-bookworm@sha256:e62fbf9d3e2b49816a32c400ed2dba83e3b361e6833e624024309c35d334b412   Up 52 seconds (healthy)
+keycloak          quay.io/keycloak/keycloak:26.5.2@sha256:fb31a59deb46f746f2aaa25adc5da39ceccac4fd22d36a519562b0bf02e8df20               Up 46 seconds (healthy)
+log-collector     cr.fluentbit.io/fluent/fluent-bit:3.2.10@sha256:d6dec000c4929a439562525728c708f6e99800d7ddc82efd6aa4f45f3a20b562       Up 52 seconds
+mock-servicenow   aag-mock-servicenow:dev                                                                                                Up 52 seconds (healthy)
+postgres          mirror.gcr.io/library/postgres:16.4-bookworm@sha256:e62fbf9d3e2b49816a32c400ed2dba83e3b361e6833e624024309c35d334b412   Up 52 seconds (healthy)

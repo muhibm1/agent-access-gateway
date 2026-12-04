@@ -1,0 +1,33 @@
+{
+  "records": 83,
+  "first": "2026-12-04T08:03:40.759Z",
+  "last": "2026-12-04T08:03:44.523Z",
+  "by_stage": {
+    "intent": 36,
+    "result": 36,
+    "signin": 5,
+    "decision": 2,
+    "approval": 4
+  },
+  "by_verdict": {
+    "allow": 67,
+    "ask": 10,
+    "deny": 6
+  },
+  "by_rule": {
+    "R00-whoami": 12,
+    "R01-read-own-or-team-incidents": 34,
+    "R02-search-company-incidents-trimmed": 12,
+    "R05-create-incident": 4,
+    "R08-resolve-needs-approval": 10,
+    "pass.missing_token": 1,
+    "pass.bad_signature": 1,
+    "pass.insufficient_scope": 1,
+    "approver.signin": 3,
+    "approver.view.self_approval": 1,
+    "approver.view.not_an_approver": 1,
+    "approver.view": 1,
+    "approver.csrf_failed": 1,
+    "approval.recorded": 1
+  }
+}

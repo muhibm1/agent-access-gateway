@@ -1,0 +1,4 @@
+# Local-only files: the build proxy certificate and the generated test certificates and keys.
+build-ca/ca.crt
+compose/.local/
+k8s/overlays/kind/.local/

@@ -1,0 +1,501 @@
+{
+  "realm": "aag",
+  "displayName": "Agent Access Gateway test company (invented)",
+  "enabled": true,
+  "sslRequired": "all",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": false,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 600,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "defaultSignatureAlgorithm": "RS256",
+  "attributes": {
+    "_comment": "Every person, group and password in this file is invented. The passwords are fake test values for a local stack and must never be used anywhere else."
+  },
+  "groups": [
+    {
+      "name": "service-desk-alpha",
+      "path": "/service-desk-alpha"
+    },
+    {
+      "name": "service-desk-bravo",
+      "path": "/service-desk-bravo"
+    },
+    {
+      "name": "vendor-desk",
+      "path": "/vendor-desk"
+    },
+    {
+      "name": "security-operations",
+      "path": "/security-operations"
+    },
+    {
+      "name": "hr-case-team",
+      "path": "/hr-case-team"
+    },
+    {
+      "name": "change-advisory",
+      "path": "/change-advisory"
+    },
+    {
+      "name": "team-managers",
+      "path": "/team-managers"
+    },
+    {
+      "name": "change-managers",
+      "path": "/change-managers"
+    }
+  ],
+  "users": [
+    {
+      "id": "alice.okafor",
+      "username": "alice.okafor",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Okafor",
+      "email": "alice.okafor@example.test",
+      "attributes": {
+        "title": [
+          "Help desk analyst"
+        ],
+        "department": [
+          "Service Desk"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "fake-test-password-alice",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/service-desk-alpha"
+      ]
+    },
+    {
+      "id": "ben.lindqvist",
+      "username": "ben.lindqvist",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Ben",
+      "lastName": "Lindqvist",
+      "email": "ben.lindqvist@example.test",
+      "attributes": {
+        "title": [
+          "Help desk analyst"
+        ],
+        "department": [
+          "Service Desk"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "fake-test-password-ben",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/service-desk-bravo"
+      ]
+    },
+    {
+      "id": "carla.mendes",
+      "username": "carla.mendes",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Carla",
+      "lastName": "Mendes",
+      "email": "carla.mendes@example.test",
+      "attributes": {
+        "title": [
+          "Service desk manager"
+        ],
+        "department": [
+          "Service Desk"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "fake-test-password-carla",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/service-desk-alpha",
+        "/hr-case-team",
+        "/team-managers"
+      ]
+    },
+    {
+      "id": "dmitri.volkov",
+      "username": "dmitri.volkov",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Dmitri",
+      "lastName": "Volkov",
+      "email": "dmitri.volkov@example.test",
+      "attributes": {
+        "title": [
+          "Change manager"
+        ],
+        "department": [
+          "IT Operations"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "fake-test-password-dmitri",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/change-advisory",
+        "/security-operations",
+        "/change-managers"
+      ]
+    },
+    {
+      "id": "tomas.brandt",
+      "username": "tomas.brandt",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Tomas",
+      "lastName": "Brandt",
+      "email": "tomas.brandt@vendor.example.test",
+      "attributes": {
+        "title": [
+          "Contractor"
+        ],
+        "department": [
+          "Vendor Desk"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "fake-test-password-tomas",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/vendor-desk"
+      ]
+    },
+    {
+      "id": "hana.petrova",
+      "username": "hana.petrova",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Hana",
+      "lastName": "Petrova",
+      "email": "hana.petrova@example.test",
+      "attributes": {
+        "title": [
+          "Finance analyst"
+        ],
+        "department": [
+          "Finance"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "fake-test-password-hana",
+          "temporary": false
+        }
+      ],
+      "groups": []
+    }
+  ],
+  "clientScopes": [
+    {
+      "name": "basic",
+      "description": "The person's id (sub) and sign-in time. Without it a token names nobody.",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "sub",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper",
+          "consentRequired": false,
+          "config": {
+            "access.token.claim": "true",
+            "introspection.token.claim": "true",
+            "id.token.claim": "true"
+          }
+        },
+        {
+          "name": "auth_time",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usersessionmodel-note-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.session.note": "AUTH_TIME",
+            "claim.name": "auth_time",
+            "jsonType.label": "long",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "gateway-audience",
+      "description": "Makes a token for the gateway: audience agent-access-gateway, plus the person's groups.",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience: agent-access-gateway",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "agent-access-gateway",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "name": "servicenow-audience",
+      "description": "Lets the gateway exchange a person's token for one made out to the servicenow audience.",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience: servicenow",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "servicenow",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "servicenow.read",
+      "description": "Read tickets, articles and change requests through the gateway.",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Read your ServiceNow tickets"
+      }
+    },
+    {
+      "name": "servicenow.write",
+      "description": "Create and change tickets through the gateway, within the rulebook.",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Change your ServiceNow tickets"
+      }
+    },
+    {
+      "name": "approver-identity",
+      "description": "Lets the approver page read who signed in (ID token).",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "username",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "username",
+            "claim.name": "preferred_username",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "defaultDefaultClientScopes": [
+    "basic"
+  ],
+  "defaultOptionalClientScopes": [],
+  "clients": [
+    {
+      "clientId": "agent-helpdesk",
+      "name": "Help desk agent application (public, PKCE)",
+      "description": "The agent application people sign in to. Public client: it holds no secret, so it must use PKCE.",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false,
+      "redirectUris": [
+        "http://127.0.0.1:8976/callback"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://127.0.0.1:8976/"
+      },
+      "defaultClientScopes": [
+        "basic",
+        "gateway-audience",
+        "servicenow.read",
+        "servicenow.write"
+      ],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "agent-readonly",
+      "name": "Read-only agent application (public, PKCE)",
+      "description": "A second agent application. The rulebook refuses it every change.",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "redirectUris": [
+        "http://127.0.0.1:8976/callback"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "defaultClientScopes": [
+        "basic",
+        "gateway-audience",
+        "servicenow.read"
+      ],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "agent-access-gateway",
+      "name": "Agent Access Gateway (resource and token exchange client)",
+      "description": "The gateway. Tokens for agents are made out to this id. It may exchange a person's token for one made out to servicenow (standard token exchange).",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${AAG_GATEWAY_CLIENT_SECRET}",
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false,
+      "attributes": {
+        "standard.token.exchange.enabled": "true"
+      },
+      "defaultClientScopes": [
+        "basic",
+        "servicenow-audience"
+      ],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "servicenow",
+      "name": "ServiceNow (audience only)",
+      "description": "Stands for the ServiceNow instance. It signs nobody in; it exists so tokens can be made out to it.",
+      "enabled": true,
+      "publicClient": false,
+      "bearerOnly": false,
+      "clientAuthenticatorType": "client-secret",
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "aag-approver",
+      "name": "Approver web page (confidential)",
+      "description": "The page where a second person approves a pending change. Its access token is made out to the gateway, so the gateway can check, as the approver, that the approver may read the record.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${AAG_APPROVER_CLIENT_SECRET}",
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false,
+      "redirectUris": [
+        "https://localhost:8788/callback"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "defaultClientScopes": [
+        "basic",
+        "approver-identity",
+        "gateway-audience"
+      ],
+      "optionalClientScopes": []
+    }
+  ]
+}

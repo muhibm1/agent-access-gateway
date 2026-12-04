@@ -1,0 +1,275 @@
+# The local stack: a real identity provider (Keycloak) with an invented company and its database, the gateway's
+# own database (shared state: proposals, limits, sessions), the mock ServiceNow, the gateway, the approval page
+# and a log collector. Nothing here is a real company,
+# a real ServiceNow or a cloud account.
+#
+# Before the first start:
+#   deploy/compose/make-local-secrets.sh            # test certificates and random secrets, in .local/
+#   deploy/build-image.sh dev                        # builds agent-access-gateway:dev and aag-mock-servicenow:dev
+# Then:
+#   docker compose -f deploy/compose/docker-compose.yml up -d --wait
+#
+# Every image is pinned to a version and a digest. The gateway and the approver run read-only, as user 10001,
+# with every Linux capability dropped. Secrets reach them only as files.
+name: aag
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: ["ALL"]
+  security_opt: ["no-new-privileges:true"]
+
+x-gateway-env: &gateway-env
+  # The identity provider. Its name is "keycloak" inside this network; the issuer must match the tokens exactly.
+  GATEWAY_ISSUER: https://keycloak:8443/realms/aag
+  GATEWAY_JWKS_URL: https://keycloak:8443/realms/aag/protocol/openid-connect/certs
+  # Tokens for agents are made out to this id (the audience). It is also the gateway's client id at Keycloak.
+  GATEWAY_RESOURCE: agent-access-gateway
+  GATEWAY_ALLOWED_APPS: agent-helpdesk,agent-readonly
+  GATEWAY_PUBLIC_URL: http://localhost:8787
+  GATEWAY_AUDIT_KEY_FILE: /run/secrets/aag/audit.key
+  # With the database below, the audit_log table is the record; this file is an exported copy that every
+  # process fills in (and catches up), read by the log collector.
+  GATEWAY_AUDIT_FILE: /var/lib/agent-access-gateway/audit/audit.jsonl
+  HOST: 0.0.0.0
+  PORT: "8787"
+  # ServiceNow: here the mock, reached over https with each person's own exchanged token.
+  SERVICENOW_MODE: rest
+  SERVICENOW_INSTANCE_URL: https://mock-servicenow:8443
+  SERVICENOW_HISTORY_TABLE: sys_audit
+  SERVICENOW_IDENTITY: token-exchange
+  SERVICENOW_AUDIENCE: servicenow
+  IDP_TOKEN_ENDPOINT: https://keycloak:8443/realms/aag/protocol/openid-connect/token
+  IDP_CLIENT_ID: agent-access-gateway
+  IDP_CLIENT_SECRET_FILE: /run/secrets/aag/gateway-client-secret
+  IDP_CLIENT_AUTH: basic
+  # Trust the local test certificate authority that signed Keycloak's and the mock's certificates.
+  NODE_EXTRA_CA_CERTS: /run/tls/ca.crt
+  # Shared state and the audit system of record for every gateway process and the approval page. The login is
+  # aag_gateway (a member of aag_app only). The password comes from a file, never the address.
+  GATEWAY_DATABASE_URL: postgres://aag_gateway@gateway-db:5432/aag
+  GATEWAY_DATABASE_PASSWORD_FILE: /run/secrets/aag/gateway-db-app-password
+  # Workaround for a gateway bug (the password file above is read but not used); see make-local-secrets.sh.
+  PGPASSFILE: /run/secrets/aag/gateway-db-app-password.pgpass
+
+services:
+  postgres:
+    image: mirror.gcr.io/library/postgres:16.4-bookworm@sha256:e62fbf9d3e2b49816a32c400ed2dba83e3b361e6833e624024309c35d334b412
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD_FILE: /run/secrets/aag/postgres-password
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./.local/secrets/postgres-password:/run/secrets/aag/postgres-password:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "keycloak", "-d", "keycloak"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # The gateway's own database: the audit log (the system of record), proposals waiting for a person, limits and
+  # daily caps, request ids and page sessions, shared by every gateway process and the approval page. Separate
+  # from the identity provider's. Its first start makes the aag_gateway login (gateway-db-init/).
+  gateway-db:
+    image: mirror.gcr.io/library/postgres:16.4-bookworm@sha256:e62fbf9d3e2b49816a32c400ed2dba83e3b361e6833e624024309c35d334b412
+    environment:
+      POSTGRES_DB: aag
+      POSTGRES_USER: aag
+      POSTGRES_PASSWORD_FILE: /run/secrets/aag/gateway-db-owner-password
+    volumes:
+      - gatewaydb:/var/lib/postgresql/data
+      - ./gateway-db-init:/docker-entrypoint-initdb.d:ro
+      - ./.local/secrets/gateway-db-owner-password.server:/run/secrets/aag/gateway-db-owner-password:ro
+      - ./.local/secrets/gateway-db-app-password.server:/run/secrets/aag/gateway-db-app-password:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "aag", "-d", "aag"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # Applies the gateway's database migrations as the owner, once, then exits. The gateway and the page wait for it.
+  migrate:
+    image: agent-access-gateway:${AAG_TAG:-dev}
+    <<: *hardening
+    user: "10001:10001"
+    command: ["/app/tools/migrate.mjs"]
+    environment:
+      GATEWAY_DATABASE_URL: postgres://aag@gateway-db:5432/aag
+      GATEWAY_DATABASE_PASSWORD_FILE: /run/secrets/aag/gateway-db-owner-password
+      PGPASSFILE: /run/secrets/aag/gateway-db-owner-password.pgpass
+    volumes:
+      - ./.local/secrets/gateway-db-owner-password:/run/secrets/aag/gateway-db-owner-password:ro
+      - ./.local/secrets/gateway-db-owner-password.pgpass:/run/secrets/aag/gateway-db-owner-password.pgpass:ro
+    depends_on:
+      gateway-db:
+        condition: service_healthy
+    restart: "no"
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.5.2@sha256:fb31a59deb46f746f2aaa25adc5da39ceccac4fd22d36a519562b0bf02e8df20
+    command: ["start", "--import-realm"]
+    env_file: ./.local/keycloak.env
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_HOSTNAME: https://keycloak:8443
+      KC_HTTP_ENABLED: "false"
+      KC_HTTPS_PORT: "8443"
+      KC_HTTPS_CERTIFICATE_FILE: /opt/keycloak/conf/tls/keycloak.crt
+      KC_HTTPS_CERTIFICATE_KEY_FILE: /opt/keycloak/conf/tls/keycloak.key
+      KC_HEALTH_ENABLED: "true"
+      KC_LOG_LEVEL: info
+    volumes:
+      - ./keycloak/aag-realm.json:/opt/keycloak/data/import/aag-realm.json:ro
+      - ./.local/tls/keycloak.crt:/opt/keycloak/conf/tls/keycloak.crt:ro
+      - ./.local/tls/keycloak.key:/opt/keycloak/conf/tls/keycloak.key:ro
+    ports:
+      - "127.0.0.1:8443:8443"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # The image has no curl; this opens the https port, which Keycloak only does once the realm is imported.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8443"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+      start_period: 20s
+    restart: unless-stopped
+
+  mock-servicenow:
+    image: aag-mock-servicenow:${AAG_TAG:-dev}
+    <<: *hardening
+    user: "10001:10001"
+    environment:
+      MOCK_ISSUER: https://keycloak:8443/realms/aag
+      MOCK_JWKS_URL: https://keycloak:8443/realms/aag/protocol/openid-connect/certs
+      MOCK_AUDIENCE: servicenow
+      MOCK_TLS_CERT_FILE: /run/tls/mock-servicenow.crt
+      MOCK_TLS_KEY_FILE: /run/tls/mock-servicenow.key
+      NODE_EXTRA_CA_CERTS: /run/tls/ca.crt
+    volumes:
+      - ./.local/tls/ca.crt:/run/tls/ca.crt:ro
+      - ./.local/tls/mock-servicenow.crt:/run/tls/mock-servicenow.crt:ro
+      - ./.local/tls/mock-servicenow.key:/run/tls/mock-servicenow.key:ro
+    tmpfs: ["/tmp"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('https').get({host:'127.0.0.1',port:8443,path:'/healthz',rejectUnauthorized:false},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  gateway:
+    image: agent-access-gateway:${AAG_TAG:-dev}
+    <<: *hardening
+    user: "10001:10001"
+    environment: *gateway-env
+    volumes:
+      - audit:/var/lib/agent-access-gateway/audit
+      - ./.local/secrets/audit.key:/run/secrets/aag/audit.key:ro
+      - ./.local/secrets/gateway-client-secret:/run/secrets/aag/gateway-client-secret:ro
+      - ./.local/secrets/gateway-db-app-password:/run/secrets/aag/gateway-db-app-password:ro
+      - ./.local/secrets/gateway-db-app-password.pgpass:/run/secrets/aag/gateway-db-app-password.pgpass:ro
+      - ./.local/tls/ca.crt:/run/tls/ca.crt:ro
+    ports:
+      - "127.0.0.1:8787:8787"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      keycloak:
+        condition: service_healthy
+      mock-servicenow:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/.well-known/oauth-protected-resource').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # The approval page, in its own process (dist/approver/main.js). It serves only the page: agents keep using
+  # the gateway above. It reads proposals from the shared database, re-checks each approver's groups at the
+  # identity provider and applies approved changes. Its audit records go into the same audit_log table and the
+  # same exported file as the gateway's (the "audit" volume; a lock in the database makes the writers take turns).
+  approver:
+    image: agent-access-gateway:${AAG_TAG:-dev}
+    <<: *hardening
+    user: "10001:10001"
+    command: ["/app/dist/approver/main.js"]
+    environment:
+      <<: *gateway-env
+      APPROVER_OIDC_ISSUER: https://keycloak:8443/realms/aag
+      APPROVER_AUTHORIZATION_ENDPOINT: https://keycloak:8443/realms/aag/protocol/openid-connect/auth
+      APPROVER_TOKEN_ENDPOINT: https://keycloak:8443/realms/aag/protocol/openid-connect/token
+      APPROVER_USERINFO_ENDPOINT: https://keycloak:8443/realms/aag/protocol/openid-connect/userinfo
+      APPROVER_JWKS_URL: https://keycloak:8443/realms/aag/protocol/openid-connect/certs
+      APPROVER_CLIENT_ID: aag-approver
+      APPROVER_CLIENT_SECRET_FILE: /run/secrets/aag/approver-client-secret
+      # The page sets Secure cookies, so people must reach it over https: put a TLS proxy in front in real use.
+      APPROVER_PUBLIC_URL: https://localhost:8788
+      APPROVER_HOST: 0.0.0.0
+      APPROVER_PORT: "8788"
+    volumes:
+      - audit:/var/lib/agent-access-gateway/audit
+      - ./.local/secrets/audit.key:/run/secrets/aag/audit.key:ro
+      - ./.local/secrets/approver-client-secret:/run/secrets/aag/approver-client-secret:ro
+      - ./.local/secrets/gateway-client-secret:/run/secrets/aag/gateway-client-secret:ro
+      - ./.local/secrets/gateway-db-app-password:/run/secrets/aag/gateway-db-app-password:ro
+      - ./.local/secrets/gateway-db-app-password.pgpass:/run/secrets/aag/gateway-db-app-password.pgpass:ro
+      - ./.local/tls/ca.crt:/run/tls/ca.crt:ro
+    ports:
+      - "127.0.0.1:8788:8788"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      keycloak:
+        condition: service_healthy
+      mock-servicenow:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8788/assets/style.css').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  log-collector:
+    image: cr.fluentbit.io/fluent/fluent-bit:3.2.10@sha256:d6dec000c4929a439562525728c708f6e99800d7ddc82efd6aa4f45f3a20b562
+    command: ["/fluent-bit/bin/fluent-bit", "-c", "/fluent-bit/etc/aag.conf"]
+    volumes:
+      - ./fluent-bit.conf:/fluent-bit/etc/aag.conf:ro
+      - audit:/audit:ro
+      - shipped:/shipped
+    restart: unless-stopped
+
+  # A throwaway client for scripted checks: signs people in through the real Keycloak login and calls the gateway.
+  #   docker compose -f deploy/compose/docker-compose.yml run --rm client prove
+  client:
+    image: agent-access-gateway:${AAG_TAG:-dev}
+    <<: *hardening
+    user: "10001:10001"
+    entrypoint: ["node", "/scripts/aag-client.mjs"]
+    environment:
+      NODE_EXTRA_CA_CERTS: /run/tls/ca.crt
+      AAG_KEYCLOAK: https://keycloak:8443/realms/aag
+      AAG_GATEWAY: http://gateway:8787
+      AAG_GATEWAY_CLIENT_SECRET_FILE: /run/secrets/aag/gateway-client-secret
+      AAG_APPROVER: http://approver:8788
+      AAG_APPROVER_MCP: http://gateway:8787
+    volumes:
+      - ./scripts:/scripts:ro
+      - ./.local/tls/ca.crt:/run/tls/ca.crt:ro
+      - ./.local/secrets/gateway-client-secret:/run/secrets/aag/gateway-client-secret:ro
+      - shipped:/shipped:ro
+      - audit:/audit:ro
+    profiles: ["tools"]
+
+volumes:
+  pgdata:
+  gatewaydb:
+  audit:
+  shipped:

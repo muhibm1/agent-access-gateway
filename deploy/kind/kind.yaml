@@ -1,0 +1,9 @@
+# The kind cluster for the local proof (one node). The containerd patch is only needed where the host forbids
+# lowering a process's out-of-memory score (some sandboxes and CI runners); on a laptop it does no harm.
+#   kind create cluster --name aag --image mirror.gcr.io/kindest/node:v1.31.2 --config deploy/kind/kind.yaml
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+containerdConfigPatches:
+  - |-
+    [plugins."io.containerd.grpc.v1.cri"]
+      restrict_oom_score_adj = true

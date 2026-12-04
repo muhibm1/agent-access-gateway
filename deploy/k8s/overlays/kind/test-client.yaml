@@ -1,0 +1,63 @@
+# A client pod inside the cluster, for the proof and the drills: the host cannot reach cluster addresses.
+# It runs the same scripted client as the compose proof (ConfigMap aag-client-script, made by deploy/kind/up.sh).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: test-client
+  namespace: aag
+  labels: { app.kubernetes.io/name: aag-test-client }
+spec:
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+  containers:
+    - name: client
+      image: agent-access-gateway:dev
+      imagePullPolicy: IfNotPresent
+      args: ["-e", "setInterval(() => {}, 1 << 30)"]
+      env:
+        - { name: NODE_EXTRA_CA_CERTS, value: /run/trust/ca.crt }
+        - { name: AAG_KEYCLOAK, value: "https://keycloak.aag-identity.svc:8443/realms/aag" }
+        - { name: AAG_GATEWAY, value: "http://aag-gateway.aag.svc:8787" }
+        - { name: AAG_APPROVER, value: "http://aag-approver.aag.svc:8788" }
+      volumeMounts:
+        - { name: scripts, mountPath: /scripts, readOnly: true }
+        - { name: trust, mountPath: /run/trust, readOnly: true }
+        # Only for the proof's direct token exchange check, which acts as the gateway's client.
+        - { name: gateway-client, mountPath: /run/secrets/aag, readOnly: true }
+      resources:
+        requests: { cpu: 50m, memory: 64Mi }
+        limits: { memory: 256Mi }
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: { drop: ["ALL"] }
+  volumes:
+    - name: scripts
+      configMap: { name: aag-client-script }
+    - name: trust
+      configMap: { name: aag-trust }
+    - name: gateway-client
+      secret:
+        secretName: aag-secrets
+        defaultMode: 0440
+        items: [{ key: gateway-client-secret, path: gateway-client-secret }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: test-client, namespace: aag }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: aag-test-client } }
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports: [{ protocol: UDP, port: 53 }, { protocol: TCP, port: 53 }]
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: aag-identity } }
+          podSelector: { matchLabels: { app: keycloak } }
+      ports: [{ protocol: TCP, port: 8443 }]
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: aag } }
+      ports: [{ protocol: TCP, port: 8787 }, { protocol: TCP, port: 8788 }]

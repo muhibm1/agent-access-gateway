@@ -1,0 +1,76 @@
+# The gateway's own Postgres for the kind proof (in real use: a managed database). It holds proposals waiting for
+# approval, limits and daily caps, client request ids and page sessions. Only the gateway and the approval page
+# may reach it. The Secret "gateway-db" (both logins' passwords) and the ConfigMap "gateway-db-init" (the script
+# that makes the aag_gateway login on the first start, deploy/compose/gateway-db-init/) are made by deploy/kind/up.sh. It has its own namespace because the
+# official Postgres image starts as root and then drops to its own user, which the "restricted" pod security
+# level of namespace aag does not allow.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: aag-data
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+---
+apiVersion: v1
+kind: Service
+metadata: { name: gateway-db, namespace: aag-data }
+spec:
+  selector: { app: gateway-db }
+  ports: [{ port: 5432, targetPort: 5432 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: gateway-db, namespace: aag-data }
+spec:
+  serviceName: gateway-db
+  replicas: 1
+  selector: { matchLabels: { app: gateway-db } }
+  template:
+    metadata: { labels: { app: gateway-db } }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: { fsGroup: 999, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: postgres
+          image: mirror.gcr.io/library/postgres:16.4-bookworm
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: POSTGRES_DB, value: aag }
+            - { name: POSTGRES_USER, value: aag }
+            - { name: POSTGRES_PASSWORD_FILE, value: /run/secrets/aag/gateway-db-owner-password }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          ports: [{ containerPort: 5432 }]
+          readinessProbe:
+            exec: { command: ["pg_isready", "-U", "aag", "-d", "aag"] }
+            periodSeconds: 5
+          volumeMounts:
+            - { name: pgdata, mountPath: /var/lib/postgresql/data }
+            - { name: pw, mountPath: /run/secrets/aag, readOnly: true }
+            - { name: init, mountPath: /docker-entrypoint-initdb.d, readOnly: true }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 512Mi }
+      volumes:
+        - name: pw
+          secret: { secretName: gateway-db, defaultMode: 0440 }
+        - name: init
+          configMap: { name: gateway-db-init, defaultMode: 0555 }
+  volumeClaimTemplates:
+    - metadata: { name: pgdata }
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources: { requests: { storage: 1Gi } }
+---
+# Only the gateway, the page and the migration Job (namespace aag, label aag/db) may connect; nothing else can.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: gateway-db, namespace: aag-data }
+spec:
+  podSelector: { matchLabels: { app: gateway-db } }
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: aag } }
+          podSelector: { matchLabels: { aag/db: "true" } }
+      ports: [{ protocol: TCP, port: 5432 }]

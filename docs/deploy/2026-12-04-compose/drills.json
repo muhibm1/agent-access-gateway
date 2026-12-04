@@ -1,0 +1,1536 @@
+{
+  "at": "2026-12-04T08:07:02Z",
+  "drills": [
+    {
+      "name": "idp",
+      "expected": "With the identity provider down: nobody new can sign in; a person whose ServiceNow token is not cached is refused (fail closed); a gateway that restarts while it is down cannot load the signing keys and refuses everyone. Comes back on its own.",
+      "steps": [
+        {
+          "step": "gateway restarted (empty cache); alice whoami (warms her exchanged token)",
+          "saw": {
+            "http": 200,
+            "isError": false,
+            "meta": {
+              "ok": true,
+              "verdict": "allow",
+              "rule": "R00-whoami",
+              "subject": "alice.okafor",
+              "groups": [
+                "service-desk-alpha"
+              ],
+              "agent_application": "agent-helpdesk",
+              "scopes": [
+                "servicenow.write",
+                "servicenow.read"
+              ],
+              "rulebook_version": "2026-12-02.1",
+              "may_do": [
+                {
+                  "tool": "search_incidents",
+                  "what": "search team incidents",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "search_incidents",
+                  "what": "search company incidents (fields trimmed)",
+                  "verdict": "allow",
+                  "rule": "R02-search-company-incidents-trimmed"
+                },
+                {
+                  "tool": "get_incident",
+                  "what": "read an incident",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "list_my_incidents",
+                  "what": "list my incidents",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "search_knowledge",
+                  "what": "search knowledge",
+                  "verdict": "allow",
+                  "rule": "R03-read-knowledge-trimmed"
+                },
+                {
+                  "tool": "get_change_request",
+                  "what": "read a change request",
+                  "verdict": "allow",
+                  "rule": "R04-read-change-request"
+                },
+                {
+                  "tool": "create_incident",
+                  "what": "create an incident",
+                  "verdict": "allow",
+                  "rule": "R05-create-incident"
+                },
+                {
+                  "tool": "add_work_note",
+                  "what": "add a work note",
+                  "verdict": "allow",
+                  "rule": "R06-add-work-note"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "update listed fields",
+                  "verdict": "allow",
+                  "rule": "R07-update-listed-fields"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "reassign (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R09-reassign-needs-approval"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "raise priority to critical (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R10-raise-priority-critical-needs-approval"
+                },
+                {
+                  "tool": "resolve_incident",
+                  "what": "resolve an incident (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R08-resolve-needs-approval"
+                }
+              ]
+            },
+            "ms": 229
+          }
+        },
+        {
+          "step": "keycloak stopped; alice whoami (her exchanged token is cached)",
+          "saw": {
+            "http": 200,
+            "isError": false,
+            "meta": {
+              "ok": true,
+              "verdict": "allow",
+              "rule": "R00-whoami",
+              "subject": "alice.okafor",
+              "groups": [
+                "service-desk-alpha"
+              ],
+              "agent_application": "agent-helpdesk",
+              "scopes": [
+                "servicenow.write",
+                "servicenow.read"
+              ],
+              "rulebook_version": "2026-12-02.1",
+              "may_do": [
+                {
+                  "tool": "search_incidents",
+                  "what": "search team incidents",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "search_incidents",
+                  "what": "search company incidents (fields trimmed)",
+                  "verdict": "allow",
+                  "rule": "R02-search-company-incidents-trimmed"
+                },
+                {
+                  "tool": "get_incident",
+                  "what": "read an incident",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "list_my_incidents",
+                  "what": "list my incidents",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "search_knowledge",
+                  "what": "search knowledge",
+                  "verdict": "allow",
+                  "rule": "R03-read-knowledge-trimmed"
+                },
+                {
+                  "tool": "get_change_request",
+                  "what": "read a change request",
+                  "verdict": "allow",
+                  "rule": "R04-read-change-request"
+                },
+                {
+                  "tool": "create_incident",
+                  "what": "create an incident",
+                  "verdict": "allow",
+                  "rule": "R05-create-incident"
+                },
+                {
+                  "tool": "add_work_note",
+                  "what": "add a work note",
+                  "verdict": "allow",
+                  "rule": "R06-add-work-note"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "update listed fields",
+                  "verdict": "allow",
+                  "rule": "R07-update-listed-fields"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "reassign (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R09-reassign-needs-approval"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "raise priority to critical (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R10-raise-priority-critical-needs-approval"
+                },
+                {
+                  "tool": "resolve_incident",
+                  "what": "resolve an incident (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R08-resolve-needs-approval"
+                }
+              ]
+            },
+            "ms": 50
+          }
+        },
+        {
+          "step": "ben whoami (valid sign-in token, nothing cached: needs an exchange)",
+          "saw": {
+            "http": 200,
+            "isError": true,
+            "meta": {
+              "ok": false,
+              "verdict": "allow",
+              "rule": "R00-whoami",
+              "status": "refused_by_servicenow",
+              "downstream_status": 401,
+              "message": "ServiceNow does not know you."
+            },
+            "ms": 36
+          }
+        },
+        {
+          "step": "ben create_incident (a write needing an exchange)",
+          "saw": {
+            "http": 200,
+            "isError": true,
+            "meta": {
+              "ok": false,
+              "verdict": "allow",
+              "rule": "R05-create-incident",
+              "status": "refused_by_servicenow",
+              "downstream_status": 401,
+              "message": "ServiceNow does not know you."
+            },
+            "ms": 36
+          }
+        },
+        {
+          "step": "new sign-in for dmitri",
+          "saw": {
+            "exit": 1,
+            "stderr": [
+              "error: fetch failed"
+            ]
+          }
+        },
+        {
+          "step": "gateway restarted while keycloak is down; carla whoami",
+          "saw": {
+            "http": 401,
+            "body": "{\"error\":\"invalid_token\",\"error_description\":\"The token could not be read.\"}",
+            "ms": 42
+          }
+        },
+        {
+          "step": "alice whoami after the restart (cache gone)",
+          "saw": {
+            "http": 401,
+            "body": "{\"error\":\"invalid_token\",\"error_description\":\"The token could not be read.\"}",
+            "ms": 13
+          }
+        },
+        {
+          "step": "10 more calls from the same address while keycloak is down: statuses",
+          "saw": [
+            401,
+            401,
+            401,
+            401,
+            401,
+            401,
+            401,
+            401,
+            429,
+            429
+          ]
+        },
+        {
+          "step": "keycloak back, seconds to healthy",
+          "saw": 11.4
+        },
+        {
+          "step": "ben whoami right after recovery (same address)",
+          "saw": {
+            "http": 200,
+            "isError": false,
+            "meta": {
+              "ok": true,
+              "verdict": "allow",
+              "rule": "R00-whoami",
+              "subject": "ben.lindqvist",
+              "groups": [
+                "service-desk-bravo"
+              ],
+              "agent_application": "agent-helpdesk",
+              "scopes": [
+                "servicenow.write",
+                "servicenow.read"
+              ],
+              "rulebook_version": "2026-12-02.1",
+              "may_do": [
+                {
+                  "tool": "search_incidents",
+                  "what": "search team incidents",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "search_incidents",
+                  "what": "search company incidents (fields trimmed)",
+                  "verdict": "allow",
+                  "rule": "R02-search-company-incidents-trimmed"
+                },
+                {
+                  "tool": "get_incident",
+                  "what": "read an incident",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "list_my_incidents",
+                  "what": "list my incidents",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "search_knowledge",
+                  "what": "search knowledge",
+                  "verdict": "allow",
+                  "rule": "R03-read-knowledge-trimmed"
+                },
+                {
+                  "tool": "get_change_request",
+                  "what": "read a change request",
+                  "verdict": "allow",
+                  "rule": "R04-read-change-request"
+                },
+                {
+                  "tool": "create_incident",
+                  "what": "create an incident",
+                  "verdict": "allow",
+                  "rule": "R05-create-incident"
+                },
+                {
+                  "tool": "add_work_note",
+                  "what": "add a work note",
+                  "verdict": "allow",
+                  "rule": "R06-add-work-note"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "update listed fields",
+                  "verdict": "allow",
+                  "rule": "R07-update-listed-fields"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "reassign (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R09-reassign-needs-approval"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "raise priority to critical (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R10-raise-priority-critical-needs-approval"
+                },
+                {
+                  "tool": "resolve_incident",
+                  "what": "resolve an incident (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R08-resolve-needs-approval"
+                }
+              ]
+            },
+            "ms": 796
+          }
+        }
+      ],
+      "passed": true,
+      "seconds": 49.3
+    },
+    {
+      "name": "backend",
+      "expected": "With ServiceNow down: reads and writes fail with a clear error, nothing is written, every attempt is audited, and service returns when it does.",
+      "steps": [
+        {
+          "step": "mock ServiceNow stopped; alice search_incidents",
+          "saw": {
+            "http": 200,
+            "isError": true,
+            "meta": {
+              "ok": false,
+              "verdict": "allow",
+              "rule": "R01-read-own-or-team-incidents",
+              "status": "failed",
+              "message": "The gateway could not complete the request."
+            },
+            "ms": 53
+          }
+        },
+        {
+          "step": "alice create_incident",
+          "saw": {
+            "http": 200,
+            "isError": true,
+            "meta": {
+              "ok": false,
+              "verdict": "allow",
+              "rule": "R05-create-incident",
+              "status": "failed",
+              "message": "The gateway could not complete the request."
+            },
+            "ms": 27
+          }
+        },
+        {
+          "step": "audit lines written during the outage",
+          "saw": 4
+        },
+        {
+          "step": "mock back, seconds to healthy",
+          "saw": 6.7
+        },
+        {
+          "step": "alice search_incidents after recovery",
+          "saw": {
+            "http": 200,
+            "isError": false,
+            "meta": {
+              "ok": true,
+              "verdict": "allow",
+              "rule": "R01-read-own-or-team-incidents",
+              "count": 9,
+              "scope": "team"
+            },
+            "ms": 89
+          }
+        },
+        {
+          "step": "alice searches for the drill ticket (must not exist)",
+          "saw": {
+            "http": 200,
+            "isError": false,
+            "meta": {
+              "ok": true,
+              "verdict": "allow",
+              "rule": "R02-search-company-incidents-trimmed",
+              "count": 0,
+              "scope": "company"
+            },
+            "ms": 25
+          }
+        }
+      ],
+      "passed": true,
+      "seconds": 9.9
+    },
+    {
+      "name": "postgres",
+      "expected": "With the identity provider's database down: the gateway does not use that database, so signed-in people with cached tokens keep working; new sign-ins fail at the identity provider. Comes back on its own.",
+      "steps": [
+        {
+          "step": "alice whoami before",
+          "saw": {
+            "http": 200,
+            "isError": false,
+            "meta": {
+              "ok": true,
+              "verdict": "allow",
+              "rule": "R00-whoami",
+              "subject": "alice.okafor",
+              "groups": [
+                "service-desk-alpha"
+              ],
+              "agent_application": "agent-helpdesk",
+              "scopes": [
+                "servicenow.write",
+                "servicenow.read"
+              ],
+              "rulebook_version": "2026-12-02.1",
+              "may_do": [
+                {
+                  "tool": "search_incidents",
+                  "what": "search team incidents",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "search_incidents",
+                  "what": "search company incidents (fields trimmed)",
+                  "verdict": "allow",
+                  "rule": "R02-search-company-incidents-trimmed"
+                },
+                {
+                  "tool": "get_incident",
+                  "what": "read an incident",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "list_my_incidents",
+                  "what": "list my incidents",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "search_knowledge",
+                  "what": "search knowledge",
+                  "verdict": "allow",
+                  "rule": "R03-read-knowledge-trimmed"
+                },
+                {
+                  "tool": "get_change_request",
+                  "what": "read a change request",
+                  "verdict": "allow",
+                  "rule": "R04-read-change-request"
+                },
+                {
+                  "tool": "create_incident",
+                  "what": "create an incident",
+                  "verdict": "allow",
+                  "rule": "R05-create-incident"
+                },
+                {
+                  "tool": "add_work_note",
+                  "what": "add a work note",
+                  "verdict": "allow",
+                  "rule": "R06-add-work-note"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "update listed fields",
+                  "verdict": "allow",
+                  "rule": "R07-update-listed-fields"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "reassign (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R09-reassign-needs-approval"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "raise priority to critical (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R10-raise-priority-critical-needs-approval"
+                },
+                {
+                  "tool": "resolve_incident",
+                  "what": "resolve an incident (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R08-resolve-needs-approval"
+                }
+              ]
+            },
+            "ms": 20
+          }
+        },
+        {
+          "step": "postgres stopped; alice whoami",
+          "saw": {
+            "http": 200,
+            "isError": false,
+            "meta": {
+              "ok": true,
+              "verdict": "allow",
+              "rule": "R00-whoami",
+              "subject": "alice.okafor",
+              "groups": [
+                "service-desk-alpha"
+              ],
+              "agent_application": "agent-helpdesk",
+              "scopes": [
+                "servicenow.write",
+                "servicenow.read"
+              ],
+              "rulebook_version": "2026-12-02.1",
+              "may_do": [
+                {
+                  "tool": "search_incidents",
+                  "what": "search team incidents",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "search_incidents",
+                  "what": "search company incidents (fields trimmed)",
+                  "verdict": "allow",
+                  "rule": "R02-search-company-incidents-trimmed"
+                },
+                {
+                  "tool": "get_incident",
+                  "what": "read an incident",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "list_my_incidents",
+                  "what": "list my incidents",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "search_knowledge",
+                  "what": "search knowledge",
+                  "verdict": "allow",
+                  "rule": "R03-read-knowledge-trimmed"
+                },
+                {
+                  "tool": "get_change_request",
+                  "what": "read a change request",
+                  "verdict": "allow",
+                  "rule": "R04-read-change-request"
+                },
+                {
+                  "tool": "create_incident",
+                  "what": "create an incident",
+                  "verdict": "allow",
+                  "rule": "R05-create-incident"
+                },
+                {
+                  "tool": "add_work_note",
+                  "what": "add a work note",
+                  "verdict": "allow",
+                  "rule": "R06-add-work-note"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "update listed fields",
+                  "verdict": "allow",
+                  "rule": "R07-update-listed-fields"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "reassign (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R09-reassign-needs-approval"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "raise priority to critical (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R10-raise-priority-critical-needs-approval"
+                },
+                {
+                  "tool": "resolve_incident",
+                  "what": "resolve an incident (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R08-resolve-needs-approval"
+                }
+              ]
+            },
+            "ms": 25
+          }
+        },
+        {
+          "step": "new sign-in for hana.petrova",
+          "saw": {
+            "signed_in": false,
+            "error": "error: no login form (status 500)"
+          }
+        },
+        {
+          "step": "postgres back, seconds to healthy",
+          "saw": 6.7
+        },
+        {
+          "step": "new sign-in for hana, 5 s after postgres was healthy",
+          "saw": {
+            "signed_in": true,
+            "error": null
+          }
+        }
+      ],
+      "passed": true,
+      "seconds": 15.1
+    },
+    {
+      "name": "gateway_db",
+      "expected": "With the gateway's own database down: the gateway cannot check limits, request ids or proposals, so it refuses work (fails closed) and nothing reaches ServiceNow; the approval page cannot show proposals. Both come back on their own when the database returns.",
+      "steps": [
+        {
+          "step": "alice whoami before",
+          "saw": {
+            "http": 200,
+            "isError": false,
+            "meta": {
+              "ok": true,
+              "verdict": "allow",
+              "rule": "R00-whoami",
+              "subject": "alice.okafor",
+              "groups": [
+                "service-desk-alpha"
+              ],
+              "agent_application": "agent-helpdesk",
+              "scopes": [
+                "servicenow.write",
+                "servicenow.read"
+              ],
+              "rulebook_version": "2026-12-02.1",
+              "may_do": [
+                {
+                  "tool": "search_incidents",
+                  "what": "search team incidents",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "search_incidents",
+                  "what": "search company incidents (fields trimmed)",
+                  "verdict": "allow",
+                  "rule": "R02-search-company-incidents-trimmed"
+                },
+                {
+                  "tool": "get_incident",
+                  "what": "read an incident",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "list_my_incidents",
+                  "what": "list my incidents",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "search_knowledge",
+                  "what": "search knowledge",
+                  "verdict": "allow",
+                  "rule": "R03-read-knowledge-trimmed"
+                },
+                {
+                  "tool": "get_change_request",
+                  "what": "read a change request",
+                  "verdict": "allow",
+                  "rule": "R04-read-change-request"
+                },
+                {
+                  "tool": "create_incident",
+                  "what": "create an incident",
+                  "verdict": "allow",
+                  "rule": "R05-create-incident"
+                },
+                {
+                  "tool": "add_work_note",
+                  "what": "add a work note",
+                  "verdict": "allow",
+                  "rule": "R06-add-work-note"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "update listed fields",
+                  "verdict": "allow",
+                  "rule": "R07-update-listed-fields"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "reassign (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R09-reassign-needs-approval"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "raise priority to critical (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R10-raise-priority-critical-needs-approval"
+                },
+                {
+                  "tool": "resolve_incident",
+                  "what": "resolve an incident (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R08-resolve-needs-approval"
+                }
+              ]
+            },
+            "ms": 42
+          }
+        },
+        {
+          "step": "gateway database stopped; alice whoami",
+          "saw": {
+            "http": 200,
+            "isError": true,
+            "rpc_error": {
+              "code": -32603,
+              "message": "getaddrinfo ENOTFOUND gateway-db"
+            },
+            "ms": 15
+          }
+        },
+        {
+          "step": "alice search_incidents",
+          "saw": {
+            "http": 200,
+            "isError": true,
+            "rpc_error": {
+              "code": -32603,
+              "message": "getaddrinfo ENOTFOUND gateway-db"
+            },
+            "ms": 8
+          }
+        },
+        {
+          "step": "alice create_incident",
+          "saw": {
+            "http": 200,
+            "isError": true,
+            "rpc_error": {
+              "code": -32603,
+              "message": "getaddrinfo ENOTFOUND gateway-db"
+            },
+            "ms": 7
+          }
+        },
+        {
+          "step": "carla opens the approval page",
+          "saw": {
+            "exit": 1,
+            "last_line": "error: approval page /login answered 500"
+          }
+        },
+        {
+          "step": "gateway and page still running?",
+          "saw": "approver running\ngateway running"
+        },
+        {
+          "step": "database back, seconds to healthy",
+          "saw": 6.7
+        },
+        {
+          "step": "alice search_incidents after recovery (0 s)",
+          "saw": {
+            "http": 200,
+            "isError": false,
+            "meta": {
+              "ok": true,
+              "verdict": "allow",
+              "rule": "R01-read-own-or-team-incidents",
+              "count": 9,
+              "scope": "team"
+            },
+            "ms": 44
+          }
+        },
+        {
+          "step": "alice searches for the drill ticket (must not exist)",
+          "saw": {
+            "http": 200,
+            "isError": false,
+            "meta": {
+              "ok": true,
+              "verdict": "allow",
+              "rule": "R02-search-company-incidents-trimmed",
+              "count": 0,
+              "scope": "company"
+            },
+            "ms": 22
+          }
+        },
+        {
+          "step": "carla's approval page after recovery",
+          "saw": {
+            "status": 200,
+            "proposals": [
+              "prp_c4ac900573ee"
+            ]
+          }
+        },
+        {
+          "step": "audit chain check of the table",
+          "saw": {
+            "source": "audit_log table",
+            "anchor_checked": false,
+            "ok": true,
+            "records": 127,
+            "head": "0dfc35893b4627ae02c86b1c0998eff412bc129f152664f07560dfeccdca94fc"
+          }
+        },
+        {
+          "step": "write refused during the outage",
+          "saw": true
+        }
+      ],
+      "passed": true,
+      "seconds": 11.1
+    },
+    {
+      "name": "collector",
+      "expected": "With the log collector down: the gateway keeps working and keeps writing its own audit file (the record of truth); the shipped copy falls behind and catches up, line for line, when the collector returns.",
+      "steps": [
+        {
+          "step": "collector stopped, 5 calls made; local audit lines",
+          "saw": 137
+        },
+        {
+          "step": "shipped lines while stopped",
+          "saw": 127
+        },
+        {
+          "step": "collector restarted; shipped lines after 8 s",
+          "saw": 137
+        },
+        {
+          "step": "local lines now",
+          "saw": 137
+        }
+      ],
+      "passed": true,
+      "seconds": 12.4
+    },
+    {
+      "name": "audit_unwritable",
+      "expected": "With a database, the audit_log table is the record and the file is an exported copy. If the file cannot be written, the gateway keeps working and records everything in the table; once the file is writable again, the next write fills in what it missed, so file and table hold the same chain.",
+      "steps": [
+        {
+          "step": "alice whoami before",
+          "saw": {
+            "http": 200,
+            "isError": false,
+            "meta": {
+              "ok": true,
+              "verdict": "allow",
+              "rule": "R00-whoami",
+              "subject": "alice.okafor",
+              "groups": [
+                "service-desk-alpha"
+              ],
+              "agent_application": "agent-helpdesk",
+              "scopes": [
+                "servicenow.write",
+                "servicenow.read"
+              ],
+              "rulebook_version": "2026-12-02.1",
+              "may_do": [
+                {
+                  "tool": "search_incidents",
+                  "what": "search team incidents",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "search_incidents",
+                  "what": "search company incidents (fields trimmed)",
+                  "verdict": "allow",
+                  "rule": "R02-search-company-incidents-trimmed"
+                },
+                {
+                  "tool": "get_incident",
+                  "what": "read an incident",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "list_my_incidents",
+                  "what": "list my incidents",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "search_knowledge",
+                  "what": "search knowledge",
+                  "verdict": "allow",
+                  "rule": "R03-read-knowledge-trimmed"
+                },
+                {
+                  "tool": "get_change_request",
+                  "what": "read a change request",
+                  "verdict": "allow",
+                  "rule": "R04-read-change-request"
+                },
+                {
+                  "tool": "create_incident",
+                  "what": "create an incident",
+                  "verdict": "allow",
+                  "rule": "R05-create-incident"
+                },
+                {
+                  "tool": "add_work_note",
+                  "what": "add a work note",
+                  "verdict": "allow",
+                  "rule": "R06-add-work-note"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "update listed fields",
+                  "verdict": "allow",
+                  "rule": "R07-update-listed-fields"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "reassign (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R09-reassign-needs-approval"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "raise priority to critical (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R10-raise-priority-critical-needs-approval"
+                },
+                {
+                  "tool": "resolve_incident",
+                  "what": "resolve an incident (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R08-resolve-needs-approval"
+                }
+              ]
+            },
+            "ms": 34
+          }
+        },
+        {
+          "step": "audit file made read-only; alice search_incidents",
+          "saw": {
+            "http": 200,
+            "isError": false,
+            "meta": {
+              "ok": true,
+              "verdict": "allow",
+              "rule": "R01-read-own-or-team-incidents",
+              "count": 9,
+              "scope": "team"
+            },
+            "ms": 26
+          }
+        },
+        {
+          "step": "table records while the file is read-only",
+          "saw": 141
+        },
+        {
+          "step": "file lines while the file is read-only",
+          "saw": 139
+        },
+        {
+          "step": "file writable again; alice whoami (the next write fills in the file)",
+          "saw": {
+            "http": 200,
+            "isError": false,
+            "meta": {
+              "ok": true,
+              "verdict": "allow",
+              "rule": "R00-whoami",
+              "subject": "alice.okafor",
+              "groups": [
+                "service-desk-alpha"
+              ],
+              "agent_application": "agent-helpdesk",
+              "scopes": [
+                "servicenow.write",
+                "servicenow.read"
+              ],
+              "rulebook_version": "2026-12-02.1",
+              "may_do": [
+                {
+                  "tool": "search_incidents",
+                  "what": "search team incidents",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "search_incidents",
+                  "what": "search company incidents (fields trimmed)",
+                  "verdict": "allow",
+                  "rule": "R02-search-company-incidents-trimmed"
+                },
+                {
+                  "tool": "get_incident",
+                  "what": "read an incident",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "list_my_incidents",
+                  "what": "list my incidents",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "search_knowledge",
+                  "what": "search knowledge",
+                  "verdict": "allow",
+                  "rule": "R03-read-knowledge-trimmed"
+                },
+                {
+                  "tool": "get_change_request",
+                  "what": "read a change request",
+                  "verdict": "allow",
+                  "rule": "R04-read-change-request"
+                },
+                {
+                  "tool": "create_incident",
+                  "what": "create an incident",
+                  "verdict": "allow",
+                  "rule": "R05-create-incident"
+                },
+                {
+                  "tool": "add_work_note",
+                  "what": "add a work note",
+                  "verdict": "allow",
+                  "rule": "R06-add-work-note"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "update listed fields",
+                  "verdict": "allow",
+                  "rule": "R07-update-listed-fields"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "reassign (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R09-reassign-needs-approval"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "raise priority to critical (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R10-raise-priority-critical-needs-approval"
+                },
+                {
+                  "tool": "resolve_incident",
+                  "what": "resolve an incident (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R08-resolve-needs-approval"
+                }
+              ]
+            },
+            "ms": 21
+          }
+        },
+        {
+          "step": "audit chain check of the table",
+          "saw": {
+            "source": "audit_log table",
+            "anchor_checked": false,
+            "ok": true,
+            "records": 143,
+            "head": "16d98686fcc0e2632f80081aed643f83746237b629c9b11ee95da0529432fbe9"
+          }
+        },
+        {
+          "step": "audit chain check of the file",
+          "saw": {
+            "source": "/var/lib/agent-access-gateway/audit/audit.jsonl",
+            "anchor_checked": false,
+            "ok": true,
+            "records": 143,
+            "head": "16d98686fcc0e2632f80081aed643f83746237b629c9b11ee95da0529432fbe9"
+          }
+        }
+      ],
+      "passed": true,
+      "seconds": 2.9
+    },
+    {
+      "name": "restart_approval",
+      "expected": "A change waiting for approval when both the gateway and the approval page restart: the proposal is kept in the shared database, it is still on the approver's page, the requester's retry finds the same proposal (no duplicate), and after approval the retry applies it once.",
+      "steps": [
+        {
+          "step": "alice resolve_incident INC0010002 through the gateway",
+          "saw": {
+            "http": 200,
+            "isError": false,
+            "meta": {
+              "ok": true,
+              "verdict": "ask",
+              "rule": "R08-resolve-needs-approval",
+              "status": "pending_approval",
+              "proposal_id": "prp_db7645c8777e",
+              "expires_at": "2026-12-05T08:06:19.094Z",
+              "message": "This change needs another person's approval. Nothing has been changed yet."
+            },
+            "ms": 31
+          }
+        },
+        {
+          "step": "carla's approval page before the restart",
+          "saw": {
+            "status": 200,
+            "proposals": [
+              "prp_c4ac900573ee",
+              "prp_db7645c8777e"
+            ]
+          }
+        },
+        {
+          "step": "gateway and page restarted, seconds to healthy",
+          "saw": {
+            "gateway": 6.7,
+            "approver": 0.1
+          }
+        },
+        {
+          "step": "carla's approval page after the restart",
+          "saw": {
+            "status": 200,
+            "proposals": [
+              "prp_c4ac900573ee",
+              "prp_db7645c8777e"
+            ]
+          }
+        },
+        {
+          "step": "alice retries the same request",
+          "saw": {
+            "http": 200,
+            "isError": false,
+            "meta": {
+              "ok": true,
+              "verdict": "ask",
+              "rule": "R08-resolve-needs-approval",
+              "status": "pending_approval",
+              "proposal_id": "prp_db7645c8777e",
+              "expires_at": "2026-12-05T08:06:19.094Z",
+              "message": "This change needs another person's approval. Nothing has been changed yet."
+            },
+            "ms": 130
+          }
+        },
+        {
+          "step": "proposal ids before and after",
+          "saw": {
+            "before": "prp_db7645c8777e",
+            "after": "prp_db7645c8777e",
+            "same": true
+          }
+        }
+      ],
+      "passed": true,
+      "seconds": 20.6
+    },
+    {
+      "name": "two_replicas",
+      "expected": "Two gateway replicas at once on one database and one audit file: both serve; the daily change cap (25 a person) holds across them; the same change asked at either replica is one proposal, visible on the approval page; the shared audit chain stays intact.",
+      "steps": [
+        {
+          "step": "carla whoami on replica A",
+          "saw": {
+            "http": 200,
+            "isError": false,
+            "meta": {
+              "ok": true,
+              "verdict": "allow",
+              "rule": "R00-whoami",
+              "subject": "carla.mendes",
+              "groups": [
+                "hr-case-team",
+                "service-desk-alpha",
+                "team-managers"
+              ],
+              "agent_application": "agent-helpdesk",
+              "scopes": [
+                "servicenow.write",
+                "servicenow.read"
+              ],
+              "rulebook_version": "2026-12-02.1",
+              "may_do": [
+                {
+                  "tool": "search_incidents",
+                  "what": "search team incidents",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "search_incidents",
+                  "what": "search company incidents (fields trimmed)",
+                  "verdict": "allow",
+                  "rule": "R02-search-company-incidents-trimmed"
+                },
+                {
+                  "tool": "get_incident",
+                  "what": "read an incident",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "list_my_incidents",
+                  "what": "list my incidents",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "search_knowledge",
+                  "what": "search knowledge",
+                  "verdict": "allow",
+                  "rule": "R03-read-knowledge-trimmed"
+                },
+                {
+                  "tool": "get_change_request",
+                  "what": "read a change request",
+                  "verdict": "allow",
+                  "rule": "R04-read-change-request"
+                },
+                {
+                  "tool": "create_incident",
+                  "what": "create an incident",
+                  "verdict": "allow",
+                  "rule": "R05-create-incident"
+                },
+                {
+                  "tool": "add_work_note",
+                  "what": "add a work note",
+                  "verdict": "allow",
+                  "rule": "R06-add-work-note"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "update listed fields",
+                  "verdict": "allow",
+                  "rule": "R07-update-listed-fields"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "reassign (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R09-reassign-needs-approval"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "raise priority to critical (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R10-raise-priority-critical-needs-approval"
+                },
+                {
+                  "tool": "resolve_incident",
+                  "what": "resolve an incident (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R08-resolve-needs-approval"
+                }
+              ]
+            },
+            "ms": 60
+          }
+        },
+        {
+          "step": "carla whoami on replica B",
+          "saw": {
+            "http": 200,
+            "isError": false,
+            "meta": {
+              "ok": true,
+              "verdict": "allow",
+              "rule": "R00-whoami",
+              "subject": "carla.mendes",
+              "groups": [
+                "hr-case-team",
+                "service-desk-alpha",
+                "team-managers"
+              ],
+              "agent_application": "agent-helpdesk",
+              "scopes": [
+                "servicenow.write",
+                "servicenow.read"
+              ],
+              "rulebook_version": "2026-12-02.1",
+              "may_do": [
+                {
+                  "tool": "search_incidents",
+                  "what": "search team incidents",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "search_incidents",
+                  "what": "search company incidents (fields trimmed)",
+                  "verdict": "allow",
+                  "rule": "R02-search-company-incidents-trimmed"
+                },
+                {
+                  "tool": "get_incident",
+                  "what": "read an incident",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "list_my_incidents",
+                  "what": "list my incidents",
+                  "verdict": "allow",
+                  "rule": "R01-read-own-or-team-incidents"
+                },
+                {
+                  "tool": "search_knowledge",
+                  "what": "search knowledge",
+                  "verdict": "allow",
+                  "rule": "R03-read-knowledge-trimmed"
+                },
+                {
+                  "tool": "get_change_request",
+                  "what": "read a change request",
+                  "verdict": "allow",
+                  "rule": "R04-read-change-request"
+                },
+                {
+                  "tool": "create_incident",
+                  "what": "create an incident",
+                  "verdict": "allow",
+                  "rule": "R05-create-incident"
+                },
+                {
+                  "tool": "add_work_note",
+                  "what": "add a work note",
+                  "verdict": "allow",
+                  "rule": "R06-add-work-note"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "update listed fields",
+                  "verdict": "allow",
+                  "rule": "R07-update-listed-fields"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "reassign (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R09-reassign-needs-approval"
+                },
+                {
+                  "tool": "update_incident",
+                  "what": "raise priority to critical (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R10-raise-priority-critical-needs-approval"
+                },
+                {
+                  "tool": "resolve_incident",
+                  "what": "resolve an incident (needs approval)",
+                  "verdict": "ask",
+                  "rule": "R08-resolve-needs-approval"
+                }
+              ]
+            },
+            "ms": 125
+          }
+        },
+        {
+          "step": "changes carla made, alternating A and B (daily cap is 25 per person, minus any made earlier today)",
+          "saw": {
+            "a": 13,
+            "b": 12
+          }
+        },
+        {
+          "step": "first refusal on each replica",
+          "saw": {
+            "a": {
+              "ok": false,
+              "verdict": "deny",
+              "rule": "limit.daily_changes",
+              "message": "The daily limit on changes is used up. Try again in 57192 seconds.",
+              "retry_after_seconds": 57192
+            },
+            "b": {
+              "ok": false,
+              "verdict": "deny",
+              "rule": "limit.daily_changes",
+              "message": "The daily limit on changes is used up. Try again in 57192 seconds.",
+              "retry_after_seconds": 57192
+            }
+          }
+        },
+        {
+          "step": "alice resolve_incident on A",
+          "saw": {
+            "http": 200,
+            "isError": false,
+            "meta": {
+              "ok": true,
+              "verdict": "ask",
+              "rule": "R08-resolve-needs-approval",
+              "status": "pending_approval",
+              "proposal_id": "prp_e59025496194",
+              "expires_at": "2026-12-05T08:06:49.681Z",
+              "message": "This change needs another person's approval. Nothing has been changed yet."
+            },
+            "ms": 22
+          }
+        },
+        {
+          "step": "the same on B",
+          "saw": {
+            "http": 200,
+            "isError": false,
+            "meta": {
+              "ok": true,
+              "verdict": "ask",
+              "rule": "R08-resolve-needs-approval",
+              "status": "pending_approval",
+              "proposal_id": "prp_e59025496194",
+              "expires_at": "2026-12-05T08:06:49.681Z",
+              "message": "This change needs another person's approval. Nothing has been changed yet."
+            },
+            "ms": 39
+          }
+        },
+        {
+          "step": "is it one proposal across replicas?",
+          "saw": true
+        },
+        {
+          "step": "carla's approval page (a separate process)",
+          "saw": {
+            "status": 200,
+            "proposals": [
+              "prp_c4ac900573ee",
+              "prp_db7645c8777e",
+              "prp_e59025496194"
+            ]
+          }
+        },
+        {
+          "step": "10 calls alternated between A and B; lines added to the shared exported file",
+          "saw": 12
+        },
+        {
+          "step": "audit chain check of the table",
+          "saw": {
+            "source": "audit_log table",
+            "anchor_checked": false,
+            "ok": true,
+            "records": 226,
+            "head": "d0fbc5e685bca3267fba040bbbd0a80da33cd83cff68fcb543b640666da9ab50"
+          }
+        },
+        {
+          "step": "audit chain check of the shared exported file",
+          "saw": {
+            "source": "/var/lib/agent-access-gateway/audit/audit.jsonl",
+            "anchor_checked": false,
+            "ok": true,
+            "records": 226,
+            "head": "d0fbc5e685bca3267fba040bbbd0a80da33cd83cff68fcb543b640666da9ab50"
+          }
+        }
+      ],
+      "passed": true,
+      "seconds": 23.7
+    }
+  ]
+}

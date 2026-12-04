@@ -1,0 +1,57 @@
+# The mock ServiceNow for the kind proof (invented data; not ServiceNow). Its TLS Secret (mock-tls) and the
+# trust ConfigMap (aag-trust) in this namespace are created by deploy/kind/up.sh.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: aag-mock-servicenow
+---
+apiVersion: v1
+kind: Service
+metadata: { name: mock-servicenow, namespace: aag-mock-servicenow }
+spec:
+  selector: { app: mock-servicenow }
+  ports: [{ name: https, port: 8443, targetPort: 8443 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: mock-servicenow, namespace: aag-mock-servicenow }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: mock-servicenow } }
+  template:
+    metadata: { labels: { app: mock-servicenow } }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: mock
+          image: aag-mock-servicenow:dev
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: MOCK_ISSUER, value: "https://keycloak.aag-identity.svc:8443/realms/aag" }
+            - { name: MOCK_JWKS_URL, value: "https://keycloak.aag-identity.svc:8443/realms/aag/protocol/openid-connect/certs" }
+            - { name: MOCK_AUDIENCE, value: servicenow }
+            - { name: MOCK_TLS_CERT_FILE, value: /run/tls/tls.crt }
+            - { name: MOCK_TLS_KEY_FILE, value: /run/tls/tls.key }
+            - { name: NODE_EXTRA_CA_CERTS, value: /run/trust/ca.crt }
+          ports: [{ containerPort: 8443 }]
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8443, scheme: HTTPS }
+            periodSeconds: 5
+          volumeMounts:
+            - { name: tls, mountPath: /run/tls, readOnly: true }
+            - { name: trust, mountPath: /run/trust, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+      volumes:
+        - name: tls
+          secret: { secretName: mock-tls, defaultMode: 0440 }
+        - name: trust
+          configMap: { name: aag-trust }
+        - name: tmp
+          emptyDir: {}

@@ -1,0 +1,12 @@
+# Adds a second gateway replica for the "two replicas at once" drill. Use together with the main file:
+#   docker compose -f deploy/compose/docker-compose.yml -f deploy/drills/compose.two-replicas.yml up -d gateway-b
+# gateway-b has exactly the same settings as gateway: the same database (shared proposals, limits and request
+# ids) and the same audit volume (one audit file, writers take turns through a lock in the database).
+services:
+  gateway-b:
+    extends:
+      file: ../compose/docker-compose.yml
+      service: gateway
+    ports: !override
+      - "127.0.0.1:8789:8787"
+    profiles: ["drills"]

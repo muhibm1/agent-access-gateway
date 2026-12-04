@@ -3,3 +3,6 @@ dist/
 *.log
 .env*
 audit/
+deploy/compose/.local/
+**/.local/
+*.key

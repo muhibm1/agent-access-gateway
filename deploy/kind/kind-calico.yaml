@@ -1,0 +1,13 @@
+# The kind cluster with Calico as the network plugin, so NetworkPolicy is enforced.
+# kind's own network plugin (kindnet, v20241023) tries to enforce NetworkPolicy with nftables queues; on the host
+# used on 2026-12-04 the kernel had no queue support, the rules failed to load, and every policy was silently
+# ignored. Calico enforces with iptables, which that host did support. Used by: KIND_CNI=calico deploy/kind/up.sh
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+networking:
+  disableDefaultCNI: true
+  podSubnet: 192.168.0.0/16
+containerdConfigPatches:
+  - |-
+    [plugins."io.containerd.grpc.v1.cri"]
+      restrict_oom_score_adj = true

@@ -1,0 +1,102 @@
+# The MCP gateway for agents (node /app/dist/main.js). Several replicas can run at once: limits, the daily change
+# cap, client request ids, proposals waiting for approval and the audit log itself (the audit_log table, the
+# system of record) live in the shared database (GATEWAY_DATABASE_URL). Each pod also writes a copy of every audit
+# record it makes to its standard output (GATEWAY_AUDIT_EXPORT=stdout) for the cluster's log collection.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aag-gateway
+  labels: { app.kubernetes.io/name: aag, app.kubernetes.io/component: gateway }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app.kubernetes.io/name: aag, app.kubernetes.io/component: gateway }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: aag, app.kubernetes.io/component: gateway, aag/egress: identity-and-servicenow, aag/db: "true" }
+    spec:
+      serviceAccountName: aag
+      automountServiceAccountToken: false
+      # Without this, Kubernetes adds variables such as AAG_GATEWAY_PORT for every Service in the namespace.
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        # Secret files are mounted group-readable (0440) for this group; the gateway refuses any file "other" users can read.
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      initContainers:
+        # Workaround (found 2026-12-04 at commit a3dd7a3): the gateway reads GATEWAY_DATABASE_PASSWORD_FILE, but the
+        # Postgres client lets the empty password in GATEWAY_DATABASE_URL win, so it never reaches the server. The
+        # client also reads a standard password file (PGPASSFILE), but only one that nobody else can read (0400 or
+        # 0600). A Secret volume cannot give that file to user 10001, so this copies it into memory with mode 0400.
+        # Remove this, the "pgpass" volume and PGPASSFILE once the gateway passes its password correctly.
+        - name: pgpass
+          image: agent-access-gateway:dev
+          imagePullPolicy: IfNotPresent
+          args: ["-e", "const fs=require('fs');fs.copyFileSync('/run/secrets/aag/gateway-db-app-password.pgpass','/run/pgpass/gateway-db-app-password.pgpass');fs.chmodSync('/run/pgpass/gateway-db-app-password.pgpass',0o400)"]
+          volumeMounts:
+            - { name: secrets, mountPath: /run/secrets/aag, readOnly: true }
+            - { name: pgpass, mountPath: /run/pgpass }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { cpu: 100m, memory: 64Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+      containers:
+        - name: gateway
+          image: agent-access-gateway:dev
+          imagePullPolicy: IfNotPresent
+          args: ["/app/dist/main.js"]
+          ports:
+            - { name: mcp, containerPort: 8787 }
+          envFrom:
+            - configMapRef: { name: aag-config }
+          env:
+            # Extra certificate authorities to trust (the local test CA on kind). Empty file when none is needed.
+            - { name: NODE_EXTRA_CA_CERTS, value: /run/trust/ca.crt }
+          volumeMounts:
+            - { name: secrets, mountPath: /run/secrets/aag, readOnly: true }
+            - { name: pgpass, mountPath: /run/pgpass, readOnly: true }
+            - { name: trust, mountPath: /run/trust, readOnly: true }
+          # The gateway has no health endpoint of its own; its public metadata answers once it is listening.
+          readinessProbe:
+            httpGet: { path: /.well-known/oauth-protected-resource, port: mcp }
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: { path: /.well-known/oauth-protected-resource, port: mcp }
+            periodSeconds: 15
+            failureThreshold: 3
+          lifecycle:
+            # Keep serving a few seconds while the Service stops sending this pod requests.
+            preStop:
+              exec: { command: ["node", "-e", "setTimeout(()=>{},5000)"] }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 384Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+      volumes:
+        - name: secrets
+          secret:
+            secretName: aag-secrets
+            defaultMode: 0440
+            items:
+              - { key: audit.key, path: audit.key }
+              - { key: gateway-client-secret, path: gateway-client-secret }
+              - { key: gateway-db-app-password, path: gateway-db-app-password }
+              - { key: gateway-db-app-password.pgpass, path: gateway-db-app-password.pgpass }
+        - name: pgpass
+          emptyDir: { medium: Memory, sizeLimit: 1Mi }
+        - name: trust
+          configMap: { name: aag-trust, optional: true }

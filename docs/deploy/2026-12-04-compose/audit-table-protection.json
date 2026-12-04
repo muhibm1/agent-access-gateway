@@ -1,0 +1,2 @@
+{"login":"aag_gateway","update":"refused (42501: permission denied for table audit_log)","delete":"refused (42501: permission denied for table audit_log)","truncate":"refused (42501: permission denied for table audit_log)"}
+{"login":"aag","update":"refused (42501: audit_log is append-only: UPDATE is not allowed)","delete":"refused (42501: audit_log is append-only: DELETE is not allowed)","truncate":"refused (42501: audit_log is append-only: TRUNCATE is not allowed)"}

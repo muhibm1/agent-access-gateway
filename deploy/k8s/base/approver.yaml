@@ -1,0 +1,97 @@
+# The approval page (node /app/dist/approver/main.js), in its own process. It serves only the page: agents keep
+# using the aag-gateway Service. It reads proposals and its sessions from the shared database, re-checks each
+# approver's groups at the identity provider, applies approved changes, and writes to the same audit log as
+# the gateway (the audit_log table, plus a copy on its standard output). Because sessions live in the database,
+# two replicas can serve the page and one can restart without signing anyone out.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aag-approver
+  labels: { app.kubernetes.io/name: aag, app.kubernetes.io/component: approver }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app.kubernetes.io/name: aag, app.kubernetes.io/component: approver }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: aag, app.kubernetes.io/component: approver, aag/egress: identity-and-servicenow, aag/db: "true" }
+    spec:
+      serviceAccountName: aag
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      initContainers:
+        # The same password file workaround as in gateway.yaml; remove both together.
+        - name: pgpass
+          image: agent-access-gateway:dev
+          imagePullPolicy: IfNotPresent
+          args: ["-e", "const fs=require('fs');fs.copyFileSync('/run/secrets/aag/gateway-db-app-password.pgpass','/run/pgpass/gateway-db-app-password.pgpass');fs.chmodSync('/run/pgpass/gateway-db-app-password.pgpass',0o400)"]
+          volumeMounts:
+            - { name: secrets, mountPath: /run/secrets/aag, readOnly: true }
+            - { name: pgpass, mountPath: /run/pgpass }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { cpu: 100m, memory: 64Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+      containers:
+        - name: approver
+          image: agent-access-gateway:dev
+          imagePullPolicy: IfNotPresent
+          args: ["/app/dist/approver/main.js"]
+          ports:
+            - { name: page, containerPort: 8788 }
+          envFrom:
+            - configMapRef: { name: aag-config }
+            - configMapRef: { name: aag-approver-config }
+          env:
+            - { name: NODE_EXTRA_CA_CERTS, value: /run/trust/ca.crt }
+          volumeMounts:
+            - { name: secrets, mountPath: /run/secrets/aag, readOnly: true }
+            - { name: pgpass, mountPath: /run/pgpass, readOnly: true }
+            - { name: trust, mountPath: /run/trust, readOnly: true }
+          # The page's style sheet needs no sign-in and answers once the page is listening.
+          readinessProbe:
+            httpGet: { path: /assets/style.css, port: page }
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: { path: /assets/style.css, port: page }
+            periodSeconds: 15
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              exec: { command: ["node", "-e", "setTimeout(()=>{},5000)"] }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 384Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+      volumes:
+        - name: secrets
+          secret:
+            secretName: aag-secrets
+            defaultMode: 0440
+            items:
+              - { key: audit.key, path: audit.key }
+              - { key: gateway-client-secret, path: gateway-client-secret }
+              - { key: approver-client-secret, path: approver-client-secret }
+              - { key: gateway-db-app-password, path: gateway-db-app-password }
+              - { key: gateway-db-app-password.pgpass, path: gateway-db-app-password.pgpass }
+        - name: pgpass
+          emptyDir: { medium: Memory, sizeLimit: 1Mi }
+        - name: trust
+          configMap: { name: aag-trust, optional: true }

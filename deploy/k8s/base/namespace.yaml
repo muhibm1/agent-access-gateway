@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: aag
+  labels:
+    # Enforce the restricted Pod Security Standard: non-root, no privilege escalation, capabilities dropped, seccomp on.
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: v1.31
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: aag
+  namespace: aag
+# The gateway never talks to the Kubernetes API, so it gets no token for it.
+automountServiceAccountToken: false

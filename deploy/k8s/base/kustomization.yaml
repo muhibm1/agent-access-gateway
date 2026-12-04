@@ -1,0 +1,64 @@
+# The Agent Access Gateway on Kubernetes: the shape every environment shares.
+# Two Deployments, one per entry point of the one image:
+#   aag-gateway   node /app/dist/main.js            MCP endpoint for agents (reads and allowed writes)
+#   aag-approver  node /app/dist/approver/main.js   the approval page for people (see approver.yaml)
+# Both share one Postgres database (GATEWAY_DATABASE_URL): shared state and the audit_log table, which is the
+# audit system of record. A Job (migrate.yaml) applies the database migrations as the owner first.
+# Every pod also writes its audit records to its standard output: point the cluster's log collection at it.
+# Overlays set the addresses of the identity provider, ServiceNow and the database, and the network rules that
+# go with them. The database itself is not here: use a managed Postgres, or see the kind overlay's gateway-db.yaml.
+# Secrets are not here: create the Secrets "aag-secrets" and "aag-db-owner" first (docs/runbook.md, part 1).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: aag
+resources:
+  - namespace.yaml
+  - gateway.yaml
+  - approver.yaml
+  - migrate.yaml
+  - services.yaml
+  - pdb.yaml
+  - networkpolicy.yaml
+configMapGenerator:
+  - name: aag-config
+    literals:
+      # Placeholders: every overlay replaces these with the real addresses.
+      - GATEWAY_ISSUER=https://login.example.test/realms/aag
+      - GATEWAY_JWKS_URL=https://login.example.test/realms/aag/protocol/openid-connect/certs
+      - GATEWAY_RESOURCE=agent-access-gateway
+      - GATEWAY_ALLOWED_APPS=agent-helpdesk,agent-readonly
+      - GATEWAY_PUBLIC_URL=https://aag.example.test
+      - GATEWAY_AUDIT_KEY_FILE=/run/secrets/aag/audit.key
+      # The audit_log table is the record; each pod writes a copy of its own records to standard output.
+      - GATEWAY_AUDIT_EXPORT=stdout
+      - HOST=0.0.0.0
+      - PORT=8787
+      - SERVICENOW_MODE=rest
+      - SERVICENOW_INSTANCE_URL=https://example-instance.service-now.com
+      - SERVICENOW_IDENTITY=token-exchange
+      - SERVICENOW_AUDIENCE=servicenow
+      - IDP_TOKEN_ENDPOINT=https://login.example.test/realms/aag/protocol/openid-connect/token
+      - IDP_CLIENT_ID=agent-access-gateway
+      - IDP_CLIENT_SECRET_FILE=/run/secrets/aag/gateway-client-secret
+      - IDP_CLIENT_AUTH=basic
+      # Shared state. No password in the address: it comes from the file. aag_gateway is a member of aag_app only.
+      - GATEWAY_DATABASE_URL=postgres://aag_gateway@db.example.test:5432/aag
+      - GATEWAY_DATABASE_PASSWORD_FILE=/run/secrets/aag/gateway-db-app-password
+      # Workaround for a gateway bug, see the init container in gateway.yaml.
+      - PGPASSFILE=/run/pgpass/gateway-db-app-password.pgpass
+      # Used only by the migration Job: the owner's login.
+      - GATEWAY_DATABASE_OWNER_URL=postgres://aag@db.example.test:5432/aag
+  - name: aag-approver-config
+    literals:
+      - APPROVER_OIDC_ISSUER=https://login.example.test/realms/aag
+      - APPROVER_AUTHORIZATION_ENDPOINT=https://login.example.test/realms/aag/protocol/openid-connect/auth
+      - APPROVER_TOKEN_ENDPOINT=https://login.example.test/realms/aag/protocol/openid-connect/token
+      - APPROVER_USERINFO_ENDPOINT=https://login.example.test/realms/aag/protocol/openid-connect/userinfo
+      - APPROVER_JWKS_URL=https://login.example.test/realms/aag/protocol/openid-connect/certs
+      - APPROVER_CLIENT_ID=aag-approver
+      - APPROVER_CLIENT_SECRET_FILE=/run/secrets/aag/approver-client-secret
+      - APPROVER_PUBLIC_URL=https://approvals.example.test
+      - APPROVER_HOST=0.0.0.0
+      - APPROVER_PORT=8788
+generatorOptions:
+  disableNameSuffixHash: true

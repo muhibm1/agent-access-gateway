@@ -1,0 +1,71 @@
+# The local proof on a kind cluster: the base, plus a real Keycloak (with its Postgres) and the mock ServiceNow
+# in their own namespaces, the gateway's own Postgres, a test client pod, and the network rules pointed at them. Run by deploy/kind/up.sh,
+# which also creates the secrets (from deploy/compose/.local) that are never stored in this repository.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+  - identity.yaml
+  - gateway-db.yaml
+  - mock-servicenow.yaml
+  - test-client.yaml
+configMapGenerator:
+  - name: aag-config
+    namespace: aag
+    behavior: merge
+    literals:
+      - GATEWAY_ISSUER=https://keycloak.aag-identity.svc:8443/realms/aag
+      - GATEWAY_JWKS_URL=https://keycloak.aag-identity.svc:8443/realms/aag/protocol/openid-connect/certs
+      - GATEWAY_PUBLIC_URL=http://aag-gateway.aag.svc:8787
+      - SERVICENOW_INSTANCE_URL=https://mock-servicenow.aag-mock-servicenow.svc:8443
+      - SERVICENOW_HISTORY_TABLE=sys_audit
+      - IDP_TOKEN_ENDPOINT=https://keycloak.aag-identity.svc:8443/realms/aag/protocol/openid-connect/token
+      - GATEWAY_DATABASE_URL=postgres://aag_gateway@gateway-db.aag-data.svc:5432/aag
+      - GATEWAY_DATABASE_OWNER_URL=postgres://aag@gateway-db.aag-data.svc:5432/aag
+  - name: aag-approver-config
+    namespace: aag
+    behavior: merge
+    literals:
+      - APPROVER_OIDC_ISSUER=https://keycloak.aag-identity.svc:8443/realms/aag
+      - APPROVER_AUTHORIZATION_ENDPOINT=https://keycloak.aag-identity.svc:8443/realms/aag/protocol/openid-connect/auth
+      - APPROVER_TOKEN_ENDPOINT=https://keycloak.aag-identity.svc:8443/realms/aag/protocol/openid-connect/token
+      - APPROVER_USERINFO_ENDPOINT=https://keycloak.aag-identity.svc:8443/realms/aag/protocol/openid-connect/userinfo
+      - APPROVER_JWKS_URL=https://keycloak.aag-identity.svc:8443/realms/aag/protocol/openid-connect/certs
+      - APPROVER_PUBLIC_URL=https://localhost:8788
+patches:
+  # Egress: DNS, the identity provider's pods and the mock ServiceNow's pods, on their https port only.
+  - target: { kind: NetworkPolicy, name: aag-egress }
+    patch: |-
+      - op: replace
+        path: /spec/egress
+        value:
+          - to:
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+                podSelector: { matchLabels: { k8s-app: kube-dns } }
+            ports:
+              - { protocol: UDP, port: 53 }
+              - { protocol: TCP, port: 53 }
+          - to:
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: aag-identity } }
+                podSelector: { matchLabels: { app: keycloak } }
+            ports:
+              - { protocol: TCP, port: 8443 }
+          - to:
+              - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: aag-mock-servicenow } }
+                podSelector: { matchLabels: { app: mock-servicenow } }
+            ports:
+              - { protocol: TCP, port: 8443 }
+
+  # The database: the gateway's own Postgres in namespace aag-data, on its Postgres port only.
+  - target: { kind: NetworkPolicy, name: aag-db-egress }
+    patch: |-
+      - op: replace
+        path: /spec/egress/1
+        value:
+          to:
+            - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: aag-data } }
+              podSelector: { matchLabels: { app: gateway-db } }
+          ports:
+            - { protocol: TCP, port: 5432 }
+generatorOptions:
+  disableNameSuffixHash: true

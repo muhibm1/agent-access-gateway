@@ -1,0 +1,6 @@
+     16 {"event":"token_accepted","sub":"alice.okafor","azp":"agent-access-gateway"}
+      4 {"event":"token_accepted","sub":"ben.lindqvist","azp":"agent-access-gateway"}
+      9 {"event":"token_accepted","sub":"carla.mendes","azp":"agent-access-gateway"}
+      5 {"event":"token_accepted","sub":"dmitri.volkov","azp":"agent-access-gateway"}
+      5 {"event":"token_accepted","sub":"hana.petrova","azp":"agent-access-gateway"}
+      5 {"event":"token_accepted","sub":"tomas.brandt","azp":"agent-access-gateway"}

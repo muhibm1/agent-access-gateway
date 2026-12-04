@@ -1,0 +1,71 @@
+# Nothing in the namespace may send or receive anything that is not allowed below.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress", "Egress"]
+---
+# Agents (and the ingress in front of the gateway) may reach the MCP port and the approval page.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aag-ingress
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: aag }
+  policyTypes: ["Ingress"]
+  ingress:
+    - ports:
+        - { protocol: TCP, port: 8787 }
+        - { protocol: TCP, port: 8788 }
+---
+# The gateway and the approver may talk to three things only: DNS, the identity provider and ServiceNow (and,
+# through aag-db-egress below, their database). Kubernetes NetworkPolicy matches addresses, not host names: put
+# the identity provider's and the ServiceNow instance's address ranges here (or use an egress gateway or a CNI with
+# host name rules). The ranges below are documentation placeholders that match nothing real; overlays replace them.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aag-egress
+spec:
+  podSelector:
+    matchLabels: { aag/egress: identity-and-servicenow }
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    - to:
+        - ipBlock: { cidr: 192.0.2.10/32 }      # identity provider (placeholder)
+      ports:
+        - { protocol: TCP, port: 443 }
+    - to:
+        - ipBlock: { cidr: 198.51.100.10/32 }   # ServiceNow instance (placeholder)
+      ports:
+        - { protocol: TCP, port: 443 }
+---
+# The gateway, the approver and the migration Job may reach the database (and DNS to find it), nothing more.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aag-db-egress
+spec:
+  podSelector:
+    matchLabels: { aag/db: "true" }
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    - to:
+        - ipBlock: { cidr: 203.0.113.10/32 }    # the gateway's Postgres database (placeholder)
+      ports:
+        - { protocol: TCP, port: 5432 }

@@ -1,0 +1,69 @@
+# An example for a real cluster. It has been rendered (kubectl kustomize) but never applied: no cloud account was
+# used to prove this kit. Every name and address below is a placeholder to replace.
+#
+# What it assumes:
+#   - the image is in your registry, pinned by digest;
+#   - a managed Postgres 16 with two logins: the owner (aag, for the migration Job) and aag_gateway, a member of the
+#     role aag_app only (see deploy/compose/gateway-db-init/10-app-login.sh for the two statements);
+#   - your identity provider and your ServiceNow instance at fixed address ranges you can name in NetworkPolicy;
+#   - your cluster's log collection reads the gateway and approver containers' standard output (the audit copies);
+#   - an ingress with TLS in front of both Services (the approval page sets Secure cookies and needs https).
+# Create the Secrets first: aag-secrets (audit.key, gateway-client-secret, approver-client-secret,
+# gateway-db-app-password, gateway-db-app-password.pgpass) and aag-db-owner (gateway-db-owner-password,
+# gateway-db-owner-password.pgpass), ideally from your secret manager. See docs/runbook.md, part 1.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+images:
+  - name: agent-access-gateway
+    newName: registry.example.test/aag/agent-access-gateway
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+configMapGenerator:
+  - name: aag-config
+    namespace: aag
+    behavior: merge
+    literals:
+      - GATEWAY_ISSUER=https://login.example.test/realms/aag
+      - GATEWAY_JWKS_URL=https://login.example.test/realms/aag/protocol/openid-connect/certs
+      - GATEWAY_PUBLIC_URL=https://aag.example.test
+      - SERVICENOW_INSTANCE_URL=https://example-instance.service-now.com
+      - IDP_TOKEN_ENDPOINT=https://login.example.test/realms/aag/protocol/openid-connect/token
+      - GATEWAY_DATABASE_URL=postgres://aag_gateway@aag-db.example.test:5432/aag
+      - GATEWAY_DATABASE_OWNER_URL=postgres://aag@aag-db.example.test:5432/aag
+  - name: aag-approver-config
+    namespace: aag
+    behavior: merge
+    literals:
+      - APPROVER_PUBLIC_URL=https://approvals.example.test
+patches:
+  # Egress to the identity provider and ServiceNow: replace with their real address ranges.
+  - target: { kind: NetworkPolicy, name: aag-egress }
+    patch: |-
+      - op: replace
+        path: /spec/egress/1/to/0/ipBlock/cidr
+        value: 192.0.2.0/28
+      - op: replace
+        path: /spec/egress/2/to/0/ipBlock/cidr
+        value: 198.51.100.0/28
+  # Egress to the database: replace with its real address range.
+  - target: { kind: NetworkPolicy, name: aag-db-egress }
+    patch: |-
+      - op: replace
+        path: /spec/egress/1/to/0/ipBlock/cidr
+        value: 203.0.113.0/28
+  # Three gateway replicas spread over nodes and zones.
+  - target: { kind: Deployment, name: aag-gateway }
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 3
+      - op: add
+        path: /spec/template/spec/topologySpreadConstraints
+        value:
+          - maxSkew: 1
+            topologyKey: topology.kubernetes.io/zone
+            whenUnsatisfiable: ScheduleAnyway
+            labelSelector: { matchLabels: { app.kubernetes.io/component: gateway } }
+generatorOptions:
+  disableNameSuffixHash: true

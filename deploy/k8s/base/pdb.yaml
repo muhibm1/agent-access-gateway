@@ -1,0 +1,19 @@
+# A voluntary disruption (a node drain) may take at most one gateway pod at a time, so one always serves.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: aag-gateway
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: aag, app.kubernetes.io/component: gateway }
+---
+# The approval page runs two replicas with its sessions in the database, so one can always move.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: aag-approver
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: aag, app.kubernetes.io/component: approver }

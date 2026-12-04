@@ -1,0 +1,26 @@
+## before: audit table check
+{"source":"audit_log table","anchor_checked":false,"ok":true,"records":226,"head":"d0fbc5e685bca3267fba040bbbd0a80da33cd83cff68fcb543b640666da9ab50"}
+## rotate audit.key
+rotated audit.key (old file kept as audit.key.retired-20261204T080702Z)
+## rotate gateway-client-secret
+changed the secret of client agent-access-gateway at Keycloak
+rotated gateway-client-secret (old file kept as gateway-client-secret.retired-20261204T080702Z)
+## rotate approver-client-secret
+changed the secret of client aag-approver at Keycloak
+rotated approver-client-secret (old file kept as approver-client-secret.retired-20261204T080703Z)
+## rotate gateway-db-app-password
+changed the aag_gateway password in Postgres
+rotated gateway-db-app-password (old file kept as gateway-db-app-password.retired-20261204T080703Z)
+## recreate gateway and approver
+ Container aag-gateway-1 Healthy 
+ Container aag-approver-1 Healthy 
+## approval proof after rotation (page sign-in with the new client secret, token exchange, new database password)
+ Container aag-client-run-de18fea99948 Creating 
+ Container aag-client-run-de18fea99948 Created 
+passed 9 failed 0
+## audit table check with the new key only (expect a failure: the chain now spans two keys)
+{"source":"audit_log table","anchor_checked":false,"ok":false,"line":2,"reason":"previous-MAC mismatch (an earlier record was changed or removed)"}
+## audit table check across the rotation, with the retired key and the new key, oldest first (expect ok)
+ Container aag-gateway-run-f53568be1914 Creating 
+ Container aag-gateway-run-f53568be1914 Created 
+{"source":"audit_log table","ok":true,"records":246,"key_starts":[{"key":1,"seq":1},{"key":2,"seq":227}]}
