@@ -373,6 +373,10 @@ export class ApprovalService {
         const found = await d.client.findWriteByCorrelation(earlier, p.id);
         if (found) return this.finish(p, from, lease, requestId, 200, found.historySeq, true, found.record.sys_mod_count);
       }
+      // Not found, and this process still holds a live lease: no apply of it runs here now (applyApproved lets one run
+      // at a time), so the earlier attempt ended without knowing whether its write landed, and that write may still be
+      // on its way to ServiceNow. Wait for the lease to run out, as any other process must, before writing again.
+      if (p.applyLease && p.applyLease.until >= lease.now) return busy(p);
     }
 
     if (proposalHash(p) !== p.hash) return this.voidIt(p, from, requestId, approver, "payload_changed", "The proposal no longer matches what was approved.", lease);
