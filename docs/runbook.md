@@ -56,6 +56,13 @@ Kubernetes (kind): `KIND_CNI=calico deploy/kind/up.sh`. It makes the cluster, lo
 Expect, at the end, `aag-gateway` and `aag-approver` with two pods each `Running`, and `aag-migrate` `Completed`.
 Use Calico: kind's own network plugin silently enforced no network rules on our test host.
 For a real cluster, start from `deploy/k8s/base` and see `deploy/k8s/overlays/example-cloud` (rendered, never run).
+The network rule `aag-ingress` lets traffic reach the gateway (port 8787) and the approval page (port 8788) only
+from pods in a namespace labelled `aag.io/ingress=true`. Label the namespace of your ingress controller or load
+balancer, and of any agents that call from inside the cluster:
+`kubectl label namespace <ingress namespace> aag.io/ingress=true`. Expect: requests through the ingress are answered;
+from any other namespace they time out. Anyone who may label namespaces can let a namespace in, so keep that right
+to cluster administrators. The kind overlay has no ingress controller and admits its `test-client` pod by its own
+label instead.
 
 ## 2. Verify (go-live check)
 

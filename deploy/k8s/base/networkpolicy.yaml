@@ -7,7 +7,12 @@ spec:
   podSelector: {}
   policyTypes: ["Ingress", "Egress"]
 ---
-# Agents (and the ingress in front of the gateway) may reach the MCP port and the approval page.
+# Only pods in a namespace labelled aag.io/ingress=true (the namespace of the ingress controller or load balancer
+# in front of the gateway and the approval page, and of any agents that call the gateway from inside the cluster)
+# may reach the MCP port and the approval page. Label that namespace yourself:
+#   kubectl label namespace <ingress namespace> aag.io/ingress=true
+# Anyone who may label namespaces may let one in, so keep that right to cluster administrators. Kubelet probes come
+# from the node and are not affected.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -17,7 +22,9 @@ spec:
     matchLabels: { app.kubernetes.io/name: aag }
   policyTypes: ["Ingress"]
   ingress:
-    - ports:
+    - from:
+        - namespaceSelector: { matchLabels: { aag.io/ingress: "true" } }
+      ports:
         - { protocol: TCP, port: 8787 }
         - { protocol: TCP, port: 8788 }
 ---

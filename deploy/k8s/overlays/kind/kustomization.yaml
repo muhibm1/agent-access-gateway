@@ -33,6 +33,16 @@ configMapGenerator:
       - APPROVER_JWKS_URL=https://keycloak.aag-identity.svc:8443/realms/aag/protocol/openid-connect/certs
       - APPROVER_PUBLIC_URL=https://localhost:8788
 patches:
+  # Ingress: kind has no ingress controller; the test client pod (in namespace aag) stands in for agents and the
+  # browser. Admit that pod by its label, on top of the base's labelled namespaces, rather than labelling namespace
+  # aag, which would let every pod in it in.
+  - target: { kind: NetworkPolicy, name: aag-ingress }
+    patch: |-
+      - op: add
+        path: /spec/ingress/0/from/-
+        value:
+          podSelector: { matchLabels: { app.kubernetes.io/name: aag-test-client } }
+
   # Egress: DNS, the identity provider's pods and the mock ServiceNow's pods, on their https port only.
   - target: { kind: NetworkPolicy, name: aag-egress }
     patch: |-

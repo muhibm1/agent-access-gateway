@@ -28,7 +28,9 @@ function block(doc: string, key: string): string {
   const indent = lines[at]!.search(/\S/) + (lines[at]!.trimStart().startsWith("- ") ? 2 : 0);
   const out: string[] = [];
   for (const l of lines.slice(at + 1)) {
-    if (l.trim() && l.search(/\S/) <= indent) break;
+    // A sequence under the key may sit at the key's own indentation ("key:" then "- item").
+    const sameLevelItem = l.search(/\S/) === indent && l.trimStart().startsWith("- ");
+    if (l.trim() && l.search(/\S/) <= indent && !sameLevelItem) break;
     out.push(l);
   }
   return out.join("\n");
@@ -49,4 +51,30 @@ describe.skipIf(!hasKubectl)("attack round 3: the Kubernetes kit's probes", () =
       }
     });
   }
+});
+
+describe.skipIf(!hasKubectl)("attack round 3: who may reach the gateway and the approval page", () => {
+  it("deploy/k8s/base admits only namespaces labelled aag.io/ingress=true, on ports 8787 and 8788", () => {
+    const policy = find(render("deploy/k8s/base"), "NetworkPolicy", "aag-ingress");
+    const ingress = block(policy, "ingress");
+    // Every rule names its sources: a rule with ports and no "from" admits any source at all.
+    const rules = ingress.split(/^ {2}- /m).filter((r) => r.trim());
+    expect(rules.length).toBeGreaterThan(0);
+    for (const r of rules) expect(r).toMatch(/from:/);
+    expect(block(policy, "from")).toMatch(/namespaceSelector:\s*\n\s*matchLabels:\s*\n\s*aag\.io\/ingress: "true"/);
+    expect(ingress).not.toMatch(/ipBlock/);
+    expect(ingress).toMatch(/port: 8787/);
+    expect(ingress).toMatch(/port: 8788/);
+  });
+
+  it("deploy/k8s/overlays/kind admits its test client, and still only from a labelled namespace or that pod", () => {
+    const docs = render("deploy/k8s/overlays/kind");
+    const policy = find(docs, "NetworkPolicy", "aag-ingress");
+    const from = block(policy, "from");
+    expect(from).toMatch(/aag\.io\/ingress: "true"/);
+    expect(from).toMatch(/podSelector:\s*\n\s*matchLabels:\s*\n\s*app\.kubernetes\.io\/name: aag-test-client/);
+    expect(from).not.toMatch(/namespaceSelector: \{\}/);
+    // The test client really carries the label the rule admits.
+    expect(block(find(docs, "Pod", "test-client"), "labels")).toMatch(/app\.kubernetes\.io\/name: aag-test-client/);
+  });
 });
