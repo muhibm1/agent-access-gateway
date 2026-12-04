@@ -51,9 +51,12 @@ spec:
               valueFrom: { configMapKeyRef: { name: aag-config, key: GATEWAY_DATABASE_OWNER_URL } }
             - { name: GATEWAY_DATABASE_PASSWORD_FILE, value: /run/secrets/aag/gateway-db-owner-password }
             - { name: PGPASSFILE, value: /run/pgpass/gateway-db-owner-password.pgpass }
+            # The database's certificate authority, when it is a private one (see sslmode in kustomization.yaml).
+            - { name: NODE_EXTRA_CA_CERTS, value: /run/trust/ca.crt }
           volumeMounts:
             - { name: secrets, mountPath: /run/secrets/aag, readOnly: true }
             - { name: pgpass, mountPath: /run/pgpass, readOnly: true }
+            - { name: trust, mountPath: /run/trust, readOnly: true }
           resources:
             requests: { cpu: 50m, memory: 64Mi }
             limits: { cpu: 500m, memory: 256Mi }
@@ -66,3 +69,5 @@ spec:
           secret: { secretName: aag-db-owner, defaultMode: 0440 }
         - name: pgpass
           emptyDir: { medium: Memory, sizeLimit: 1Mi }
+        - name: trust
+          configMap: { name: aag-trust, optional: true }

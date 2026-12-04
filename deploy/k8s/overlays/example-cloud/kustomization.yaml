@@ -29,8 +29,8 @@ configMapGenerator:
       - GATEWAY_PUBLIC_URL=https://aag.example.test
       - SERVICENOW_INSTANCE_URL=https://example-instance.service-now.com
       - IDP_TOKEN_ENDPOINT=https://login.example.test/realms/aag/protocol/openid-connect/token
-      - GATEWAY_DATABASE_URL=postgres://aag_gateway@aag-db.example.test:5432/aag
-      - GATEWAY_DATABASE_OWNER_URL=postgres://aag@aag-db.example.test:5432/aag
+      - GATEWAY_DATABASE_URL=postgres://aag_gateway@aag-db.example.test:5432/aag?sslmode=verify-full
+      - GATEWAY_DATABASE_OWNER_URL=postgres://aag@aag-db.example.test:5432/aag?sslmode=verify-full
   - name: aag-approver-config
     namespace: aag
     behavior: merge
