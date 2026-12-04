@@ -33,6 +33,10 @@ export function loadApproverConfig(env: NodeJS.ProcessEnv = process.env): Approv
   const r = new Reader(env);
   if (env.APPROVER_CLIENT_SECRET) r.problems.push("APPROVER_CLIENT_SECRET is set in the environment. Secrets are read only from files: use APPROVER_CLIENT_SECRET_FILE and mount the secret as a file.");
   const issuer = r.https("APPROVER_OIDC_ISSUER", r.req("APPROVER_OIDC_ISSUER"));
+  // "A different person" is decided by comparing the approver's subject with the requester's. Subjects from two issuers
+  // are unrelated names, so the same person could approve their own change: both must come from the gateway's issuer.
+  const gatewayIssuer = env.GATEWAY_ISSUER?.trim();
+  if (issuer && gatewayIssuer && issuer !== gatewayIssuer) r.problems.push("APPROVER_OIDC_ISSUER must be the same as GATEWAY_ISSUER: approvers and the people who ask for changes must be named by the same identity provider, or the check that they are different people means nothing.");
   const clientId = r.req("APPROVER_CLIENT_ID");
   const clientSecret = r.secret("APPROVER_CLIENT_SECRET");
   const authorizationEndpoint = r.https("APPROVER_AUTHORIZATION_ENDPOINT", r.req("APPROVER_AUTHORIZATION_ENDPOINT"));
