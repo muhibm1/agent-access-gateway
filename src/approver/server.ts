@@ -1,3 +1,4 @@
+import { databaseCheck, keysCheck, type KeysCheckOptions, type ReadinessCheck, readinessReport } from "../readiness.js";
 import { randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -33,6 +34,10 @@ export interface ApproverHttpConfig {
    * (at sign-in or a later re-check) is older than this, in seconds. Defaults to 60. Approving always asks.
    */
   groupsRecheckSeconds?: number;
+  /** The identity provider's JWKS address, checked by /readyz. Without it that check is left out. */
+  jwksUrl?: string;
+  /** How /readyz checks the provider's signing keys. */
+  keysCheck?: KeysCheckOptions;
 }
 
 export interface ApproverHttpDeps {
@@ -50,6 +55,8 @@ export interface ApproverHttpDeps {
   sessionBackend?: SessionBackend;
   /** Where sign-ins in progress are kept; this process's memory unless the shared database is given. */
   loginBackend?: PendingLoginBackend;
+  /** What /readyz checks. Defaults to nothing (always ready). */
+  readiness?: ReadinessCheck[];
 }
 
 const CSP = "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
@@ -121,6 +128,13 @@ export class ApproverHttp {
         return await this.signInFailed(req, res, requestId, "approver.bearer_refused", messagePage("Not accepted here", "This page does not accept bearer tokens. Sign in with your company account instead."));
       }
 
+      if (path === "/healthz" || path === "/readyz") {
+        if (method !== "GET") return this.raw(res, 405, "application/json", JSON.stringify({ error: "method_not_allowed" }), { Allow: "GET" });
+        // Liveness checks no dependency; readiness checks the database and the provider's signing keys.
+        if (path === "/healthz") return this.raw(res, 200, "application/json", JSON.stringify({ status: "ok" }), { "Cache-Control": "no-store" });
+        const r = await readinessReport(this.deps.readiness ?? []);
+        return this.raw(res, r.ready ? 200 : 503, "application/json", JSON.stringify({ status: r.ready ? "ready" : "not_ready", checks: r.checks }), { "Cache-Control": "no-store" });
+      }
       if (path === "/assets/style.css" && method === "GET") {
         return this.raw(res, 200, "text/css; charset=utf-8", STYLESHEET, { "Cache-Control": "public, max-age=3600" });
       }
@@ -458,5 +472,9 @@ export function createApprover(gateway: Pick<Gateway, "approval" | "rulebook" | 
   return new ApproverHttp({
     config, approval: gateway.approval, rulebook: gateway.rulebook, servicenow: gateway.servicenow, audit: gateway.audit, clock: gateway.clock, logger: gateway.logger,
     guard: gateway.approverSignInGuard, ...(gateway.shared ? { sessionBackend: gateway.shared.sessions, loginBackend: gateway.shared.logins } : {}),
+    readiness: [
+      ...(gateway.shared ? [databaseCheck(gateway.shared.db)] : []),
+      ...(config.jwksUrl ? [keysCheck("signing_keys", config.jwksUrl, gateway.clock, config.keysCheck)] : []),
+    ],
   });
 }

@@ -41,6 +41,8 @@ export async function buildRuntime(settings: GatewaySettings, o: RuntimeOverride
     issuer: settings.issuer,
     resource: settings.resource,
     keys: o.keys ?? remoteKeys(settings.jwksUrl),
+    // Readiness checks the provider's keys only when they are fetched from it.
+    ...(o.keys ? {} : { jwksUrl: settings.jwksUrl }),
     allowedAgentApps: settings.allowedApps,
     auditKey: settings.auditKey,
     auditSink: settings.auditExport === "stdout" ? new StdoutAuditSink() : new FileAuditSink(settings.auditFile),
@@ -91,6 +93,7 @@ export async function runApprover(settings: GatewaySettings, approver: ApproverS
     idleSeconds: approver.idleSeconds,
     absoluteSeconds: approver.absoluteSeconds,
     groupsRecheckSeconds: approver.groupsRecheckSeconds,
+    ...(o.oidcKeys ? {} : { jwksUrl: approver.jwksUrl }),
   });
   const { url } = await page.listen(approver.port, approver.host);
   return { url, async stop() { await retention?.stop(); await page.close(); await gateway.shared?.proposals.flush(); await db?.close(); } };

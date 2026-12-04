@@ -6,6 +6,7 @@ import type { AuditLog } from "./audit.js";
 import { runWithInbound } from "./identity/inbound.js";
 import { describeError, type Logger } from "./log.js";
 import { buildMcpServer } from "./mcp.js";
+import { type ReadinessCheck, readinessReport } from "./readiness.js";
 import { bearerFrom, type PassChecker, type PassFailure } from "./passcheck.js";
 import type { Pipeline } from "./pipeline.js";
 import { type FailedSignInLimiter, sourceLabel, type WindowSummary } from "./signinguard.js";
@@ -30,6 +31,8 @@ export interface HttpDeps {
   logger: Logger;
   /** Limits failed sign-ins per source. */
   guard: FailedSignInLimiter;
+  /** What /readyz checks. Defaults to nothing (always ready). */
+  readiness?: ReadinessCheck[];
 }
 
 const DESCRIPTIONS: Record<PassFailure, string> = {
@@ -101,6 +104,13 @@ export class GatewayHttp {
           bearer_methods_supported: ["header"],
           resource_name: "Agent Access Gateway for ServiceNow",
         });
+      }
+      if (path === "/healthz" || path === "/readyz") {
+        if (req.method !== "GET") return send(res, 405, { error: "method_not_allowed" }, { Allow: "GET" });
+        // Liveness says only that this process answers; it checks no dependency, so a dependency outage never restarts it.
+        if (path === "/healthz") return send(res, 200, { status: "ok" });
+        const r = await readinessReport(d.readiness ?? []);
+        return send(res, r.ready ? 200 : 503, { status: r.ready ? "ready" : "not_ready", checks: r.checks });
       }
       if (path !== "/mcp") return send(res, 404, { error: "not_found" });
 

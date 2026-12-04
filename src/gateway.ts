@@ -9,6 +9,7 @@ import { DEFAULT_LIMITS, type LimitConfig, Limiter, type LimitStore, MemoryLimit
 import { describeError, Logger } from "./log.js";
 import { PassChecker } from "./passcheck.js";
 import { Pipeline } from "./pipeline.js";
+import { databaseCheck, keysCheck, type KeysCheckOptions, type ReadinessCheck } from "./readiness.js";
 import { loadRulebook, type Rulebook } from "./rulebook.js";
 import { DEFAULT_SIGN_IN_LIMIT, type FailedSignInLimiter, type SignInLimit, SignInGuard } from "./signinguard.js";
 import type { SharedStores } from "./store/postgres.js";
@@ -50,6 +51,10 @@ export interface GatewayConfig {
   applyLeaseSeconds?: number;
   /** How long one attempt holds a client request id before another may take over, in seconds. */
   claimLeaseSeconds?: number;
+  /** The identity provider's JWKS address, checked by /readyz. Without it (keys given locally) that check is left out. */
+  jwksUrl?: string;
+  /** How /readyz checks the signing keys. */
+  keysCheck?: KeysCheckOptions;
 }
 
 export interface Gateway {
@@ -74,6 +79,8 @@ export interface Gateway {
   tools: ToolDef[];
   /** SHA-256 over the tool list; also logged by start(). */
   fingerprint: string;
+  /** The dependencies /readyz checks: the shared database, when there is one, and the signing keys, when fetched from a URL. */
+  readiness: ReadinessCheck[];
   /** Starts the HTTP server and logs the tool-list fingerprint. */
   start(port?: number, host?: string): Promise<{ port: number; url: string }>;
   /** Stops the HTTP server. */
@@ -117,14 +124,18 @@ export function createGateway(cfg: GatewayConfig): Gateway {
     tools, rulebook, limiter, idempotency, audit, approval, client: cfg.servicenow, identities: cfg.servicenow, logger, clock,
     ...(cfg.claimLeaseSeconds !== undefined ? { claimLeaseSeconds: cfg.claimLeaseSeconds } : {}),
   });
+  const readiness: ReadinessCheck[] = [
+    ...(shared ? [databaseCheck(shared.db)] : []),
+    ...(cfg.jwksUrl ? [keysCheck("signing_keys", cfg.jwksUrl, clock, cfg.keysCheck)] : []),
+  ];
   const pass = new PassChecker({ issuer: cfg.issuer, resource: cfg.resource, keys: cfg.keys, allowedAgentApps: cfg.allowedAgentApps }, clock);
   const http = new GatewayHttp({
     config: { resource: cfg.resource, issuer: cfg.issuer, ...(cfg.publicBaseUrl ? { publicBaseUrl: cfg.publicBaseUrl } : {}) },
-    pass, pipeline, tools, audit, logger, guard: guardFor("mcp"),
+    pass, pipeline, tools, audit, logger, guard: guardFor("mcp"), readiness,
   });
   const fingerprint = toolFingerprint(tools);
   return {
-    http, pipeline, approval, proposals, audit, auditStore, rulebook, limiter, approverSignInGuard: guardFor("approver"), shared, servicenow: cfg.servicenow, clock, logger, tools, fingerprint,
+    http, pipeline, approval, proposals, audit, auditStore, rulebook, limiter, approverSignInGuard: guardFor("approver"), shared, servicenow: cfg.servicenow, clock, logger, tools, fingerprint, readiness,
     async start(port = 0, host = "127.0.0.1") {
       logger.info("tool_list_fingerprint", { sha256: fingerprint, tools: tools.map((t) => t.name), rulebook_version: rulebook.version });
       return http.listen(port, host);
