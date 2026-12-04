@@ -93,6 +93,8 @@ export async function runApprover(settings: GatewaySettings, approver: ApproverS
     idleSeconds: approver.idleSeconds,
     absoluteSeconds: approver.absoluteSeconds,
     groupsRecheckSeconds: approver.groupsRecheckSeconds,
+    ...(approver.loginStartsPerMinute !== undefined ? { loginStartLimit: { maxFailures: approver.loginStartsPerMinute, windowSeconds: 60 } } : {}),
+    ...(approver.maxPendingLogins !== undefined ? { maxPendingLogins: approver.maxPendingLogins } : {}),
     ...(o.oidcKeys ? {} : { jwksUrl: approver.jwksUrl }),
   });
   const { url } = await page.listen(approver.port, approver.host);

@@ -11,11 +11,11 @@ import { takeAuthorization } from "../http.js";
 import { describeError, type Logger } from "../log.js";
 import type { Rulebook } from "../rulebook.js";
 import type { DownstreamIdentity, ServiceNowClient } from "../servicenow/client.js";
-import { type FailedSignInLimiter, sourceLabel, type WindowSummary } from "../signinguard.js";
+import { type FailedSignInLimiter, SignInGuard, type SignInLimit, sourceLabel, type WindowSummary } from "../signinguard.js";
 import { sha256 } from "../util.js";
 import { continuePage, detailPage, escapeHtml, type ListItem, listPage, messagePage, STYLESHEET } from "./html.js";
 import { OidcClient, type OidcConfig, pkcePair, randomToken, sameText, SignInError } from "./oidc.js";
-import { type ApproverSession, type PendingLoginBackend, PendingLogins, type SessionBackend, SessionStore } from "./sessions.js";
+import { type ApproverSession, DEFAULT_MAX_PENDING_LOGINS, type PendingLoginBackend, PendingLogins, type SessionBackend, SessionStore } from "./sessions.js";
 
 export interface ApproverHttpConfig {
   /** The identity provider settings; the redirect URI is this listener's public URL plus /callback. */
@@ -39,7 +39,14 @@ export interface ApproverHttpConfig {
   jwksUrl?: string;
   /** How /readyz checks the provider's signing keys. */
   keysCheck?: KeysCheckOptions;
+  /** How many sign-ins one network address may start per window. Defaults to 30 per 60 seconds. */
+  loginStartLimit?: SignInLimit;
+  /** The most sign-ins in progress kept at once, across every page process. Defaults to 10000. */
+  maxPendingLogins?: number;
 }
+
+/** The default allowance of sign-ins one address may start: generous enough for an office behind one address. */
+export const DEFAULT_LOGIN_START_LIMIT: SignInLimit = { maxFailures: 30, windowSeconds: 60 };
 
 export interface ApproverHttpDeps {
   config: ApproverHttpConfig;
@@ -60,6 +67,8 @@ export interface ApproverHttpDeps {
   readiness?: ReadinessCheck[];
   /** The pause switch; while paused every approve and reject is refused. */
   pause?: PauseSwitch;
+  /** Counts sign-ins started per source (/login is open to anyone); this process's memory unless given. */
+  loginGuard?: FailedSignInLimiter;
 }
 
 const CSP = "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
@@ -83,11 +92,15 @@ export class ApproverHttp {
   private readonly logins: PendingLogins;
   private readonly sessionCookie: string;
   private readonly loginCookie: string;
+  private readonly loginGuard: FailedSignInLimiter;
+  /** When this process last logged that the store of sign-ins in progress was full, so a flood logs once a minute. */
+  private fullLoggedAt = -Infinity;
 
   constructor(private readonly deps: ApproverHttpDeps) {
     const c = deps.config;
     this.sessions = new SessionStore(deps.clock, { idleSeconds: c.idleSeconds ?? 900, absoluteSeconds: c.absoluteSeconds ?? 28_800 }, deps.sessionBackend);
-    this.logins = new PendingLogins(deps.clock, 600, deps.loginBackend);
+    this.logins = new PendingLogins(deps.clock, 600, deps.loginBackend, c.maxPendingLogins);
+    this.loginGuard = deps.loginGuard ?? new SignInGuard(deps.clock, c.loginStartLimit ?? DEFAULT_LOGIN_START_LIMIT);
     // The __Host- prefix makes the browser refuse the cookie unless it is Secure, host-only and for path /.
     this.sessionCookie = c.secureCookies ? "__Host-aag_approver" : "aag_approver";
     this.loginCookie = c.secureCookies ? "__Host-aag_login" : "aag_login";
@@ -141,7 +154,7 @@ export class ApproverHttp {
       if (path === "/assets/style.css" && method === "GET") {
         return this.raw(res, 200, "text/css; charset=utf-8", STYLESHEET, { "Cache-Control": "public, max-age=3600" });
       }
-      if (path === "/login" && method === "GET") return await this.login(res, url);
+      if (path === "/login" && method === "GET") return await this.login(req, res, url, requestId);
       if (path === "/callback" && method === "GET") return await this.callback(req, res, url, requestId);
 
       const found = await this.sessions.lookup(this.cookie(req, this.sessionCookie));
@@ -210,7 +223,16 @@ export class ApproverHttp {
   }
 
   /** Starts a sign-in: remembers the PKCE verifier, nonce and state, binds them to this browser, and sends it to the provider. */
-  private async login(res: ServerResponse, url: URL): Promise<void> {
+  private async login(req: IncomingMessage, res: ServerResponse, url: URL, requestId: string): Promise<void> {
+    // Anyone may ask to sign in, and each start keeps a row until it finishes or expires: limit starts per address,
+    // and cap how many are kept at once across every address.
+    const source = req.socket.remoteAddress ?? "unknown";
+    await this.loginGuard.sweep();
+    const verdict = await this.loginGuard.recordFailure(source);
+    if (verdict.kind !== "within") {
+      if (verdict.kind === "first_over") await this.record({ stage: "signin", requestId, verdict: "deny", ruleId: "approver.login.rate_limited", tool: "approver", detail: `${sourceLabel(source)}.limit_started` });
+      return this.page(res, 429, messagePage("Too many sign-ins", `Too many sign-ins were started from this address. Try again in ${verdict.retryAfterSeconds} seconds.`), { "Retry-After": String(verdict.retryAfterSeconds) });
+    }
     const wanted = url.searchParams.get("return") ?? "";
     const returnTo = RETURN_PATH.test(wanted) ? wanted : "/proposals";
     const reauth = url.searchParams.get("reauth") === "1";
@@ -219,6 +241,11 @@ export class ApproverHttp {
     const binding = randomToken(24);
     const maxAgeSeconds = reauth ? 0 : this.reauthSeconds;
     const state = await this.logins.add({ verifier, nonce, bindingHash: sha256(binding), returnTo, maxAgeSeconds });
+    if (state === undefined) {
+      const now = this.deps.clock.now();
+      if (now - this.fullLoggedAt >= 60_000) { this.fullLoggedAt = now; this.deps.logger.error("pending_logins_full", { maxPendingLogins: this.deps.config.maxPendingLogins ?? DEFAULT_MAX_PENDING_LOGINS }); }
+      return this.page(res, 503, messagePage("Sign-in busy", "Too many sign-ins are in progress right now. Nothing was changed. Try again shortly."), { "Retry-After": "60" });
+    }
     const location = this.oidc!.authorizationUrl({ state, nonce, challenge, maxAgeSeconds, forceLogin: reauth });
     // Lax, not Strict: the provider sends the browser back from another site, and a Strict cookie would not come with it.
     this.redirect(res, location, { "Set-Cookie": this.cookieHeader(this.loginCookie, binding, { sameSite: "Lax", maxAge: 600 }) });
@@ -478,7 +505,8 @@ function authDetail(s: ApproverSession): string {
 export function createApprover(gateway: Pick<Gateway, "approval" | "rulebook" | "servicenow" | "audit" | "clock" | "logger" | "approverSignInGuard" | "shared" | "pause">, config: ApproverHttpConfig): ApproverHttp {
   return new ApproverHttp({
     config, approval: gateway.approval, rulebook: gateway.rulebook, servicenow: gateway.servicenow, audit: gateway.audit, clock: gateway.clock, logger: gateway.logger,
-    guard: gateway.approverSignInGuard, pause: gateway.pause, ...(gateway.shared ? { sessionBackend: gateway.shared.sessions, loginBackend: gateway.shared.logins } : {}),
+    guard: gateway.approverSignInGuard, pause: gateway.pause,
+    ...(gateway.shared ? { sessionBackend: gateway.shared.sessions, loginBackend: gateway.shared.logins, loginGuard: gateway.shared.signInGuard("login", config.loginStartLimit ?? DEFAULT_LOGIN_START_LIMIT) } : {}),
     readiness: [
       ...(gateway.shared ? [databaseCheck(gateway.shared.db)] : []),
       ...(config.jwksUrl ? [keysCheck("signing_keys", config.jwksUrl, gateway.clock, config.keysCheck)] : []),

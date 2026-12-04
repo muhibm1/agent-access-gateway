@@ -319,9 +319,19 @@ export class PgAuditSink implements AuditSink {
 export class PgPendingLoginBackend implements PendingLoginBackend {
   constructor(private readonly db: Database) {}
 
-  /** Stores a sealed sign-in under the hash of its state value. */
-  async insert(stateHash: string, sealed: string, createdAt: number, expiresAt: number): Promise<void> {
-    await this.db.pool.query("INSERT INTO pending_logins (state_hash, sealed, created_at, expires_at) VALUES ($1, $2, $3, $4)", [stateHash, sealed, createdAt, expiresAt]);
+  /**
+   * Removes expired sign-ins and stores a sealed one under the hash of its state value, unless maxLive live ones are
+   * already kept. One transaction under an advisory lock, so page processes starting sign-ins together cannot overshoot.
+   */
+  insert(stateHash: string, sealed: string, createdAt: number, expiresAt: number, maxLive: number): Promise<boolean> {
+    return withTransaction(this.db, async (c) => {
+      await c.query("SELECT pg_advisory_xact_lock($1)", [LOCKS.pendingLogins]);
+      await c.query("DELETE FROM pending_logins WHERE expires_at < $1", [createdAt]);
+      const live = Number((await c.query<{ n: string }>("SELECT count(*) AS n FROM pending_logins")).rows[0]!.n);
+      if (live >= maxLive) return false;
+      await c.query("INSERT INTO pending_logins (state_hash, sealed, created_at, expires_at) VALUES ($1, $2, $3, $4)", [stateHash, sealed, createdAt, expiresAt]);
+      return true;
+    });
   }
 
   /** Removes and returns a sign-in in one statement, so it can be used once only. */

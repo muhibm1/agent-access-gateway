@@ -24,7 +24,7 @@ export interface DatabaseOptions {
 }
 
 /** Fixed advisory lock ids (first key) for the things that must run one at a time across processes. */
-export const LOCKS = { migrations: 7_310_001, auditWriter: 7_310_002, retention: 7_310_003 } as const;
+export const LOCKS = { migrations: 7_310_001, auditWriter: 7_310_002, retention: 7_310_003, pendingLogins: 7_310_004 } as const;
 
 /** Query parameters a connection address may carry; anything else is refused rather than silently dropped. */
 const ADDRESS_PARAMS = new Set(["host", "port", "sslmode", "sslrootcert", "application_name"]);

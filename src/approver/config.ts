@@ -22,6 +22,10 @@ export interface ApproverSettings {
   idleSeconds: number;
   absoluteSeconds: number;
   groupsRecheckSeconds: number;
+  /** Sign-ins one network address may start per minute. */
+  loginStartsPerMinute?: number;
+  /** The most sign-ins in progress kept at once, across every page process. */
+  maxPendingLogins?: number;
 }
 
 /**
@@ -52,6 +56,8 @@ export function loadApproverConfig(env: NodeJS.ProcessEnv = process.env): Approv
   const idleSeconds = r.int("APPROVER_IDLE_SECONDS", 900, 60, 86_400);
   const absoluteSeconds = r.int("APPROVER_ABSOLUTE_SECONDS", 28_800, 60, 7 * 86_400);
   const groupsRecheckSeconds = r.int("APPROVER_GROUPS_RECHECK_SECONDS", 60, 0, 3600);
+  const loginStartsPerMinute = r.int("APPROVER_LOGIN_STARTS_PER_MINUTE", 30, 1, 10_000);
+  const maxPendingLogins = r.int("APPROVER_MAX_PENDING_LOGINS", 10_000, 1, 1_000_000);
   if (r.problems.length) throw new ConfigError(`The approval page cannot start:\n- ${r.problems.join("\n- ")}`);
-  return { issuer, clientId, clientSecret, authorizationEndpoint, tokenEndpoint, userinfoEndpoint, jwksUrl, publicUrl, scope, port, host, reauthSeconds, idleSeconds, absoluteSeconds, groupsRecheckSeconds };
+  return { issuer, clientId, clientSecret, authorizationEndpoint, tokenEndpoint, userinfoEndpoint, jwksUrl, publicUrl, scope, port, host, reauthSeconds, idleSeconds, absoluteSeconds, groupsRecheckSeconds, loginStartsPerMinute, maxPendingLogins };
 }

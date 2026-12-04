@@ -200,22 +200,25 @@ export interface PendingLogin {
 
 /** Where sign-ins in progress are kept: this process's memory, or the shared database. */
 export interface PendingLoginBackend {
-  /** Stores a sealed sign-in under the SHA-256 of its state value. */
-  insert(stateHash: string, sealed: string, createdAt: number, expiresAt: number): Promise<void>;
+  /**
+   * Removes expired sign-ins, then stores a sealed one under the SHA-256 of its state value unless `maxLive` sign-ins
+   * that have not expired are already kept. Returns false, storing nothing, when the store is full.
+   */
+  insert(stateHash: string, sealed: string, createdAt: number, expiresAt: number, maxLive: number): Promise<boolean>;
   /** Removes and returns a sign-in, so it can be used once only. */
   take(stateHash: string): Promise<{ sealed: string; createdAt: number; expiresAt: number } | undefined>;
 }
 
-/** Sign-ins in progress in memory, at most a given number, oldest dropped first. */
+/** Sign-ins in progress in memory; expired ones are removed on every insert, and a full store refuses new ones. */
 export class MemoryPendingLoginBackend implements PendingLoginBackend {
   private readonly items = new Map<string, { sealed: string; createdAt: number; expiresAt: number }>();
 
-  constructor(private readonly max = 1000) {}
-
-  /** Stores a sign-in. */
-  async insert(stateHash: string, sealed: string, createdAt: number, expiresAt: number): Promise<void> {
+  /** Stores a sign-in unless the store is full of live ones. */
+  async insert(stateHash: string, sealed: string, createdAt: number, expiresAt: number, maxLive: number): Promise<boolean> {
+    for (const [k, v] of this.items) if (v.expiresAt < createdAt) this.items.delete(k);
+    if (this.items.size >= maxLive) return false;
     this.items.set(stateHash, { sealed, createdAt, expiresAt });
-    while (this.items.size > this.max) this.items.delete(this.items.keys().next().value as string);
+    return true;
   }
 
   /** Removes and returns a sign-in. */
@@ -224,7 +227,15 @@ export class MemoryPendingLoginBackend implements PendingLoginBackend {
     this.items.delete(stateHash);
     return r;
   }
+
+  /** How many sign-ins are kept, expired or not. */
+  size(): number {
+    return this.items.size;
+  }
 }
+
+/** The most sign-ins in progress kept at once, across every page process, unless configured otherwise. */
+export const DEFAULT_MAX_PENDING_LOGINS = 10_000;
 
 /**
  * Sign-ins in progress, keyed by the SHA-256 of their state value, with the verifier and nonce sealed under a key
@@ -232,14 +243,14 @@ export class MemoryPendingLoginBackend implements PendingLoginBackend {
  * few minutes.
  */
 export class PendingLogins {
-  constructor(private readonly clock: Clock, private readonly ttlSeconds = 600, private readonly backend: PendingLoginBackend = new MemoryPendingLoginBackend()) {}
+  constructor(private readonly clock: Clock, private readonly ttlSeconds = 600, private readonly backend: PendingLoginBackend = new MemoryPendingLoginBackend(), private readonly maxLive = DEFAULT_MAX_PENDING_LOGINS) {}
 
-  /** Remembers a sign-in under a new random state value and returns that value. */
-  async add(p: Omit<PendingLogin, "createdAt">): Promise<string> {
+  /** Remembers a sign-in under a new random state value and returns that value, or undefined when too many are in progress. */
+  async add(p: Omit<PendingLogin, "createdAt">): Promise<string | undefined> {
     const state = randomToken(24);
     const now = this.clock.now();
-    await this.backend.insert(sha256(state), seal(state, JSON.stringify({ ...p, createdAt: now }), "pending-login"), now, now + this.ttlSeconds * 1000);
-    return state;
+    const kept = await this.backend.insert(sha256(state), seal(state, JSON.stringify({ ...p, createdAt: now }), "pending-login"), now, now + this.ttlSeconds * 1000, this.maxLive);
+    return kept ? state : undefined;
   }
 
   /** Takes a sign-in out by its state value (once only); says whether it had expired. */
