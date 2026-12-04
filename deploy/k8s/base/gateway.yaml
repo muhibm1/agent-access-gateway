@@ -66,13 +66,15 @@ spec:
             - { name: secrets, mountPath: /run/secrets/aag, readOnly: true }
             - { name: pgpass, mountPath: /run/pgpass, readOnly: true }
             - { name: trust, mountPath: /run/trust, readOnly: true }
-          # The gateway has no health endpoint of its own; its public metadata answers once it is listening.
+          # Readiness (/readyz) checks the shared database and the provider's signing keys, so a pod that cannot use
+          # them stops getting traffic. Liveness (/healthz) checks nothing else, so an outage of either never gets the
+          # gateway restarted. Neither needs a token.
           readinessProbe:
-            httpGet: { path: /.well-known/oauth-protected-resource, port: mcp }
+            httpGet: { path: /readyz, port: mcp }
             periodSeconds: 5
             failureThreshold: 2
           livenessProbe:
-            httpGet: { path: /.well-known/oauth-protected-resource, port: mcp }
+            httpGet: { path: /healthz, port: mcp }
             periodSeconds: 15
             failureThreshold: 3
           lifecycle:

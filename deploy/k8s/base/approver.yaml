@@ -61,13 +61,15 @@ spec:
             - { name: secrets, mountPath: /run/secrets/aag, readOnly: true }
             - { name: pgpass, mountPath: /run/pgpass, readOnly: true }
             - { name: trust, mountPath: /run/trust, readOnly: true }
-          # The page's style sheet needs no sign-in and answers once the page is listening.
+          # Readiness (/readyz) checks the shared database and the provider's signing keys, so a pod that cannot use
+          # them stops getting traffic. Liveness (/healthz) checks nothing else, so an outage of either never gets the
+          # page restarted. Neither needs a sign-in.
           readinessProbe:
-            httpGet: { path: /assets/style.css, port: page }
+            httpGet: { path: /readyz, port: page }
             periodSeconds: 5
             failureThreshold: 2
           livenessProbe:
-            httpGet: { path: /assets/style.css, port: page }
+            httpGet: { path: /healthz, port: page }
             periodSeconds: 15
             failureThreshold: 3
           lifecycle:
