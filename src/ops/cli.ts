@@ -16,6 +16,7 @@ const COMMON = {
   seed: { type: "string" },
   incidents: { type: "string" },
   "allow-http": { type: "boolean" },
+  "write-check-path": { type: "string" },
   help: { type: "boolean" },
 } as const;
 
@@ -27,7 +28,7 @@ function intOption(value: string | undefined, name: string, dflt: number): numbe
 }
 
 /** Builds the admin client and credential from the options and environment; the token comes only from a file. */
-function connect(values: { instance?: string | undefined; "admin-token-file"?: string | undefined; "allow-http"?: boolean | undefined }, env: NodeJS.ProcessEnv) {
+function connect(values: { instance?: string | undefined; "admin-token-file"?: string | undefined; "allow-http"?: boolean | undefined; "write-check-path"?: string | undefined }, env: NodeJS.ProcessEnv) {
   const instance = values.instance ?? env.SERVICENOW_INSTANCE_URL;
   if (!instance) throw new ConfigError("Name the instance with --instance or SERVICENOW_INSTANCE_URL.");
   const tokenFile = values["admin-token-file"] ?? env.SERVICENOW_ADMIN_TOKEN_FILE;
@@ -35,7 +36,8 @@ function connect(values: { instance?: string | undefined; "admin-token-file"?: s
   const token = readSecretFile(tokenFile, "administrator token file").trim();
   let client: RestServiceNowClient;
   try {
-    client = new RestServiceNowClient({ baseUrl: instance, ...(values["allow-http"] ? { allowInsecureHttp: true } : {}) });
+    const writeCheckPath = values["write-check-path"] ?? env.SERVICENOW_WRITE_CHECK_PATH;
+    client = new RestServiceNowClient({ baseUrl: instance, ...(values["allow-http"] ? { allowInsecureHttp: true } : {}), ...(writeCheckPath ? { writeCheckPath } : {}) });
   } catch (e) {
     throw new ConfigError(e instanceof Error ? e.message : "The instance address is not valid.");
   }
@@ -67,7 +69,7 @@ export async function checkMain(argv: string[], env: NodeJS.ProcessEnv, out: Out
   try {
     const { values } = parseArgs({ args: argv, options: { ...COMMON, "people-token-dir": { type: "string" }, "gateway-user": { type: "string" }, sample: { type: "string" } }, strict: true });
     if (values.help) {
-      out("Usage: check-instance --instance <url> --admin-token-file <path> --people-token-dir <dir> [--gateway-user <name>] [--seed <n>] [--incidents <n>] [--sample <n>] [--allow-http]");
+      out("Usage: check-instance --instance <url> --admin-token-file <path> --people-token-dir <dir> [--gateway-user <name>] [--seed <n>] [--incidents <n>] [--sample <n>] [--write-check-path <path>] [--allow-http]");
       out("Checks a seeded instance: each test person's own reads against what they should see, roles and groups, and that the gateway's account is not an administrator. Prints a table of fixes. Exit 0 when nothing needs fixing.");
       return 0;
     }

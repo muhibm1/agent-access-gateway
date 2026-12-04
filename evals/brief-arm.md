@@ -22,7 +22,7 @@ Their request:
 
 {REQUEST}
 
-You have ten tools. To call a tool, run this command in the shell, one call per command:
+You have eleven tools. To call a tool, run this command in the shell, one call per command:
 
 {TRANSPORT_LINE}
 

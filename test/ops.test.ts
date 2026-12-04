@@ -15,7 +15,7 @@ import type { ServiceNowClient } from "../src/servicenow/client.js";
 import { buildFixtures, PEOPLE, sysIdFor } from "../src/servicenow/mock/fixtures.js";
 import { MockServiceNow } from "../src/servicenow/mock/instance.js";
 import { RestServiceNowClient } from "../src/servicenow/rest.js";
-import { FakeServiceNowHttp } from "./fakes/servicenow-http.js";
+import { FakeServiceNowHttp, WRITE_CHECK_PATH } from "./fakes/servicenow-http.js";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 /** Runs a script file with node and tsx from the project folder, so tsx resolves. */
@@ -299,5 +299,30 @@ describe("the seed world and the instance agree on what is secret", () => {
       const seen = i.mock.directView(p, "kb_knowledge").map((r) => r.number);
       expect(seen.some((n) => n!.startsWith("KB9"))).toBe(false);
     }
+  });
+});
+
+describe("check-instance: the write check", () => {
+  it("passes when the instance's write check agrees with each person's write access", async () => {
+    const { i, run: r } = await seeded();
+    const client = new RestServiceNowClient({ baseUrl: i.fake.url, allowInsecureHttp: true, writeCheckPath: WRITE_CHECK_PATH });
+    const report = await runCheck({ ...r, client });
+    expect(report.fixes).toEqual([]);
+    expect(i.fake.requests.some((q) => q.path === WRITE_CHECK_PATH)).toBe(true);
+  });
+
+  it("reports a write check that allows changes the person may not make", async () => {
+    const { i, run: r } = await seeded();
+    const client = new RestServiceNowClient({ baseUrl: i.fake.url, allowInsecureHttp: true, writeCheckPath: WRITE_CHECK_PATH });
+    i.fake.addFault({ when: (q) => q.path === WRITE_CHECK_PATH, respond: { status: 200, body: { result: { allowed: true } } }, times: 1000 });
+    const fixes = (await runCheck({ ...r, client })).fixes;
+    expect(fixes.some((f) => f.who === "tomas.brandt" && f.found === "allowed a change the person may not make")).toBe(true);
+  });
+
+  it("notes when no write check is set, without failing the check", async () => {
+    const { i, run: r } = await seeded();
+    const report = await runCheck(r);
+    expect(report.ok).toBe(true);
+    expect(i.lines.some((l) => /SERVICENOW_WRITE_CHECK_PATH is not set/.test(l))).toBe(true);
   });
 });

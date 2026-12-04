@@ -181,9 +181,41 @@ export async function runCheck(run: CheckRun): Promise<CheckReport> {
       }
     }
   }
+  // The write check the gateway asks before it queues a change for approval must agree with the access rules.
+  await checkWriteCheck(run, truth, sample, add);
+
   const report = { ok: fixes.length === 0, fixes, reads };
   log(report.ok ? `All checks passed (${reads} reads compared).` : `${fixes.length} thing(s) to fix (${reads} reads compared).`);
   return report;
+}
+
+/** The change the write check is tried with: resolving an incident, which always needs approval. */
+const PROBE_CHANGE = { state: "6", close_code: "Solved (Permanently)", close_notes: "Instance check, nothing is written." };
+
+/**
+ * Asks the instance's write check, as each person, whether they could resolve a sample of the incidents they can see,
+ * and compares the answer with the access rules. Skipped with a note when no write check is configured.
+ */
+async function checkWriteCheck(run: CheckRun, truth: MockServiceNow, sample: number, add: (who: string, check: string, found: string, fix: string) => void): Promise<void> {
+  const { client, log } = run;
+  if (!client.checkWrite) { log("Note: this client has no write check; changes will be queued for approval without asking ServiceNow first."); return; }
+  for (const person of Object.values(PEOPLE)) {
+    const who = run.people[person];
+    if (!who) continue;
+    const truthWho = await truth.forSubject(person);
+    for (const number of spread(truth.directView(person, "incident").map((r) => r.number!), Math.min(sample, 10))) {
+      let want: boolean;
+      try { await truth.checkWrite(truthWho, "incident", number, PROBE_CHANGE); want = true; } catch { want = false; }
+      let got: "allowed" | "unknown" | "refused";
+      try { got = await client.checkWrite(who, "incident", number, PROBE_CHANGE); } catch (e) {
+        if (!(e instanceof ServiceNowError)) throw e;
+        got = "refused";
+      }
+      if (got === "unknown") { log("Note: SERVICENOW_WRITE_CHECK_PATH is not set; changes will be queued for approval without asking ServiceNow first."); return; }
+      if (want && got === "refused") add(person, `write check ${number}`, "refused a change the person may make", `Check the write check endpoint and ${person}'s write access to ${number} (see deploy/servicenow/write-check.md).`);
+      if (!want && got === "allowed") add(person, `write check ${number}`, "allowed a change the person may not make", `Tighten write access on incident for ${person}, or fix the write check endpoint (see deploy/servicenow/write-check.md).`);
+    }
+  }
 }
 
 /** Lays rows out as a plain text table, wrapping nothing: long cells are cut with an ellipsis. */
