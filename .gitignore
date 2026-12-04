@@ -6,3 +6,5 @@ audit/
 deploy/compose/.local/
 **/.local/
 *.key
+__pycache__/
+*.pyc

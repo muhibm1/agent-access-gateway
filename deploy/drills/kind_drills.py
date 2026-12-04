@@ -198,7 +198,7 @@ def gateway_db(d):
             step(d, "carla opens the approval page", {"exit": page.returncode, "last_line": ((page.stdout.strip().splitlines() or page.stderr.strip().splitlines() or ["?"])[-1])[:200]})
         except subprocess.TimeoutExpired:
             step(d, "carla opens the approval page", "no answer within 150 s")
-        step(d, "pods during the outage (readiness does not check the database)", kc("get", "pods", "-l", "app.kubernetes.io/name=aag", "--no-headers"))
+        step(d, "pods during the outage (readiness checks the database, so pods go unready)", kc("get", "pods", "-l", "app.kubernetes.io/name=aag", "--no-headers"))
     finally:
         kc("scale", "statefulset/gateway-db", "--replicas=1", ns="aag-data")
         rollout("statefulset/gateway-db", ns="aag-data")
