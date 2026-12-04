@@ -42,3 +42,22 @@ export async function freshDatabase(): Promise<TestDatabase> {
 export function postgresSelected(): boolean {
   return process.env.AAG_STORE === "postgres";
 }
+
+/** Creates a login role that is a member of aag_app (the role the migrations grant), and returns its address and a drop. */
+export async function appLogin(test: TestDatabase): Promise<{ url: string; drop(): Promise<void> }> {
+  const admin = inject("pgAdminUrl");
+  const name = `aag_login_${randomBytes(5).toString("hex")}`;
+  const c = new pg.Client({ connectionString: admin });
+  await c.connect();
+  try { await c.query(`CREATE ROLE ${name} LOGIN IN ROLE aag_app`); } finally { await c.end(); }
+  const u = new URL(test.url);
+  u.username = name;
+  return {
+    url: u.toString(),
+    async drop() {
+      const d = new pg.Client({ connectionString: admin });
+      await d.connect();
+      try { await d.query(`DROP ROLE IF EXISTS ${name}`); } finally { await d.end(); }
+    },
+  };
+}

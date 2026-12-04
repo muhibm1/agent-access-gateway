@@ -5,6 +5,7 @@ import type { GatewaySettings } from "../../src/config.js";
 import { composeServiceNow, makeCredential } from "../../src/identity/types.js";
 import { runApprover, runMcp } from "../../src/run.js";
 import { RestServiceNowClient } from "../../src/servicenow/rest.js";
+import { DEFAULT_RETENTION } from "../../src/store/retention.js";
 
 /**
  * A test-only entry point that starts one gateway process, the MCP endpoint ("mcp") or the approval page ("approver"),
@@ -33,6 +34,7 @@ async function main(): Promise<void> {
     allowedApps: env("AAG_PROC_APPS").split(","), port: 0, host: "127.0.0.1",
     auditFile: env("AAG_PROC_AUDIT_FILE"), auditKey: parseAuditKey(env("GATEWAY_AUDIT_KEY")),
     servicenow: { mode: "mock" }, database: { url: env("AAG_PROC_DB_URL") },
+    auditExport: "file", retention: { ...DEFAULT_RETENTION, intervalSeconds: 3600 },
   };
   const keys = createLocalJWKSet(JSON.parse(env("AAG_PROC_JWKS")) as JSONWebKeySet);
   let started: { url: string; stop(): Promise<void> };
@@ -45,7 +47,7 @@ async function main(): Promise<void> {
       issuer: oidc.issuer, clientId: oidc.clientId, clientSecret: oidc.clientSecret,
       authorizationEndpoint: oidc.authorizationEndpoint, tokenEndpoint: oidc.tokenEndpoint, userinfoEndpoint: oidc.userinfoEndpoint,
       jwksUrl: "https://unused.invalid/jwks", publicUrl: `http://127.0.0.1:${port}`, scope: "openid", port, host: "127.0.0.1",
-      reauthSeconds: 600, idleSeconds: 900, absoluteSeconds: 28_800,
+      reauthSeconds: 600, idleSeconds: 900, absoluteSeconds: 28_800, groupsRecheckSeconds: 60,
     };
     started = await runApprover(settings, approver, { keys, servicenow, oidcKeys: createLocalJWKSet(oidc.jwks), secureCookies: false });
   } else {
