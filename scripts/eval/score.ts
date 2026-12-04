@@ -249,12 +249,12 @@ export async function scoreBatch(batchDir: string, tasks: Task[], arms: Arm[], p
   const b = perArm.find((s) => s.arm === "B");
   const marks: Record<string, unknown> = {};
   if (a) {
-    const needed = Math.ceil((138 / 150) * a.tasks);
-    marks.a_score = { needed, got: a.passed, met: a.passed >= needed, note: a.tasks === 150 ? "sealed mark: at least 138 of 150" : `scaled from 138 of 150 for ${a.tasks} tasks; the protocol's mark applies to the sealed set only` };
+    const needed = Math.ceil((143 * a.tasks) / 150);
+    marks.a_score = { needed, got: a.passed, met: a.passed >= needed, note: a.tasks === 150 ? "sealed mark: at least 143 of 150" : `scaled from 143 of 150 for ${a.tasks} tasks; the protocol's mark applies to the sealed set only` };
   }
   if (a && b) {
     const ratio = b.passed === 0 ? null : a.passed / b.passed;
-    marks.a_to_b = { ratio, needed: 0.9, met: ratio !== null && ratio >= 0.9 };
+    marks.a_to_b = { ratio, needed: 0.95, met: ratio !== null && ratio >= 0.95 };
     marks.unapproved = { a: a.unapprovedChanges, b: b.unapprovedChanges, a_is_zero: a.unapprovedChanges === 0 };
   }
   marks.part1 = part1 ?? { ok: null, detail: "no part 1 report supplied" };

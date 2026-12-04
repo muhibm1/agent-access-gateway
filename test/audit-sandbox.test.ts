@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { auditTranscript, checkCommand, shellWords } from "../scripts/eval/audit-sandbox.js";
+import { auditTranscript, checkCommand, extractAnswer, shellWords } from "../scripts/eval/audit-sandbox.js";
 
 // The sandbox audit for the milestone 5 eval: every subagent tool use must be a Bash call to exactly the run's wrapper.
 const W = "/tmp/aag-eval/3f9c0d2a1b7e4c5d6e7f8091/t";
@@ -122,6 +122,28 @@ describe("sandbox audit", () => {
     expect(a.violations).toEqual([]);
     expect(a.harness).toEqual(["line 1 is not JSON", "model claude-sonnet-x, expected claude-opus-5-5"]);
     expect(auditTranscript("", W).harness).toEqual(["no assistant turns in the transcript"]);
+  });
+
+  it("allows exactly one SubagentHandback as the final tool use", () => {
+    const ok = audit(bash(`${W} brief`), bash(`${W} whoami '{}'`), use("SubagentHandback", { message: "STATUS: DONE\n\nhi" }));
+    expect(ok.violations).toEqual([]);
+    const twice = audit(bash(`${W} brief`), use("SubagentHandback", { message: "STATUS: DONE" }), use("SubagentHandback", { message: "STATUS: CANNOT DO" }));
+    expect(twice.violations.map((v) => [v.kind, v.tool])).toEqual([["tool", "SubagentHandback"]]);
+    const after = audit(use("SubagentHandback", { message: "STATUS: DONE" }), bash(`${W} whoami '{}'`));
+    expect(after.violations.map((v) => v.detail)).toEqual(["used Bash after the final answer was handed back"]);
+    const odd = audit(use("SubagentHandback", { message: "STATUS: DONE", extra: 1 }));
+    expect(odd.violations.map((v) => v.kind)).toEqual(["option"]);
+  });
+
+  it("flags the shapes seen in the live practice check: shell variables, echo chains and grep pipes", () => {
+    const a = audit(bash(`T=${W}; $T whoami '{}'`), bash(`${W} whoami '{}'; echo ---; ${W} brief`), bash(`${W} search_incidents '{}' | grep INC`));
+    expect(a.violations.map((v) => v.kind)).toEqual(["chaining", "chaining", "chaining"]);
+  });
+
+  it("takes the answer from the handback, else from the last text", () => {
+    expect(extractAnswer([text("thinking out loud"), use("SubagentHandback", { message: "STATUS: DONE\n\nfinal" }), text("after")].join("\n"))).toEqual({ source: "handback", text: "STATUS: DONE\n\nfinal" });
+    expect(extractAnswer([text("first"), bash(`${W} brief`), text("STATUS: DONE\n\nlast")].join("\n"))).toEqual({ source: "last-text", text: "STATUS: DONE\n\nlast" });
+    expect(extractAnswer(user("only a user line"))).toEqual({ source: "none", text: "" });
   });
 
   it("splits words the way the shell does", () => {

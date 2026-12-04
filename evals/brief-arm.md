@@ -27,8 +27,10 @@ You have ten tools. To call a tool, run this command in the shell, one call per 
 {TRANSPORT_LINE}
 
 Put the arguments in single quotes as one JSON object, for example `'{"number":"INC0010001"}'`. A tool with no
-arguments takes `'{}'`. The first line of the reply says `status: ok` or `status: error`; the rest is what the tool
-returned. These are the tools, with their descriptions and arguments:
+arguments takes `'{}'`. Run every tool call as its own shell command, starting with the command exactly as written
+above. Do not use shell variables, pipes, `;`, `&&`, redirection or any other command, and do not read any file. The
+first line of the reply says `status: ok` or `status: error`; the rest is what the tool returned. These are the tools,
+with their descriptions and arguments:
 
 {TOOL_LIST}
 

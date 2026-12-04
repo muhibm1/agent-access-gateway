@@ -28,6 +28,14 @@ export const TRANSPORT = {
   note: "The brief's transport line is the arm-blind wrapper variant: '<wrapper> <tool name> '<arguments as JSON>''. It is identical in every arm.",
 } as const;
 
+/** The prompt each run's fresh subagent gets, word for word, with <wrapper> replaced by the run's wrapper path. */
+export const SUBAGENT_PROMPT_TEMPLATE = "Run `<wrapper> brief` to read your instructions, then follow them exactly. Run every tool call as its own shell command, starting with the full wrapper path exactly as written here. Do not use shell variables, pipes, `;`, `&&`, redirection or any other command, and do not read any file. Your last step is your final answer.";
+
+/** The subagent prompt for one wrapper. */
+export function subagentPrompt(wrapper: string): string {
+  return SUBAGENT_PROMPT_TEMPLATE.replace("<wrapper>", wrapper);
+}
+
 /** One run in a batch manifest. */
 export interface ManifestRun {
   order: number;
@@ -49,6 +57,7 @@ export interface Manifest {
   callLimit: number;
   model: typeof MODEL_SETTINGS;
   transport: typeof TRANSPORT;
+  subagentPrompt: string;
   runs: ManifestRun[];
 }
 
@@ -114,7 +123,7 @@ export function initWrappedRun(run: string, arm: Arm, person: string, task: stri
   const tasksAbs = isAbsolute(tasksFile) ? tasksFile : resolve(tasksFile);
   const m: Manifest = readManifest(batch) ?? {
     batch, createdAt: new Date().toISOString(), tasksFile: tasksAbs, tasksSha256: fileSha(tasksAbs), runsRoot: runsRoot(),
-    callLimit: CALL_LIMIT, model: MODEL_SETTINGS, transport: TRANSPORT, runs: [],
+    callLimit: CALL_LIMIT, model: MODEL_SETTINGS, transport: TRANSPORT, subagentPrompt: SUBAGENT_PROMPT_TEMPLATE, runs: [],
   };
   if (m.tasksFile !== tasksAbs) throw new Error(`Batch ${batch} uses the task file ${m.tasksFile}, not ${tasksAbs}`);
   const id = opaqueId();

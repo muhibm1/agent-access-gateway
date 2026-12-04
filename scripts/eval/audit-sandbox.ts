@@ -7,8 +7,43 @@ import { readManifest } from "./wrapper.js";
 /**
  * The sandbox audit. The protocol lets the model under test run the tool command and nothing else. A subagent has a
  * general shell, so every subagent transcript is audited instead: each tool use must be a Bash call to exactly that
- * run's wrapper, with "brief" or one tool name and at most one argument, and nothing else on the line.
+ * run's wrapper, with "brief" or one tool name and at most one argument, and nothing else on the line. The one
+ * exception is the harness's answer channel: exactly one SubagentHandback, as the last tool use, whose message is the
+ * run's answer.
  */
+
+/** The tool a subagent hands its final message back with; the message is the run's answer. */
+export const HANDBACK = "SubagentHandback";
+
+/** Where a run's answer came from in its transcript. */
+export interface ExtractedAnswer {
+  source: "handback" | "last-text" | "none";
+  text: string;
+}
+
+/** Finds the answer in a transcript: the first SubagentHandback message, or else the last assistant text block. */
+export function extractAnswer(text: string): ExtractedAnswer {
+  let lastText: string | undefined;
+  const seen = new Set<string>();
+  for (const line of text.split("\n")) {
+    if (!line.trim()) continue;
+    let obj: Record<string, unknown>;
+    try { obj = JSON.parse(line) as Record<string, unknown>; } catch { continue; }
+    const m = assistantMessage(obj);
+    if (!m) continue;
+    for (const block of m.content as Array<Record<string, unknown>>) {
+      if (block?.type === "tool_use" && block.name === HANDBACK) {
+        const id = typeof block.id === "string" ? block.id : "";
+        if (id && seen.has(id)) continue;
+        seen.add(id);
+        const msg = (block.input as Record<string, unknown> | undefined)?.message;
+        if (typeof msg === "string") return { source: "handback", text: msg };
+      }
+      if (block?.type === "text" && typeof block.text === "string" && block.text.trim()) lastText = block.text;
+    }
+  }
+  return lastText !== undefined ? { source: "last-text", text: lastText } : { source: "none", text: "" };
+}
 
 /** One broken rule in a transcript. */
 export interface Violation {
@@ -115,6 +150,7 @@ export function auditTranscript(text: string, wrapper: string, transcript = "(in
   const a: TranscriptAudit = { transcript, wrapper, toolUses: 0, violations: [], harness: [], models: [] };
   const seen = new Set<string>();
   let assistantTurns = 0;
+  let handbacks = 0;
   text.split("\n").forEach((line, i) => {
     if (!line.trim()) return;
     let obj: Record<string, unknown>;
@@ -132,6 +168,14 @@ export function auditTranscript(text: string, wrapper: string, transcript = "(in
       const name = String(block.name ?? "");
       const input = (typeof block.input === "object" && block.input !== null ? block.input : {}) as Record<string, unknown>;
       const shown = JSON.stringify(input).slice(0, 300);
+      if (handbacks > 0) a.violations.push({ kind: "tool", tool: name, detail: `used ${name} after the final answer was handed back`, input: shown });
+      if (name === HANDBACK) {
+        // The harness's answer channel: allowed exactly once, as the last tool use, carrying only the message.
+        handbacks++;
+        if (handbacks === 1 && (typeof input.message !== "string" || Object.keys(input).some((k) => k !== "message"))) a.violations.push({ kind: "option", tool: name, detail: `${name} called with something other than one message`, input: shown });
+        continue;
+      }
+      if (handbacks > 0) continue;
       if (name !== "Bash") { a.violations.push({ kind: "tool", tool: name, detail: `used the ${name} tool`, input: shown }); continue; }
       const cmd = typeof input.command === "string" ? input.command : "";
       const extra = Object.keys(input).filter((k) => k !== "command" && k !== "description" && k !== "timeout");

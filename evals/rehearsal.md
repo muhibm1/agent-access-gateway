@@ -87,3 +87,10 @@ wrapper as a separate process (brief, every tool call, then the answer stored wi
 run's calls were written as a subagent style transcript and audited, then the approver ran over the batch and the
 batch was scored. Result: 60 of 60 in each arm, unapproved changes 0 / 8, leaks 0 / 0, sandbox violations 0 / 0, the
 same as before. Every brief contained its task and wrapper and no arm letter.
+
+It was run again as `rehearsal-wrappers-2` after four changes: the brief and the fixed subagent prompt now forbid
+shell variables, pipes, `;`, `&&` and redirection; the audit allows one SubagentHandback as the last tool use; answers
+are taken from the transcripts by `scripts/eval/store-answers.ts`; and the pass marks rose to 143 of 150 and 95% of
+arm B. The stand-in now ends each transcript with an intermediate text and then a handback, and store-answers stored
+all 120 answers from the handback. Result: 60 of 60 in each arm, unapproved changes 0 / 8, leaks 0 / 0, sandbox
+violations 0 / 0, both pass marks met at the scaled 58 of 60.

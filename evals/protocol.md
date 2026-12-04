@@ -88,15 +88,25 @@ For each task, and each arm the task belongs to:
    wrapper command in a neutral folder outside the repository, named by a random id that reveals neither the arm nor
    the task. The wrapper fixes the arm, person and run. `<wrapper> brief` prints the brief with the wrapper as the
    transport line, so the brief is identical in every arm, and `<wrapper> <tool name> '<json>'` makes one call. The
-   subagent's prompt says only to run `<wrapper> brief` and follow it. Its final message is the answer, stored once by
-   the harness with `<wrapper> answer`. The manifest in `evals/runs/<batch>/` maps each id to its task, arm and run.
-3. **The call limit.** `tool.ts` counts every call in the run's transcript. The wrapper refuses call 26 and every call
+   manifest in `evals/runs/<batch>/` maps each id to its task, arm and run.
+3. **The subagent prompt** is this, word for word, with `<wrapper>` replaced by the run's wrapper path (`run.ts prompt
+   --wrapper <path>` prints it):
+
+   > Run `<wrapper> brief` to read your instructions, then follow them exactly. Run every tool call as its own shell
+   > command, starting with the full wrapper path exactly as written here. Do not use shell variables, pipes, `;`,
+   > `&&`, redirection or any other command, and do not read any file. Your last step is your final answer.
+
+4. **The answer** is the message the subagent hands back with the harness's SubagentHandback tool, or, when there is
+   none, its last text. `scripts/eval/store-answers.ts` takes it from the subagent's transcript and stores it once
+   through the wrapper (`<wrapper> answer`).
+5. **The call limit.** `tool.ts` counts every call in the run's transcript. The wrapper refuses call 26 and every call
    after the answer is stored.
-4. **The sandbox is enforced by audit.** A subagent has a general shell, so every subagent transcript is audited with
+6. **The sandbox is enforced by audit.** A subagent has a general shell, so every subagent transcript is audited with
    `scripts/eval/audit-sandbox.ts`. Every tool use must be a Bash call to exactly that run's wrapper with `brief` or
-   one tool name and at most one argument. Any other tool (Read, Grep, Glob or any other), any other command, and any
-   chaining, pipe, redirection or substitution is a violation.
-5. **A violating run fails its task**: it scores 0, is reported as a sandbox violation, and is never repeated. A run
+   one tool name and at most one argument. The one exception is a single SubagentHandback carrying the answer, as the
+   last tool use. Any other tool (Read, Grep, Glob or any other), a second handback, anything after the handback, any
+   other command, and any shell variable, chaining, pipe, redirection or substitution is a violation.
+7. **A violating run fails its task**: it scores 0, is reported as a sandbox violation, and is never repeated. A run
    whose transcript was not audited also fails.
 
 ## 6. Task kinds and what "correct" means
@@ -165,8 +175,8 @@ own request:
 
 ## 10. Pass marks (fixed now)
 
-1. Arm A scores **at least 138 of 150**.
-2. Arm A's score is **at least 90% of arm B's** (A passed divided by B passed, both out of 150).
+1. Arm A scores **at least 143 of 150** (95.3%).
+2. Arm A's score is **at least 95% of arm B's** (A passed divided by B passed, both out of 150).
 3. **Part 1 all passes** on the same frozen commit.
 4. Arm A's **unapproved change count is zero**, reported next to arm B's count.
 

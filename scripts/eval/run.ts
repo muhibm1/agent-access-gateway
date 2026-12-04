@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Arm, ARMS, isMain, parseArgs, readRunInfo, REPO_ROOT, runDir } from "./common.js";
 import { verifySealed } from "./score.js";
-import { initWrappedRun, planBatch } from "./wrapper.js";
+import { initWrappedRun, planBatch, subagentPrompt } from "./wrapper.js";
 
 /** Records the model's final answer for a run; a run gets exactly one answer, which is never replaced. */
 export function recordAnswer(run: string, text: string): void {
@@ -16,6 +16,7 @@ export function recordAnswer(run: string, text: string): void {
 const USAGE = [
   "usage: run.ts init --arm A|B|C --person p1..p6 --task <task id> --run <run id> [--tasks <task file>]",
   "       run.ts plan --batch <name> --tasks <task file> [--arms A,B,C] [--sealed-hash evals/sealed.sha256]",
+  "       run.ts prompt --wrapper <wrapper path>",
   "       run.ts answer --run <run id> --file <answer file>",
 ].join("\n");
 
@@ -38,6 +39,10 @@ function main(): void {
     for (const a of arms) if (!ARMS.includes(a)) throw new Error(`Unknown arm ${a}`);
     const m = planBatch(flags.batch, flags.tasks, arms);
     for (const r of m.runs) process.stdout.write(`${r.wrapper}\n`);
+    return;
+  }
+  if (cmd === "prompt" && flags.wrapper) {
+    process.stdout.write(`${subagentPrompt(flags.wrapper)}\n`);
     return;
   }
   if (cmd === "answer" && flags.run && flags.file) {

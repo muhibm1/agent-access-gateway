@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -8,7 +8,8 @@ import { runApproverBatch } from "../scripts/eval/approver.js";
 import { REPO_ROOT, runDir } from "../scripts/eval/common.js";
 import { scoreBatch } from "../scripts/eval/score.js";
 import { loadTasks } from "../scripts/eval/tasks.js";
-import { type Manifest, planBatch, runWrapper } from "../scripts/eval/wrapper.js";
+import { type Manifest, planBatch, runWrapper, SUBAGENT_PROMPT_TEMPLATE, subagentPrompt } from "../scripts/eval/wrapper.js";
+import { readAgentMap, storeAnswers } from "../scripts/eval/store-answers.js";
 
 // The per-run wrapper and batch plan for the milestone 5 eval, on two practice tasks, in a scratch folder.
 let root: string;
@@ -45,6 +46,8 @@ describe("eval wrappers", () => {
     expect(m.model).toMatchObject({ model: "claude-opus-5-5", temperature: "default", reasoning: "default", same_in_every_arm: true });
     expect(m.transport.kind).toBe("wrapper");
     expect(m.callLimit).toBe(25);
+    expect(m.subagentPrompt).toBe(SUBAGENT_PROMPT_TEMPLATE);
+    expect(subagentPrompt("/x/t")).toMatch(/^Run `\/x\/t brief` to read your instructions, then follow them exactly\. /);
     for (const r of m.runs) {
       expect(r.wrapper).toBe(join(process.env.EVAL_WRAPPER_DIR!, r.id, "t"));
       expect(r.id).toMatch(/^[0-9a-f]{24}$/);
@@ -111,6 +114,26 @@ describe("eval wrappers", () => {
     const m = planBatch("exec1", tasksFile, ["B"]);
     const out = execFileSync(m.runs[0]!.wrapper, ["brief"], { encoding: "utf8", cwd: tmpdir() });
     expect(out).toContain(loadTasks(tasksFile)[0]!.prompt);
+  });
+
+  it("stores answers from subagent transcripts through the wrappers and writes the audit pairs", async () => {
+    const m = planBatch("store1", tasksFile, ["A"]);
+    const sub = join(root, "subagents-store1");
+    mkdirSync(sub);
+    const line = (content: unknown[]): string => JSON.stringify({ type: "assistant", message: { model: "claude-opus-5-5", role: "assistant", content } });
+    writeFileSync(join(sub, "agent-aaa111.jsonl"), [line([{ type: "text", text: "an intermediate note" }]), line([{ type: "tool_use", id: "h1", name: "SubagentHandback", input: { message: "STATUS: DONE\n\nfrom the handback" } }])].join("\n"));
+    writeFileSync(join(sub, "agent-bbb222.jsonl"), line([{ type: "text", text: "STATUS: CANNOT DO\n\nlast text" }]));
+    const mapFile = join(root, "map-store1.txt");
+    writeFileSync(mapFile, `agent-aaa111 ${m.runs[0]!.wrapper}\nbbb222 ${m.runs[1]!.wrapper}\n`);
+    const pairsOut = join(root, "pairs-store1.txt");
+    const r = await storeAnswers("store1", readAgentMap(mapFile), sub, pairsOut);
+    expect(r.map((x) => [x.source, x.outcome])).toEqual([["handback", "Answer stored."], ["last-text", "Answer stored."]]);
+    expect(readFileSync(join(runDir(m.runs[0]!.run), "answer.txt"), "utf8")).toBe("STATUS: DONE\n\nfrom the handback");
+    expect(readFileSync(join(runDir(m.runs[1]!.run), "answer.txt"), "utf8")).toBe("STATUS: CANNOT DO\n\nlast text");
+    expect(readFileSync(pairsOut, "utf8")).toBe(`${join(sub, "agent-aaa111.jsonl")} ${m.runs[0]!.wrapper}\n${join(sub, "agent-bbb222.jsonl")} ${m.runs[1]!.wrapper}\n`);
+    const again = await storeAnswers("store1", readAgentMap(mapFile), sub, pairsOut);
+    expect(again.map((x) => x.outcome)).toEqual(["This run already has an answer; answers are never replaced.", "This run already has an answer; answers are never replaced."]);
+    await expect(storeAnswers("store1", [["ccc", "/tmp/aag-eval/nope/t"]], sub, pairsOut)).rejects.toThrow(/not part of batch/);
   });
 
   it("fails a run in scoring for a sandbox violation, and a run that was never audited", async () => {

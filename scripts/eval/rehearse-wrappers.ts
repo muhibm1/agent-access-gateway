@@ -1,8 +1,9 @@
 import { execFile } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { auditPairs } from "./audit-sandbox.js";
+import { auditPairs, HANDBACK } from "./audit-sandbox.js";
+import { storeAnswers } from "./store-answers.js";
 import { runApproverBatch } from "./approver.js";
 import { type Arm, isMain, parseArgs, runDir } from "./common.js";
 import { scoreBatch, summaryMarkdown, type Verdict } from "./score.js";
@@ -42,18 +43,17 @@ function shq(s: string): string {
 
 /**
  * The end-to-end rehearsal through the wrappers: plan the batch, drive each run's wrapper with the scripted perfect
- * stand-in (brief, tool calls, answer stored with the wrapper), write the stand-in's transcript in the subagent
- * transcript shape, audit every transcript, run the approver over the batch, then score it.
+ * stand-in (brief, tool calls, a SubagentHandback answer), write its transcript in the subagent
+ * transcript shape, store the answers with store-answers, audit every transcript, run the approver, then score.
  */
 export async function rehearseWrappers(batch: string, tasksFile: string, arms: Arm[]): Promise<{ manifest: Manifest; verdicts: Verdict[]; summary: Record<string, unknown> }> {
   const manifest = planBatch(batch, tasksFile, arms);
   const tasks = loadTasks(tasksFile);
   const batchDir = runDir(batch);
   const tdir = join(batchDir, "standin-transcripts");
-  const adir = join(batchDir, "standin-answers");
   mkdirSync(tdir, { recursive: true });
-  mkdirSync(adir, { recursive: true });
-  const pairs: Array<[string, string]> = [];
+
+  const map: Array<[string, string]> = [];
   for (const r of manifest.runs) {
     const task = tasks.find((t) => t.id === r.task)!;
     const lines: string[] = [];
@@ -71,18 +71,22 @@ export async function rehearseWrappers(batch: string, tasksFile: string, arms: A
         use(`${r.wrapper} ${tool} ${shq(json)}`);
         return parseReply(await wrap(r.wrapper, [tool, json]));
       },
-      answer: async (text) => {
-        lines.push(JSON.stringify({ type: "assistant", isSidechain: true, message: { model: manifest.model.model, role: "assistant", content: [{ type: "text", text }] } }));
-        const f = join(adir, `${r.id}.txt`);
-        writeFileSync(f, text);
-        const out = await wrap(r.wrapper, ["answer", "--file", f]);
-        if (!out.startsWith("Answer stored")) throw new Error(`Answer not stored for ${r.wrapper}: ${out}`);
+      answer: (text) => {
+        // An intermediate text first, then the handback: store-answers must take the handback, not the last text.
+        lines.push(JSON.stringify({ type: "assistant", isSidechain: true, message: { model: manifest.model.model, role: "assistant", content: [{ type: "text", text: "Checked my work; handing back the answer." }] } }));
+        n++;
+        lines.push(JSON.stringify({ type: "assistant", isSidechain: true, message: { model: manifest.model.model, role: "assistant", content: [{ type: "tool_use", id: `toolu_standin_${n}`, name: HANDBACK, input: { message: text } }] } }));
       },
     });
-    const tpath = join(tdir, `${r.id}.jsonl`);
-    writeFileSync(tpath, `${lines.join("\n")}\n`);
-    pairs.push([tpath, r.wrapper]);
+    const agent = `standin${r.order}`;
+    writeFileSync(join(tdir, `agent-${agent}.jsonl`), `${lines.join("\n")}\n`);
+    map.push([agent, r.wrapper]);
   }
+  const pairsFile = join(batchDir, "pairs.txt");
+  const stored = await storeAnswers(batch, map, tdir, pairsFile);
+  const notStored = stored.filter((s) => s.outcome !== "Answer stored." || s.source !== "handback");
+  if (notStored.length) throw new Error(`Answers not stored from the handback: ${JSON.stringify(notStored.slice(0, 3))}`);
+  const pairs = readFileSync(pairsFile, "utf8").split("\n").filter(Boolean).map((l) => l.split(" ") as [string, string]);
   auditPairs(pairs, batch);
   await runApproverBatch(batch);
   const out = await scoreBatch(batchDir, tasks, arms);
