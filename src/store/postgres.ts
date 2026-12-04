@@ -18,6 +18,8 @@ import { type Database, LOCKS, withTransaction } from "./db.js";
 export class PgProposalStore implements ProposalStore {
   private readonly cache = new Map<string, Proposal>();
   private queued: Promise<void> = Promise.resolve();
+  /** Audited decisions run one at a time in this process, so they hold at most one pooled connection between them. */
+  private decisions: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly db: Database, private readonly logger?: Logger) {}
 
@@ -80,6 +82,28 @@ export class PgProposalStore implements ProposalStore {
     if (r.rowCount !== 1) return false;
     this.cache.set(p.id, structuredClone(p));
     return true;
+  }
+
+  /**
+   * Saves a decision in a transaction that commits only after beforeCommit (its audit record) succeeded. The row stays
+   * locked until then, so other processes read the old status and a competing change waits for the outcome.
+   */
+  async swapAudited(p: Proposal, from: ProposalStatus, beforeCommit: () => Promise<void>): Promise<boolean> {
+    if (from === "applying") throw new Error("swapAudited does not take a proposal out of applying.");
+    await this.queued;
+    const run = this.decisions.then(() => withTransaction(this.db, async (c) => {
+      const r = await c.query(
+        "UPDATE proposals SET status = $3, lease_owner = $4, lease_until = $5, data = $6 WHERE id = $1 AND status = $2 RETURNING id",
+        [p.id, from, p.status, p.applyLease?.owner ?? null, p.applyLease?.until ?? null, JSON.stringify(p)],
+      );
+      if (r.rowCount !== 1) return false;
+      await beforeCommit();
+      return true;
+    }));
+    this.decisions = run.catch(() => undefined);
+    const kept = await run;
+    if (kept) this.cache.set(p.id, structuredClone(p));
+    return kept;
   }
 
   /** Waits until every queued write has reached the database. */

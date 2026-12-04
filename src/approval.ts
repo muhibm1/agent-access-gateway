@@ -78,6 +78,13 @@ export interface ProposalStore {
   insert(p: Proposal): Promise<void>;
   /** Saves p only if the stored copy still has status `from`; when that status is applying, only for the lease owner or after the lease ran out. */
   swap(p: Proposal, from: ProposalStatus, lease?: LeaseClaim): Promise<boolean>;
+  /**
+   * Saves p only if the stored copy still has status `from` (never `applying`), and only once `beforeCommit` (the
+   * audit record of the decision) has succeeded. No reader, in this process or another, sees the new status before
+   * then. If beforeCommit throws, nothing is saved and its error is passed on. Returns false, without calling
+   * beforeCommit, when the stored status is no longer `from`.
+   */
+  swapAudited(p: Proposal, from: ProposalStatus, beforeCommit: () => Promise<void>): Promise<boolean>;
 }
 
 /** Says whether a stored proposal may be moved out of `from` by this caller. Shared by the memory and database stores. */
@@ -90,6 +97,8 @@ export function mayTake(stored: Proposal, from: ProposalStatus, lease?: LeaseCla
 /** The in-memory proposal store: one process only. */
 export class MemoryProposalStore implements ProposalStore {
   private readonly items = new Map<string, Proposal>();
+  /** Status changes run one at a time, so a decision waiting on its audit record cannot be overtaken by another change. */
+  private changes: Promise<unknown> = Promise.resolve();
 
   /** Returns a copy of one proposal. */
   get(id: string): Proposal | undefined {
@@ -123,11 +132,31 @@ export class MemoryProposalStore implements ProposalStore {
   }
 
   /** Saves when the stored status (and lease) still allow it. */
-  async swap(p: Proposal, from: ProposalStatus, lease?: LeaseClaim): Promise<boolean> {
-    const stored = this.items.get(p.id);
-    if (!stored || !mayTake(stored, from, lease)) return false;
-    this.put(p);
-    return true;
+  swap(p: Proposal, from: ProposalStatus, lease?: LeaseClaim): Promise<boolean> {
+    return this.inTurn(async () => {
+      const stored = this.items.get(p.id);
+      if (!stored || !mayTake(stored, from, lease)) return false;
+      this.put(p);
+      return true;
+    });
+  }
+
+  /** Saves after beforeCommit succeeded, while no other status change can run; readers see the old copy until then. */
+  swapAudited(p: Proposal, from: ProposalStatus, beforeCommit: () => Promise<void>): Promise<boolean> {
+    if (from === "applying") return Promise.reject(new Error("swapAudited does not take a proposal out of applying."));
+    return this.inTurn(async () => {
+      const stored = this.items.get(p.id);
+      if (!stored || !mayTake(stored, from)) return false;
+      await beforeCommit();
+      this.put(p);
+      return true;
+    });
+  }
+
+  private inTurn<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.changes.then(fn);
+    this.changes = run.catch(() => undefined);
+    return run;
   }
 }
 
@@ -295,7 +324,6 @@ export class ApprovalService {
     } catch {
       return refuse("approver_cannot_read", "The approver cannot read the record, so cannot approve a change to it.");
     }
-    const before = structuredClone(p);
     p.status = "approved";
     p.approver = approver.subject;
     p.approverGroups = approver.groups.filter((g) => d.rulebook.approverGroups.includes(g));
@@ -304,16 +332,22 @@ export class ApprovalService {
       p.approverAuthTime = context.authTime;
       p.approverSessionHash = context.sessionHash;
     }
-    if (!(await d.store.swap(p, "pending"))) {
+    // The approval and its audit record take effect together: the store keeps the proposal pending, for every reader,
+    // until the record is written, so no apply can run on an approval the audit log does not hold.
+    let auditError: unknown;
+    let kept: boolean;
+    try {
+      kept = await d.store.swapAudited(p, "pending", async () => {
+        try { await this.auditApproval(requestId, p, approver.subject, "allow", "approval.recorded", detail); } catch (e) { auditError = e; throw e; }
+      });
+    } catch (e) {
+      if (auditError === undefined) throw e;
+      d.logger.error("audit_unavailable", { error: describeError(auditError) });
+      return { ok: false, code: "audit_unavailable", message: "The approval could not be recorded in the audit log, so it was not accepted." };
+    }
+    if (!kept) {
       const now = await d.store.load(id);
       return refuse("not_pending", `The proposal is ${now?.status ?? "gone"}.`, now);
-    }
-    try {
-      await this.auditApproval(requestId, p, approver.subject, "allow", "approval.recorded", detail);
-    } catch (e) {
-      await d.store.swap(before, "approved");
-      d.logger.error("audit_unavailable", { error: describeError(e) });
-      return { ok: false, code: "audit_unavailable", message: "The approval could not be recorded in the audit log, so it was not accepted." };
     }
     return { ok: true, proposal: p };
   }
@@ -331,24 +365,27 @@ export class ApprovalService {
     if (!p) return { ok: false, code: "not_found", message: "No such proposal." };
     if (p.status !== "pending") return { ok: false, code: "not_pending", message: `The proposal is ${p.status}.`, proposal: p };
     if (!approver.groups.some((g) => this.deps.rulebook.approverGroups.includes(g))) return { ok: false, code: "not_an_approver", message: "The approver does not hold an approver group.", proposal: p };
-    const before = structuredClone(p);
     p.status = "rejected";
     p.approver = approver.subject;
     if (context) {
       p.approverAuthTime = context.authTime;
       p.approverSessionHash = context.sessionHash;
     }
-    if (!(await this.deps.store.swap(p, "pending"))) {
+    // As with an approval: a decision the audit log does not hold is not kept, and nobody sees it before it is written.
+    let auditError: unknown;
+    let kept: boolean;
+    try {
+      kept = await this.deps.store.swapAudited(p, "pending", async () => {
+        try { await this.auditApproval(requestId, p, approver.subject, "deny", "approval.rejected", context ? contextDetail(context) : undefined); } catch (e) { auditError = e; throw e; }
+      });
+    } catch (e) {
+      if (auditError === undefined) throw e;
+      this.deps.logger.error("audit_unavailable", { error: describeError(auditError) });
+      return { ok: false, code: "audit_unavailable", message: "The rejection could not be recorded in the audit log, so it was not accepted." };
+    }
+    if (!kept) {
       const now = await this.deps.store.load(id);
       return { ok: false, code: "not_pending", message: `The proposal is ${now?.status ?? "gone"}.`, ...(now ? { proposal: now } : {}) };
-    }
-    try {
-      await this.auditApproval(requestId, p, approver.subject, "deny", "approval.rejected", context ? contextDetail(context) : undefined);
-    } catch (e) {
-      // As with an approval: a decision the audit log does not hold is not kept.
-      await this.deps.store.swap(before, "rejected");
-      this.deps.logger.error("audit_unavailable", { error: describeError(e) });
-      return { ok: false, code: "audit_unavailable", message: "The rejection could not be recorded in the audit log, so it was not accepted." };
     }
     return { ok: true, proposal: p };
   }
