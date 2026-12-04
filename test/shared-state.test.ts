@@ -72,7 +72,7 @@ describe("shared Postgres state: migrations", () => {
     try {
       expect(await migrate(db)).toEqual([]);
       const rows = (await db.pool.query<{ version: number; name: string }>("SELECT version, name FROM schema_migrations ORDER BY version")).rows;
-      expect(rows).toEqual([{ version: 1, name: "001_shared_state.sql" }, { version: 2, name: "002_audit_leases_logins.sql" }]);
+      expect(rows).toEqual([{ version: 1, name: "001_shared_state.sql" }, { version: 2, name: "002_audit_leases_logins.sql" }, { version: 3, name: "003_pause_switch.sql" }]);
     } finally {
       await db.close();
     }

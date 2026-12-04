@@ -16,6 +16,7 @@
     "test": "vitest run",
     "start": "tsx src/main.ts",
     "start:approver": "tsx src/approver/main.ts",
+    "admin": "tsx src/admin-main.ts",
     "seed-servicenow": "tsx scripts/seed-servicenow.ts",
     "check-instance": "tsx scripts/check-instance.ts",
     "eval:run": "tsx scripts/eval/run.ts",

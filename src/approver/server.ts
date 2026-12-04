@@ -1,3 +1,4 @@
+import type { PauseSwitch } from "../pause.js";
 import { databaseCheck, keysCheck, type KeysCheckOptions, type ReadinessCheck, readinessReport } from "../readiness.js";
 import { randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from "node:http";
@@ -57,6 +58,8 @@ export interface ApproverHttpDeps {
   loginBackend?: PendingLoginBackend;
   /** What /readyz checks. Defaults to nothing (always ready). */
   readiness?: ReadinessCheck[];
+  /** The pause switch; while paused every approve and reject is refused. */
+  pause?: PauseSwitch;
 }
 
 const CSP = "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
@@ -325,6 +328,9 @@ export class ApproverHttp {
       await this.record({ ...this.about(p, s, requestId), stage: "approval", verdict: "deny", ruleId: `approver.${verb}.${rule}`, proposalId: id, detail: authDetail(s) });
       this.page(res, status, messagePage(verb === "approve" ? "Not approved" : "Not rejected", message, s, link));
     };
+    if (this.deps.pause && (await this.deps.pause.state()).paused) {
+      return refuse(503, "paused", "The gateway is paused by its operators, so no decisions are being taken. Nothing was changed. Try again later.");
+    }
     if (!p) return refuse(404, "not_found", "There is no such proposal waiting for you.");
     if (p.status !== "pending") return refuse(409, "not_pending", "This proposal has already been decided.");
     const seen = await this.visible(s, p);
@@ -468,10 +474,10 @@ function authDetail(s: ApproverSession): string {
 }
 
 /** Builds the approval page on top of a gateway's approval service, audit log, rulebook, ServiceNow backend, sign-in limiter and (when shared) session store. */
-export function createApprover(gateway: Pick<Gateway, "approval" | "rulebook" | "servicenow" | "audit" | "clock" | "logger" | "approverSignInGuard" | "shared">, config: ApproverHttpConfig): ApproverHttp {
+export function createApprover(gateway: Pick<Gateway, "approval" | "rulebook" | "servicenow" | "audit" | "clock" | "logger" | "approverSignInGuard" | "shared" | "pause">, config: ApproverHttpConfig): ApproverHttp {
   return new ApproverHttp({
     config, approval: gateway.approval, rulebook: gateway.rulebook, servicenow: gateway.servicenow, audit: gateway.audit, clock: gateway.clock, logger: gateway.logger,
-    guard: gateway.approverSignInGuard, ...(gateway.shared ? { sessionBackend: gateway.shared.sessions, loginBackend: gateway.shared.logins } : {}),
+    guard: gateway.approverSignInGuard, pause: gateway.pause, ...(gateway.shared ? { sessionBackend: gateway.shared.sessions, loginBackend: gateway.shared.logins } : {}),
     readiness: [
       ...(gateway.shared ? [databaseCheck(gateway.shared.db)] : []),
       ...(config.jwksUrl ? [keysCheck("signing_keys", config.jwksUrl, gateway.clock, config.keysCheck)] : []),

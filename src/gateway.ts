@@ -9,6 +9,7 @@ import { DEFAULT_LIMITS, type LimitConfig, Limiter, type LimitStore, MemoryLimit
 import { describeError, Logger } from "./log.js";
 import { PassChecker } from "./passcheck.js";
 import { Pipeline } from "./pipeline.js";
+import { MemoryPauseStore, PauseSwitch } from "./pause.js";
 import { databaseCheck, keysCheck, type KeysCheckOptions, type ReadinessCheck } from "./readiness.js";
 import { loadRulebook, type Rulebook } from "./rulebook.js";
 import { DEFAULT_SIGN_IN_LIMIT, type FailedSignInLimiter, type SignInLimit, SignInGuard } from "./signinguard.js";
@@ -81,6 +82,8 @@ export interface Gateway {
   fingerprint: string;
   /** The dependencies /readyz checks: the shared database, when there is one, and the signing keys, when fetched from a URL. */
   readiness: ReadinessCheck[];
+  /** The pause switch: in the shared database when there is one, so every process sees it; otherwise this process's. */
+  pause: PauseSwitch;
   /** Starts the HTTP server and logs the tool-list fingerprint. */
   start(port?: number, host?: string): Promise<{ port: number; url: string }>;
   /** Stops the HTTP server. */
@@ -120,8 +123,9 @@ export function createGateway(cfg: GatewayConfig): Gateway {
     ...(cfg.hooks ? { hooks: cfg.hooks } : {}),
   });
   const idempotency = shared?.idempotency ?? new MemoryIdempotencyStore();
+  const pause = new PauseSwitch(shared?.pause ?? new MemoryPauseStore(), audit, clock);
   const pipeline = new Pipeline({
-    tools, rulebook, limiter, idempotency, audit, approval, client: cfg.servicenow, identities: cfg.servicenow, logger, clock,
+    tools, rulebook, limiter, idempotency, audit, approval, client: cfg.servicenow, identities: cfg.servicenow, logger, clock, pause,
     ...(cfg.claimLeaseSeconds !== undefined ? { claimLeaseSeconds: cfg.claimLeaseSeconds } : {}),
   });
   const readiness: ReadinessCheck[] = [
@@ -135,7 +139,7 @@ export function createGateway(cfg: GatewayConfig): Gateway {
   });
   const fingerprint = toolFingerprint(tools);
   return {
-    http, pipeline, approval, proposals, audit, auditStore, rulebook, limiter, approverSignInGuard: guardFor("approver"), shared, servicenow: cfg.servicenow, clock, logger, tools, fingerprint, readiness,
+    http, pipeline, approval, proposals, audit, auditStore, rulebook, limiter, approverSignInGuard: guardFor("approver"), shared, servicenow: cfg.servicenow, clock, logger, tools, fingerprint, readiness, pause,
     async start(port = 0, host = "127.0.0.1") {
       logger.info("tool_list_fingerprint", { sha256: fingerprint, tools: tools.map((t) => t.name), rulebook_version: rulebook.version });
       return http.listen(port, host);

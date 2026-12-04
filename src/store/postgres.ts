@@ -5,6 +5,7 @@ import type { Clock } from "../clock.js";
 import { type ClaimHolder, type IdempotencyClaim, type IdempotencyStore, judgeClaim } from "../idempotency.js";
 import { type BucketSpec, type DailyResult, refilled, type SharedLimitStore, type TakeResult, waitForToken } from "../limits.js";
 import { describeError, type Logger } from "../log.js";
+import type { PauseState, PauseStore } from "../pause.js";
 import { DEFAULT_SIGN_IN_LIMIT, type FailedSignInLimiter, type FailureVerdict, type SignInLimit, sourceLabel, verdictFor, type WindowSummary } from "../signinguard.js";
 import { type Database, LOCKS, withTransaction } from "./db.js";
 
@@ -320,8 +321,35 @@ export class PgAuditWriterLock implements AuditWriterLock {
 }
 
 /** Every Postgres store a gateway or approval page process uses, built over one pool. */
+/** The pause switch as one row of gateway_switches, read on every call so every process sees the same switch. */
+export class PgPauseStore implements PauseStore {
+  constructor(private readonly db: Database) {}
+
+  /** Reads the switch; no row means the gateway has never been paused. */
+  async read(): Promise<PauseState> {
+    const r = await this.db.pool.query<{ paused: boolean; reason: string | null; changed_by: string | null; changed_at: string | null }>(
+      "SELECT paused, reason, changed_by, changed_at FROM gateway_switches WHERE name = 'pause'");
+    const row = r.rows[0];
+    if (!row) return { paused: false, reason: null, changedBy: null, changedAt: null };
+    return { paused: row.paused, reason: row.reason, changedBy: row.changed_by, changedAt: row.changed_at === null ? null : Number(row.changed_at) };
+  }
+
+  /** Sets the switch in a transaction that commits only after beforeCommit (the audit record) succeeded. */
+  async write(state: PauseState, beforeCommit: () => Promise<void>): Promise<void> {
+    await withTransaction(this.db, async (c) => {
+      await c.query(
+        `INSERT INTO gateway_switches (name, paused, reason, changed_by, changed_at) VALUES ('pause', $1, $2, $3, $4)
+         ON CONFLICT (name) DO UPDATE SET paused = EXCLUDED.paused, reason = EXCLUDED.reason, changed_by = EXCLUDED.changed_by, changed_at = EXCLUDED.changed_at`,
+        [state.paused, state.reason, state.changedBy, state.changedAt]);
+      await beforeCommit();
+    });
+  }
+}
+
 export interface SharedStores {
   db: Database;
+  /** The pause switch every process reads. */
+  pause: PgPauseStore;
   proposals: PgProposalStore;
   limits: PgLimitStore;
   idempotency: PgIdempotencyStore;
@@ -338,6 +366,7 @@ export interface SharedStores {
 export function sharedStores(db: Database, clock: Clock, logger?: Logger): SharedStores {
   return {
     db,
+    pause: new PgPauseStore(db),
     proposals: new PgProposalStore(db, logger),
     limits: new PgLimitStore(db),
     idempotency: new PgIdempotencyStore(db),

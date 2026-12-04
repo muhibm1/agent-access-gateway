@@ -6,6 +6,7 @@ import type { IdempotencyStore } from "./idempotency.js";
 import type { RequestLimiter } from "./limits.js";
 import { describeError, type Logger } from "./log.js";
 import type { Rulebook } from "./rulebook.js";
+import type { PauseSwitch } from "./pause.js";
 import { CredentialNeededError, type DownstreamIdentity, type ServiceNowClient, ServiceNowError, type WriteResult } from "./servicenow/client.js";
 import { type Plan, type ToolDef, SCOPE_READ, SCOPE_WRITE } from "./tools.js";
 import type { CallerIdentity, RuleDecision } from "./types.js";
@@ -33,6 +34,8 @@ export interface PipelineDeps {
   clock?: Clock;
   /** How long an attempt holds a client request id before another may take over, in seconds. Defaults to 120; keep it above the write timeout. */
   claimLeaseSeconds?: number;
+  /** The pause switch, read at the start of every call. Without it the gateway is never paused. */
+  pause?: PauseSwitch;
 }
 
 const GENERIC_STATUS_MESSAGE: Record<number, string> = {
@@ -111,6 +114,12 @@ export class Pipeline {
       }
       return { ok: false, meta: { verdict: "deny", ...meta } };
     };
+
+    // Read at the start of every call and never cached: a pause made at any process stops new calls everywhere,
+    // and calls already past this point finish. If the switch cannot be read, the call fails closed (see call()).
+    if (d.pause && (await d.pause.state()).paused) {
+      return stop({ ruleId: "gateway.paused" }, { rule: "gateway.paused", message: "The gateway is paused by its operators and is not taking new requests. Nothing was done. Try again later." });
+    }
 
     const tool = this.byName.get(toolName);
     if (!tool) return stop({ ruleId: "tool.unknown" }, { rule: "tool.unknown", message: "There is no such tool." });
