@@ -27,8 +27,12 @@ export interface ClaimHolder {
 export interface IdempotencyStore {
   /** Claims a key for a request with this fingerprint, or reports what an earlier request with the same key left. */
   claim(key: string, fingerprint: string, nowMs: number, holder: ClaimHolder): IdempotencyClaim | Promise<IdempotencyClaim>;
-  /** Records the outcome of a request that wrote something, for repeats to get back. */
-  complete(key: string, fingerprint: string, outcome: unknown): void | Promise<void>;
+  /**
+   * Records the outcome of a request that wrote something, for repeats to get back. `nowMs` is when the outcome was
+   * recorded: retention keeps the outcome for its window counted from then, not from the first claim, which may be
+   * much older when a later attempt recovered the write.
+   */
+  complete(key: string, fingerprint: string, outcome: unknown, nowMs?: number): void | Promise<void>;
   /** Forgets a claim whose request wrote nothing, if this owner still holds it, so it may be tried again. */
   release(key: string, owner: string): void | Promise<void>;
 }

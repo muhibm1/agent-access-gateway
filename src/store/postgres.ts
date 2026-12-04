@@ -189,9 +189,15 @@ export class PgIdempotencyStore implements IdempotencyStore {
     });
   }
 
-  /** Records the outcome of a landed write and ends the lease. */
-  async complete(key: string, fingerprint: string, outcome: unknown): Promise<void> {
-    await this.db.pool.query("UPDATE idempotency_keys SET state = 'done', outcome = $3, lease_owner = NULL, lease_until = NULL WHERE key = $1 AND fingerprint = $2", [key, fingerprint, JSON.stringify(outcome)]);
+  /**
+   * Records the outcome of a landed write and ends the lease. created_at moves to the time of the outcome: retention
+   * counts its window from that column, and an outcome recovered long after the first claim must get the whole
+   * window, or a repeat soon after would run as new and write again.
+   */
+  async complete(key: string, fingerprint: string, outcome: unknown, nowMs?: number): Promise<void> {
+    await this.db.pool.query(
+      "UPDATE idempotency_keys SET state = 'done', outcome = $3, lease_owner = NULL, lease_until = NULL, created_at = GREATEST(created_at, COALESCE($4::bigint, created_at)) WHERE key = $1 AND fingerprint = $2",
+      [key, fingerprint, JSON.stringify(outcome), nowMs ?? null]);
   }
 
   /** Forgets a claim whose request wrote nothing, if this owner still holds it. */

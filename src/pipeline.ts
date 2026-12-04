@@ -190,7 +190,7 @@ export class Pipeline {
         }
         if (found) {
           const out = await this.recovered(ctx, found.correlationId, found.write);
-          if (out.ok || out.meta.rule === "audit.result_unavailable") await d.idempotency.complete(key, fingerprint, out);
+          if (out.ok || out.meta.rule === "audit.result_unavailable") await d.idempotency.complete(key, fingerprint, out, (d.clock ?? systemClock).now());
           return { kind: "fresh", outcome: out };
         }
       }
@@ -199,7 +199,7 @@ export class Pipeline {
       // Only an outcome where nothing was written may be tried again; a landed write (even an unrecorded one) is remembered.
       // A change that needs approval has landed only when it was applied: a pending proposal is asked about again with the same id.
       const landed = ctx.decision.verdict === "ask" ? out.ok && out.meta.status === "done" : out.ok || out.meta.rule === "audit.result_unavailable";
-      if (landed) await d.idempotency.complete(key, fingerprint, out);
+      if (landed) await d.idempotency.complete(key, fingerprint, out, (d.clock ?? systemClock).now());
       else await d.idempotency.release(key, this.owner);
       return { kind: "fresh", outcome: out };
     })();

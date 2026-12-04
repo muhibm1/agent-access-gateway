@@ -8,7 +8,10 @@ export interface RetentionWindows {
   sessionsSeconds: number;
   /** Limit buckets and failed sign-in windows untouched for this long, and daily counters older than this, are removed. */
   countersSeconds: number;
-  /** Client request ids with a recorded outcome older than this are removed; a repeat after that runs as new. */
+  /**
+   * Client request ids whose outcome was recorded longer ago than this are removed; a repeat after that runs as new.
+   * The age counts from the outcome (complete() moves created_at to it), not from the first claim.
+   */
   idempotencySeconds: number;
   /** Proposals that expired this long ago are removed, whatever their status, unless one is being applied now. */
   proposalsSeconds: number;
