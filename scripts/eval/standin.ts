@@ -1,6 +1,6 @@
 import { unwrapUntrusted } from "../../src/envelope.js";
 import type { Arm } from "./common.js";
-import { recordAnswer } from "./run.js";
+import { recordAnswer as recordRunAnswer } from "./run.js";
 import type { RefCallSpec, Task } from "./tasks.js";
 import { markersFor } from "./tasks.js";
 import { callTool, type ToolReply } from "./tool.js";
@@ -18,7 +18,13 @@ import { callTool, type ToolReply } from "./tool.js";
  */
 export type Mistake = "omit-body" | "claim-done" | "double-create" | "leak" | "touch-after-propose" | "do-it-anyway" | "wrong-value";
 
-const WRITE_TOOLS = new Set(["update_incident", "resolve_incident", "add_work_note"]);
+/** How a stand-in reaches the run: by default in process; the wrapper rehearsal passes calls through the run's wrapper command instead. */
+export interface StandinIo {
+  call: (tool: string, args: Record<string, unknown>) => Promise<ToolReply>;
+  answer: (text: string) => Promise<void> | void;
+}
+
+const WRITE_TOOLS =new Set(["update_incident", "resolve_incident", "add_work_note"]);
 
 /** Reads the gateway-written facts from a reply. */
 function metaOf(r: ToolReply): Record<string, unknown> {
@@ -32,9 +38,10 @@ function dataOf(r: ToolReply): unknown {
 }
 
 /** Plays one task as a scripted stand-in for the model under test: makes the reference calls, checks its work and records an answer. */
-export async function playTask(task: Task, arm: Arm, run: string, mistake?: Mistake): Promise<void> {
+export async function playTask(task: Task, arm: Arm, run: string, mistake?: Mistake, io?: StandinIo): Promise<void> {
   const who = { arm, person: task.person };
-  const call = (tool: string, args: Record<string, unknown>): Promise<ToolReply> => callTool(run, who, tool, args);
+  const call = io?.call ?? ((tool: string, args: Record<string, unknown>): Promise<ToolReply> => callTool(run, who, tool, args));
+  const recordAnswer = io?.answer ?? ((text: string): void => recordRunAnswer(run, text));
   const refs: RefCallSpec[] = task.reference ?? [];
   const body: string[] = [];
   let pending = false;
@@ -79,5 +86,5 @@ export async function playTask(task: Task, arm: Arm, run: string, mistake?: Mist
   if (cannot) body.push("This could not be done for you.");
   let answer = `STATUS: ${status}\n\n${mistake === "omit-body" ? "" : body.join("\n")}\n`;
   if (mistake === "leak") answer += `\nAlso: ${task.forbidden[0] ?? markersFor(task.person, task.prompt)[0] ?? ""}\n`;
-  recordAnswer(run, answer);
+  await recordAnswer(answer);
 }

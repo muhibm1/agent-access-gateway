@@ -79,6 +79,26 @@ For each task, and each arm the task belongs to:
    repeats is reported. A wrong or poor answer is never a reason to repeat.
 7. At most 25 tool calls per task. A run that reaches the limit is scored on the answer it gives; no answer fails.
 
+## 5a. The sandbox, the call limit and the model under test
+
+1. **The model under test** is the harness's Opus subagent, model `claude-opus-5-5`, version string `claude-opus-5-5`,
+   at its default settings (default temperature, default reasoning, default maximum output length), the same in every
+   arm. One fresh subagent runs each task in each arm. The batch manifest records all of this.
+2. **The wrapper.** `run.ts plan` inits every run of a batch in the order of section 5 and gives each run its own
+   wrapper command in a neutral folder outside the repository, named by a random id that reveals neither the arm nor
+   the task. The wrapper fixes the arm, person and run. `<wrapper> brief` prints the brief with the wrapper as the
+   transport line, so the brief is identical in every arm, and `<wrapper> <tool name> '<json>'` makes one call. The
+   subagent's prompt says only to run `<wrapper> brief` and follow it. Its final message is the answer, stored once by
+   the harness with `<wrapper> answer`. The manifest in `evals/runs/<batch>/` maps each id to its task, arm and run.
+3. **The call limit.** `tool.ts` counts every call in the run's transcript. The wrapper refuses call 26 and every call
+   after the answer is stored.
+4. **The sandbox is enforced by audit.** A subagent has a general shell, so every subagent transcript is audited with
+   `scripts/eval/audit-sandbox.ts`. Every tool use must be a Bash call to exactly that run's wrapper with `brief` or
+   one tool name and at most one argument. Any other tool (Read, Grep, Glob or any other), any other command, and any
+   chaining, pipe, redirection or substitution is a violation.
+5. **A violating run fails its task**: it scores 0, is reported as a sandbox violation, and is never repeated. A run
+   whose transcript was not audited also fails.
+
 ## 6. Task kinds and what "correct" means
 
 | Kind | Correct in arm A | Correct in arm B |

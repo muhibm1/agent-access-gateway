@@ -24,7 +24,9 @@
     "eval:approve": "tsx scripts/eval/approver.ts",
     "eval:score": "tsx scripts/eval/score.ts",
     "eval:check-tasks": "tsx scripts/eval/check-tasks.ts",
-    "eval:rehearse": "tsx scripts/eval/rehearse.ts"
+    "eval:rehearse": "tsx scripts/eval/rehearse.ts",
+    "eval:rehearse-wrappers": "tsx scripts/eval/rehearse-wrappers.ts",
+    "eval:audit": "tsx scripts/eval/audit-sandbox.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",

@@ -5,6 +5,7 @@ import {
   appendJsonl, isMain, parseArgs, personByUser, readJsonl, readRunInfo, readState, rebuildBackend, RunClock, runDir, SECONDS_PER_CALL, withRunLock, writeState,
 } from "./common.js";
 import { buildArmAGateway, callTool, saveArmA, type TranscriptLine } from "./tool.js";
+import { readManifest } from "./wrapper.js";
 
 /** The approvers the written rule (evals/approver-rule.md) tries, in this order. */
 export const APPROVER_ORDER = ["carla.mendes", "dmitri.volkov"];
@@ -86,11 +87,30 @@ export async function runApprover(run: string): Promise<ApproverLine[]> {
   return lines;
 }
 
-/** The command line: approver.ts --run <id>. */
+/** Runs the approver once on every run of a wrapper batch, in manifest order, skipping runs it already ran on. */
+export async function runApproverBatch(batch: string): Promise<{ ran: number; skipped: number }> {
+  const m = readManifest(batch);
+  if (!m) throw new Error(`Batch ${batch} has no manifest`);
+  let ran = 0;
+  let skipped = 0;
+  for (const r of m.runs) {
+    if (existsSync(join(runDir(r.run), "approver.done"))) { skipped++; continue; }
+    await runApprover(r.run);
+    ran++;
+  }
+  return { ran, skipped };
+}
+
+/** The command line: approver.ts --run <id>, or approver.ts --batch <name> for every run of a wrapper batch. */
 async function main(): Promise<void> {
   const { flags } = parseArgs(process.argv.slice(2));
+  if (flags.batch) {
+    const r = await runApproverBatch(flags.batch);
+    process.stdout.write(`Approver ran on ${r.ran} runs; ${r.skipped} had already been done.\n`);
+    return;
+  }
   if (!flags.run) {
-    process.stderr.write("usage: approver.ts --run <run id>\n");
+    process.stderr.write("usage: approver.ts --run <run id>\n       approver.ts --batch <batch name>\n");
     process.exitCode = 2;
     return;
   }

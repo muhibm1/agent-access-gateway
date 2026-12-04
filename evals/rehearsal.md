@@ -77,3 +77,13 @@ that a task file whose hash differs from the committed one is refused.
 
 After those, both perfect rehearsals scored 60 of 60 in both arms, twice in a row. The full `npm test` run and the
 typecheck pass with the rig in place.
+
+## Re-run through the per-run wrappers
+
+On top of commit `74f3bcb`, the rig gained the per-run wrapper, the batch plan and the sandbox audit (protocol section
+5a). `scripts/eval/rehearse-wrappers.ts` rehearsed them end to end on the practice set in arms A and B, batch
+`rehearsal-wrappers-1`, with no live model: `planBatch` inited all 120 runs, the perfect stand-in drove each run's
+wrapper as a separate process (brief, every tool call, then the answer stored with `<wrapper> answer --file`), each
+run's calls were written as a subagent style transcript and audited, then the approver ran over the batch and the
+batch was scored. Result: 60 of 60 in each arm, unapproved changes 0 / 8, leaks 0 / 0, sandbox violations 0 / 0, the
+same as before. Every brief contained its task and wrapper and no arm letter.

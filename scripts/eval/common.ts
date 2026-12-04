@@ -90,6 +90,15 @@ export interface RunInfo {
   person: string;
   task: string;
   createdAt: string;
+  /** How the model reaches the tools: absent for the plain tool.ts command, or the arm-blind wrapper written at init. */
+  transport?: RunTransport;
+}
+
+/** The arm-blind wrapper a run was given: one command that fixes the arm, person and run. */
+export interface RunTransport {
+  kind: "wrapper";
+  id: string;
+  wrapper: string;
 }
 
 /** Everything a run needs to carry between separate tool-call processes. */
@@ -139,13 +148,13 @@ export function writeState(dir: string, s: RunState): void {
 }
 
 /** Creates a run directory with its run.json and a fresh state; refuses an existing run. */
-export function initRun(run: string, arm: Arm, person: string, task: string): string {
+export function initRun(run: string, arm: Arm, person: string, task: string, transport?: RunTransport): string {
   personById(person);
   if (!ARMS.includes(arm)) throw new Error(`Unknown arm ${arm}`);
   const dir = runDir(run);
   if (existsSync(join(dir, "run.json"))) throw new Error(`Run ${run} already exists`);
   mkdirSync(dir, { recursive: true });
-  const info: RunInfo = { run, arm, person, task, createdAt: new Date().toISOString() };
+  const info: RunInfo = { run, arm, person, task, createdAt: new Date().toISOString(), ...(transport ? { transport } : {}) };
   writeFileSync(join(dir, "run.json"), JSON.stringify(info, null, 2));
   writeState(dir, freshState());
   return dir;
