@@ -18,6 +18,9 @@
 # File owners: the gateway image runs as user 10001 and Keycloak as user 1000. The gateway refuses a secret
 # file that other users can read, so each file is mode 0400 and owned by the user that reads it.
 set -euo pipefail
+# Every file and folder made here is born readable by its owner only; without this each secret is readable by every
+# local user (umask 022) from the moment it is written until the chmod near the end. Certificates are opened up below.
+umask 077
 here="$(cd "$(dirname "$0")" && pwd)"
 out="$here/.local"
 

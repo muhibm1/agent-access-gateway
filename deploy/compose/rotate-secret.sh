@@ -13,6 +13,9 @@
 # (by design). After a rotation, records made with the new key fail the check under the old key, and the other
 # way round. Keep the retired key: you need it to check the older part (docs/runbook.md, part 6).
 set -euo pipefail
+# Every file this script writes is born readable by its owner only; without this a new secret is readable by every
+# local user (umask 022) between the moment it is written and the chmod that follows.
+umask 077
 here="$(cd "$(dirname "$0")" && pwd)"
 s="$here/.local/secrets"
 name="${1:?which secret}"
@@ -30,16 +33,23 @@ new_file() {
 
 keycloak_client_secret() {
   # keycloak_client_secret <client id> <secret file> <keycloak.env name>: sets the client's secret at Keycloak
-  # through its admin API.
-  local client="$1" file="$2" var="$3" admin_pw token id
-  admin_pw="$(grep '^KC_BOOTSTRAP_ADMIN_PASSWORD=' "$here/.local/keycloak.env" | cut -d= -f2-)"
+  # through its admin API. The admin password and the admin token never go on a command line, where every local user
+  # can read them in the process list: the password reaches curl on its standard input and the token in a header file
+  # only this user can read.
+  local client="$1" file="$2" var="$3" token id hdr
   local kc=https://127.0.0.1:8443
-  token="$(curl -sf --cacert "$here/.local/tls/ca.crt" -d grant_type=password -d client_id=admin-cli -d username=admin \
-    --data-urlencode "password=$admin_pw" "$kc/realms/master/protocol/openid-connect/token" | python3 -c 'import json,sys;print(json.load(sys.stdin)["access_token"])')"
-  id="$(curl -sf --cacert "$here/.local/tls/ca.crt" -H "Authorization: Bearer $token" "$kc/admin/realms/aag/clients?clientId=$client" | python3 -c 'import json,sys;print(json.load(sys.stdin)[0]["id"])')"
+  hdr="$(mktemp)"
+  token="$(grep '^KC_BOOTSTRAP_ADMIN_PASSWORD=' "$here/.local/keycloak.env" | cut -d= -f2- | tr -d '\n' |
+    curl -sf --cacert "$here/.local/tls/ca.crt" -d grant_type=password -d client_id=admin-cli -d username=admin \
+      --data-urlencode "password@-" "$kc/realms/master/protocol/openid-connect/token" | python3 -c 'import json,sys;print(json.load(sys.stdin)["access_token"])')" \
+    || { rm -f "$hdr"; return 1; }
+  printf 'Authorization: Bearer %s\n' "$token" > "$hdr"
+  id="$(curl -sf --cacert "$here/.local/tls/ca.crt" -H "@$hdr" "$kc/admin/realms/aag/clients?clientId=$client" | python3 -c 'import json,sys;print(json.load(sys.stdin)[0]["id"])')" \
+    || { rm -f "$hdr"; return 1; }
   python3 -c 'import json,sys;print(json.dumps({"secret": open(sys.argv[1]).read().strip()}))' "$file" |
-    curl -sf --cacert "$here/.local/tls/ca.crt" -X PUT -H "Authorization: Bearer $token" -H "Content-Type: application/json" \
-      --data-binary @- "$kc/admin/realms/aag/clients/$id" -o /dev/null
+    curl -sf --cacert "$here/.local/tls/ca.crt" -X PUT -H "@$hdr" -H "Content-Type: application/json" \
+      --data-binary @- "$kc/admin/realms/aag/clients/$id" -o /dev/null || { rm -f "$hdr"; return 1; }
+  rm -f "$hdr"
   # Keep keycloak.env in step, so a fresh import later uses the same value.
   python3 -c '
 import sys
