@@ -63,7 +63,12 @@ ENV NODE_ENV=production \
     GATEWAY_AUDIT_FILE=/var/lib/agent-access-gateway/audit/audit.jsonl
 # A fixed, unprivileged user. The root filesystem can be mounted read-only: the only place the gateway
 # writes is the audit directory, which the deployment mounts as a volume.
-RUN groupadd --system --gid 10001 aag \
+# The base image ships npm, npx, corepack and yarn. Nothing here runs them (the entry point is node itself), so
+# they are removed: a package manager in a running gateway is only a way to fetch and run other code.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+       /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+       /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-* \
+    && groupadd --system --gid 10001 aag \
     && useradd --system --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin aag \
     && mkdir -p /var/lib/agent-access-gateway/audit \
     && chown -R 10001:10001 /var/lib/agent-access-gateway
