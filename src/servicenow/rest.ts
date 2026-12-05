@@ -33,6 +33,22 @@ export class ServiceNowForbiddenError extends ServiceNowError {
   }
 }
 
+/**
+ * ServiceNow accepted an update but did not keep one or more of the values sent (a business rule replaced them).
+ * The other fields in the same update may have been written.
+ */
+export class ServiceNowNotKeptError extends ServiceNowError {
+  constructor(readonly fields: string[]) {
+    super(422, `ServiceNow did not keep the value of ${fields.join(", ")}`);
+  }
+}
+
+/**
+ * Fields whose written value is not echoed back as sent: journal fields come back empty, and reference fields come
+ * back as a sys_id when a name was sent. These are not compared after an update.
+ */
+const NOT_ECHOED = new Set(["work_notes", "comments", "assignment_group", "assigned_to", "caller_id", "opened_by", "requested_by", "author"]);
+
 /** No such record, or the person may not see it (HTTP 404). The response body is never echoed. */
 export class ServiceNowNotFoundError extends ServiceNowError {
   constructor() {
@@ -216,7 +232,13 @@ export class RestServiceNowClient implements ServiceNowClient {
     const sysId = SYS_ID.test(idOrNumber) ? idOrNumber : await this.sysIdOf(who, table, idOrNumber);
     const res = await this.call(who, "PATCH", `/api/now/table/${table}/${sysId}`, this.baseParams(), this.writeBody(fields, opts), true);
     const record = toRow((res as { result?: unknown } | undefined)?.result);
-    return { record, historySeq: await this.historySeqOf(who, opts.correlationId) };
+    const historySeq = await this.historySeqOf(who, opts.correlationId);
+    // A real instance answers 200 even when a business rule quietly replaced a value. Incident priority is the common
+    // case: ServiceNow works it out from impact and urgency and ignores a priority written directly. Reporting that
+    // as done would be false, so a value the instance did not keep is an error naming the fields.
+    const dropped = Object.entries(fields).filter(([k, v]) => !NOT_ECHOED.has(k) && record[k] !== undefined && record[k] !== v).map(([k]) => k);
+    if (dropped.length) throw new ServiceNowNotKeptError(dropped);
+    return { record, historySeq };
   }
 
   /** Finds this person's earlier write by correlation id, through the history table when set, else by reading the record's correlation_id. */
@@ -280,6 +302,7 @@ export class RestServiceNowClient implements ServiceNowClient {
     if (spec.textContains) {
       textColumns(table).forEach((f, i) => parts.push(`${i === 0 ? "" : "OR"}${f}LIKE${esc(spec.textContains!)}`));
     }
+    if (spec.orderBySysId) parts.push("ORDERBYsys_id");
     return parts.join("^");
   }
 

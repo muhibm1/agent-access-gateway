@@ -1,0 +1,68 @@
+{
+  "instance": "dev506844.service-now.com",
+  "at": "2026-12-05T22:53:55.477Z",
+  "passed": 12,
+  "total": 12,
+  "results": [
+    {
+      "check": "reads match ServiceNow for each person",
+      "ok": true,
+      "detail": "72 reads compared (50 visible, 22 hidden by ServiceNow)"
+    },
+    {
+      "check": "searches show nothing ServiceNow hides",
+      "ok": true,
+      "detail": "72 search results checked against each person's own direct read, 0 not readable directly"
+    },
+    {
+      "check": "a resolve is held for approval, nothing written",
+      "ok": true,
+      "detail": "proposal queued; INC0010026 state 2, version 4 (before 4)"
+    },
+    {
+      "check": "the requester cannot approve their own change",
+      "ok": true,
+      "detail": "refused (self_approval); nothing written"
+    },
+    {
+      "check": "after a different person approves, the change is written once",
+      "ok": true,
+      "detail": "INC0010026 now state 6, version 5, correlation id stored"
+    },
+    {
+      "check": "a second apply writes nothing",
+      "ok": true,
+      "detail": "second apply reported already applied; version still 5"
+    },
+    {
+      "check": "a change ServiceNow forbids is refused at once, nothing queued",
+      "ok": true,
+      "detail": "INC0010001: gateway answered \"{\"ok\":false,\"verdict\":\"ask\",\"rule\":\"R08-resolve-needs-approval\",\"status\":\"refused_by_servi\", 0 queued, state 2"
+    },
+    {
+      "check": "a change outside the rulebook is refused",
+      "ok": true,
+      "detail": "gateway refused: true; caller unchanged: true"
+    },
+    {
+      "check": "a value ServiceNow did not keep is not reported as done",
+      "ok": true,
+      "detail": "asked for priority 3 on INC0010036; ServiceNow kept 4; gateway reported a failure (\"{\"ok\":false,\"verdict\":\"allow\",\"rule\":\"R07-update-listed-fields\",\"status\":\"refuse\")"
+    },
+    {
+      "check": "a record changed after approval is not overwritten",
+      "ok": true,
+      "detail": "apply refused (record_changed); INC0010036 state 1, version 2"
+    },
+    {
+      "check": "the audit chain verifies",
+      "ok": true,
+      "detail": "175 records"
+    },
+    {
+      "check": "no ServiceNow token in the audit log or logs",
+      "ok": true,
+      "detail": "0 tokens found in 175 audit records and 176 log lines"
+    }
+  ]
+}

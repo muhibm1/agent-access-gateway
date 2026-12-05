@@ -32,6 +32,7 @@ Milestone 2 is the part of the real connection that can be built and tested with
 | Identity broker | `src/identity/` | Turns a signed-in person into a ServiceNow credential, in one of two ways (below). |
 | Seed script | `scripts/seed-servicenow.ts`, `src/ops/` | Builds the test world on an instance through the administrator's Table API, and does nothing for what already exists. `--dry-run` prints the plan. |
 | Go-live check | `scripts/check-instance.ts`, `src/ops/` | Checks an instance before the gateway is pointed at it and prints a table of fixes. |
+| Live check | `scripts/live-check.ts` | Runs the real gateway against a real instance, each person on their own ServiceNow token, and checks reads, approvals, refusals, stale records and the audit log. Results of the first run: `evals/results/live-1/`. |
 | Configuration loader | `src/config.ts`, `src/secretfile.ts` | One typed loader. Plain settings come from the environment; secrets come only from files. |
 
 ### How the correlation id travels

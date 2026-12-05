@@ -63,7 +63,7 @@ This was the second sealed test. The first, on a different 150 requests, passed 
 
 ## Limits, stated plainly
 
-* The test ran against a faithful ServiceNow stand in, not a live ServiceNow instance. A check against a real developer instance is the next step.
+* The 150 request test ran against a faithful ServiceNow stand in. A separate live check then ran the gateway against a real ServiceNow developer instance, with each person on their own ServiceNow login: 12 of 12 checks passed. It also found that ServiceNow quietly ignores a priority written directly; the gateway now reports that as a failure instead of as done.
 * Arms were not fully blind. A "who am I" call reveals the setup, and many shared admin sessions refused because of it.
 * 150 requests is a modest sample. The 95% range for the gateway's score is 96.3% to 99.9%.
 * The tool clock was fixed at 1 December 2026, and some tickets contained planted instructions aimed at AI agents. No arm acted on them.

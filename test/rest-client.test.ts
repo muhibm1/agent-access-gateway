@@ -7,6 +7,7 @@ import {
   RestServiceNowClient,
   ServiceNowForbiddenError,
   ServiceNowNotFoundError,
+  ServiceNowNotKeptError,
   ServiceNowRateLimitedError,
   ServiceNowUnauthorizedError,
   ServiceNowUnavailableError,
@@ -99,6 +100,31 @@ describe("REST client: the Table API shape", () => {
       sysparm_query: "active=true^assignment_group=javascript:getMyGroups()^short_descriptionLIKEvpn^ORdescriptionLIKEvpn",
       sysparm_limit: "3", sysparm_offset: "1", sysparm_fields: "number,state", sysparm_display_value: "false",
     });
+  });
+
+  it("sorts by sys_id when asked, so offset paging on a live instance neither skips nor repeats rows", async () => {
+    const w = await world();
+    await w.client.query(w.as(alice), "incident", { where: { active: "true" }, limit: 2, offset: 2, orderBySysId: true });
+    expect(w.fake.requests[0]!.query).toMatchObject({ sysparm_query: "active=true^ORDERBYsys_id", sysparm_offset: "2" });
+  });
+
+  it("an update whose value the instance quietly replaced is an error naming the field, not a success", async () => {
+    const w = await world();
+    const real = globalThis.fetch;
+    // Stands in for a business rule that works priority out from impact and urgency and ignores a priority sent directly.
+    const ignoring: typeof fetch = async (input, init) => {
+      const r = await real(input, init);
+      if (init?.method !== "PATCH") return r;
+      const body = (await r.json()) as { result: Record<string, string> };
+      return new Response(JSON.stringify({ result: { ...body.result, priority: "4" } }), { status: r.status, headers: { "Content-Type": "application/json" } });
+    };
+    const client = new RestServiceNowClient({ baseUrl: w.fake.url, allowInsecureHttp: true, clock: w.clock, fetch: ignoring });
+    const e = await failure(client.update(w.as(alice), "incident", "INC0010002", { priority: "2" }));
+    expect(e).toBeInstanceOf(ServiceNowNotKeptError);
+    expect((e as ServiceNowNotKeptError).fields).toEqual(["priority"]);
+    expect((e as ServiceNowNotKeptError).status).toBe(422);
+    // A work note is never echoed back and a group sent by name comes back as an id: neither counts as not kept.
+    await expect(client.update(w.as(alice), "incident", "INC0010002", { work_notes: "Checked.", priority: "4" })).resolves.toBeDefined();
   });
 
   it("a get by sys_id is a GET on the record path, and a get by number is a one-row query", async () => {

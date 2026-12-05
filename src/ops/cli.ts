@@ -55,8 +55,8 @@ export async function seedMain(argv: string[], env: NodeJS.ProcessEnv, out: Out)
     }
     const { client, admin } = connect(values, env);
     const world = buildSeedWorld({ seed: intOption(values.seed, "seed", 1), incidents: intOption(values.incidents, "incidents", 300) });
-    await runSeed({ client, admin, world, dryRun: values["dry-run"] === true, log: out });
-    return 0;
+    const report = await runSeed({ client, admin, world, dryRun: values["dry-run"] === true, log: out });
+    return report.refused.length ? 1 : 0;
   } catch (e) {
     if (e instanceof ConfigError || (e instanceof TypeError && "code" in e)) { out(`Settings problem: ${(e as Error).message}`); return 2; }
     out(`Seeding stopped: ${describeError(e)}`);

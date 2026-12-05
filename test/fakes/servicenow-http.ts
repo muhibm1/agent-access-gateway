@@ -36,6 +36,7 @@ export interface FakeOptions {
 interface ParsedQuery {
   eq: Record<string, string>;
   like?: { fields: string[]; value: string };
+  orderBySysId?: boolean;
 }
 
 /** Where the fake serves the write check endpoint. */
@@ -65,6 +66,7 @@ function parseQuery(q: string | undefined): ParsedQuery {
   if (!q) return out;
   let lastWasLike = false;
   for (const term of splitTerms(q)) {
+    if (term === "ORDERBYsys_id") { out.orderBySysId = true; continue; }
     const m = TERM.exec(term);
     if (!m) throw new ServiceNowError(400, "Unsupported query term");
     const [, or, field, op, value] = m as unknown as [string, string | undefined, string, string, string];
@@ -246,6 +248,7 @@ export class FakeServiceNowHttp {
         }
         const spec: QuerySpec = { where: q.eq, limit: Number(rec.query.sysparm_limit ?? "100"), offset: Number(rec.query.sysparm_offset ?? "0") };
         if (q.like) spec.textContains = q.like.value;
+        if (q.orderBySysId) spec.orderBySysId = true;
         if (rec.query.sysparm_fields) spec.fields = rec.query.sysparm_fields.split(",");
         return send(res, 200, { result: await this.mock.query(who, table, spec) });
       }
@@ -279,6 +282,7 @@ export class FakeServiceNowHttp {
     if (rec.method === "GET" && !sysId) {
       const q = parseQuery(rec.query.sysparm_query);
       let hits = rows.filter((r) => Object.entries(q.eq).every(([k, v]) => r[k] === v));
+      if (q.orderBySysId) hits = [...hits].sort((a, b) => (a.sys_id ?? "").localeCompare(b.sys_id ?? ""));
       hits = hits.slice(Number(rec.query.sysparm_offset ?? "0"), Number(rec.query.sysparm_offset ?? "0") + Number(rec.query.sysparm_limit ?? "100"));
       const wanted = rec.query.sysparm_fields?.split(",");
       return send(res, 200, { result: hits.map((r) => (wanted ? Object.fromEntries(wanted.filter((f) => r[f] !== undefined).map((f) => [f, r[f]])) : { ...r })) });

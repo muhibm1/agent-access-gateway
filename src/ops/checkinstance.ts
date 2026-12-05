@@ -1,6 +1,6 @@
 import { type ActingIdentity, type Row, type ServiceNowClient, ServiceNowError } from "../servicenow/client.js";
 import { MockServiceNow } from "../servicenow/mock/instance.js";
-import { PEOPLE } from "../servicenow/mock/fixtures.js";
+import { PEOPLE, sysIdFor } from "../servicenow/mock/fixtures.js";
 import { listAll } from "./seed.js";
 import { ADMIN_ROLES, REF_FIELDS, SERVICE_ROLE, SERVICE_USER, type SeedWorld } from "./world.js";
 
@@ -35,11 +35,12 @@ export interface CheckReport {
 }
 
 const READ_TABLES = ["incident", "kb_knowledge", "change_request", "sys_user"] as const;
-const KEY: Record<string, string> = { incident: "number", kb_knowledge: "number", change_request: "number", sys_user: "user_name" };
+/** Articles and change requests are matched by sys_id: a real instance numbers them itself (see the seed). */
+const KEY: Record<string, string> = { incident: "number", kb_knowledge: "sys_id", change_request: "sys_id", sys_user: "user_name" };
 const COMPARE: Record<string, string[]> = {
   incident: ["number", "short_description", "category", "state", "priority", "assignment_group", "caller_id", "assigned_to", "close_code"],
-  kb_knowledge: ["number", "short_description", "text", "workflow_state"],
-  change_request: ["number", "short_description", "state", "requested_by"],
+  kb_knowledge: ["short_description", "text", "workflow_state"],
+  change_request: ["short_description", "state", "requested_by"],
   sys_user: ["user_name", "name"],
 };
 const MAX_LISTED = 5;
@@ -129,6 +130,12 @@ export async function runCheck(run: CheckRun): Promise<CheckReport> {
 
   // What each person sees, compared with what the mock's own access rules say they should.
   const truth = new MockServiceNow(undefined, world.data);
+  const inWorld = new Map<string, Set<string>>([
+    ["incident", new Set(world.data.incidents.map((r) => r.number!))],
+    ["kb_knowledge", new Set([...world.data.kb.map((r) => r.sys_id!), ...world.aclNotes.map((r) => sysIdFor("kb_knowledge", r.number!))])],
+    ["change_request", new Set(world.data.changes.map((r) => r.sys_id!))],
+    ["sys_user", new Set([...world.data.users, ...world.extraUsers].map((r) => r.user_name!))],
+  ]);
   for (const person of Object.values(PEOPLE)) {
     const who = run.people[person];
     if (!who) { add(person, "credential", "no credential supplied", `Put ${person}'s token in the people token folder.`); continue; }
@@ -144,7 +151,9 @@ export async function runCheck(run: CheckRun): Promise<CheckReport> {
         throw e;
       }
       reads++;
-      const got = new Map(actual.map((r) => [r[key]!, r]));
+      // Only the test world's own records have an expected answer; anything else on the instance (such as demo data)
+      // is left out of the comparison.
+      const got = new Map(actual.filter((r) => inWorld.get(table)!.has(r[key]!)).map((r) => [r[key]!, r]));
       const hidden = [...want.keys()].filter((k) => !got.has(k));
       const leaked = [...got.keys()].filter((k) => !want.has(k));
       if (leaked.length) add(person, `${table}: sees too much`, `can see ${some(leaked)}`, `Tighten read access on ${table} for ${person}: these records should be hidden (see the ACL notes).`);

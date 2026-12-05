@@ -25,6 +25,8 @@ export interface QuerySpec {
   offset?: number;
   /** Fields to return; others are dropped. */
   fields?: string[];
+  /** Sort by sys_id, so paging through a table with offsets neither skips nor repeats rows on a live instance. */
+  orderBySysId?: boolean;
 }
 
 export interface WriteOptions {

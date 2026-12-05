@@ -98,6 +98,7 @@ export class MockServiceNow implements ServiceNowClient, DownstreamIdentity {
       const hay = (r: Row) => [r.short_description, r.description, r.text, r.name].filter((x): x is string => typeof x === "string").join("\n").toLowerCase();
       rows = rows.filter((r) => hay(r).includes(needle));
     }
+    if (spec.orderBySysId) rows = [...rows].sort((a, b) => (a.sys_id ?? "").localeCompare(b.sys_id ?? ""));
     const offset = spec.offset ?? 0;
     rows = rows.slice(offset, offset + (spec.limit ?? 100));
     return spec.fields ? rows.map((r) => pick(r, spec.fields!)) : rows;
