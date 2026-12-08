@@ -154,7 +154,7 @@ A keyed chain stops someone without the key from editing, re-linking or extendin
 * **Idempotent writes**: `create_incident` and `add_work_note` accept an optional `client_request_id`. A repeat with the same id from the same person and the same content returns the first result and writes nothing; the same id with different content is refused.
 * **Approvers**: the approver must hold an approver group, be a different person, and be able to read the record (checked as the approver).
 
-### The rulebook today (`rulebook/default.json`, version 2026-12-02.1)
+### The rulebook today (`rulebook/default.json`, version 2026-12-08.1)
 
 * Reading incidents you own or your team owns, reading a single record, reading a change request, and searching knowledge articles: allowed.
 * Company-wide search: allowed, with the reply trimmed to a listed set of fields.
@@ -162,6 +162,7 @@ A keyed chain stops someone without the key from editing, re-linking or extendin
 * Resolving an incident, reassigning it, and raising priority to critical (in any spelling): need approval.
 * Deleting, changing users or roles, and bulk updates: refused. Anything unlisted: refused.
 * A read-only agent application (`agent-readonly`) is refused every change, which shows that a deny beats a grant.
+* Jira, when turned on (rules R11 to R17): reading and searching issues, creating a Task or Bug, commenting, editing the summary and moving an issue to To Do or In Progress are allowed and counted; moving an issue to Done and raising it to Highest need approval; creating a Highest issue is refused.
 
 ### The tools an agent sees
 
@@ -198,6 +199,18 @@ The tests start and stop the HTTP server in-process on an ephemeral port. The te
 7. No token or secret string appears in any log, error or audit output of a full run.
 
 Other test files cover each rulebook rule, each mock access rule, each sign-in failure, the approval and limits modules, the audit chain, and interleaved requests from different people. Milestone 3 adds `test/approver.test.ts`, which drives the approval page over real HTTP with a cookie-keeping test browser against an in-process OpenID Connect provider (`test/fakes/oidc-provider.ts`, signing with `jose`), with an admit and a deny case for sign-in, state, nonce, audience, expiry, PKCE, self-approval, group, record visibility, CSRF, a changed proposal, expiry, re-authentication, each front door refusing the other's credentials, escaping, timeouts and sign out; `test/approver-e2e.test.ts`, where an agent asks through MCP, a manager approves on the page, the agent's retry applies the change exactly once and the audit chain verifies; and `test/approver-config.test.ts`. The shared-state work adds `test/shared-state.test.ts` (migrations are applied once and recorded; proposals, the daily cap, client request ids and the audit chain survive a restart; two gateways on one database applying, approving and retrying at once write each change exactly once; the daily cap and a client request id hold across two processes), `test/processes.test.ts` (two MCP processes and a page process started as separate operating system processes through the same `runMcp` and `runApprover` the entry points use: a change asked at one, approved on the page and retried at both lands once, in one intact audit chain), and `test/leases.test.ts` (an interrupted write or apply is refused while its lease runs, then recovered by correlation id without writing again, or run once if it never landed), `test/audit-table.test.ts` (two processes appending at once, the export catching up, the trigger and the `aag_app` grants refusing changes, a forged row breaking the chain, reconciliation from the table), `test/retention.test.ts`, `test/approver-views.test.ts` (groups re-checked on the list and proposal pages; a sign-in started at one page process and finished at another, once only, expiring), `test/approver-shared.test.ts` (the page's failed sign-in limit with both stores, the groups re-check at approve, the page with token exchange where every exchange for the page carries the approver's own access token, and a session surviving a page restart). Milestone 2 adds tests for the REST client (`test/rest-client.test.ts`), the identity broker against a fake token endpoint that signs with `jose` (`test/identity.test.ts`), the seed and check scripts against the HTTP fake (`test/ops.test.ts`) and the configuration loader (`test/config.test.ts`).
+
+## Jira beside ServiceNow
+
+The same gateway can front Jira Cloud. With `JIRA_MODE=rest`, six more tools appear (`search_jira_issues`, `get_jira_issue`, `create_jira_issue`, `comment_jira_issue`, `update_jira_issue`, `transition_jira_issue`) and every call on them goes through the same rulebook, approvals, limits, pause switch and audit chain as ServiceNow. Without it the tool list is exactly the ServiceNow one.
+
+* **Acting as the person.** Jira Cloud has no token exchange for its REST API, so each person links their own account once: their Atlassian email and an API token they made, kept in the secret file `JIRA_ACCOUNTS_FILE` (JSON, `{ "<subject>": { "email", "apiToken" } }`, no access for other users). A person with no entry cannot reach Jira at all; no shared or admin account exists. Jira's own project permissions and issue security then apply to every call.
+* **The approved change is the change that runs.** A Jira issue has no edit counter, so its `updated` time is the version an approval is bound to. A comment, edit or move made by anyone after the request voids the approval.
+* **Lost replies.** Each write carries its correlation id in the same request: a created issue gets the label `aag-<id>`, and a comment, edit or move sets the issue property `aag.write.<id>`. When a write's reply is lost, the gateway looks for the marker before it says anything or writes again. Jira's search index can lag a new issue by a few seconds, so a create whose reply is lost may need its retry to wait for the lease, which then finds it.
+* **Checked before it is queued.** Before a move to Done or a raise to Highest is queued, the gateway asks Jira, as the person, whether they hold the permission and whether the move exists in the workflow for them now.
+* **Code and tests.** `src/jira/` holds the client, the identity source and the router that sends the `jira_issue` table to Jira and every other table to ServiceNow. `test/jira.test.ts` runs the gateway against an in-memory Jira (`test/fakes/jira-http.ts`) with its own permission model. `scripts/jira-live-check.ts` runs twelve checks against a real Jira site (`JIRA_SITE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`), or against the fake with `--fake`.
+
+Settings: `JIRA_MODE` (`off` by default, or `rest`), `JIRA_SITE_URL` (https), `JIRA_ACCOUNTS_FILE`, optionally `JIRA_TIMEOUT_MS` and `JIRA_WRITE_TIMEOUT_MS`.
 
 ## For auditors and buyers
 

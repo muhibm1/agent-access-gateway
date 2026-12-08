@@ -12,8 +12,12 @@ export interface ActingIdentity {
  * (a later milestone) so the system of record sees the person, never a shared account.
  */
 export interface DownstreamIdentity {
-  /** Returns the identity to act as for this person, or throws a ServiceNowError when there is none. */
-  forSubject(subject: string): Promise<ActingIdentity>;
+  /**
+   * Returns the identity to act as for this person, or throws a ServiceNowError when there is none. `table` names the
+   * table the identity is for, when the caller knows it, so a backend that fronts more than one system can pick the
+   * right credential.
+   */
+  forSubject(subject: string, table?: string): Promise<ActingIdentity>;
 }
 
 export interface QuerySpec {
@@ -32,6 +36,12 @@ export interface QuerySpec {
 export interface WriteOptions {
   /** A caller-chosen id stored with the write so a lost reply can be recognised later. */
   correlationId?: string;
+}
+
+/** Where an earlier write would be, when the caller knows: lets a backend look in one place instead of searching. */
+export interface WriteHint {
+  table?: string;
+  recordId?: string;
 }
 
 export interface WriteResult {
@@ -73,8 +83,8 @@ export interface ServiceNowClient {
   create(who: ActingIdentity, table: string, fields: Record<string, string>, opts?: WriteOptions): Promise<WriteResult>;
   /** Updates a record as the acting person. */
   update(who: ActingIdentity, table: string, idOrNumber: string, fields: Record<string, string>, opts?: WriteOptions): Promise<WriteResult>;
-  /** Finds a write this person made earlier with the given correlation id, or null. */
-  findWriteByCorrelation(who: ActingIdentity, correlationId: string): Promise<WriteResult | null>;
+  /** Finds a write this person made earlier with the given correlation id, or null. The hint names the table and record when known. */
+  findWriteByCorrelation(who: ActingIdentity, correlationId: string, hint?: WriteHint): Promise<WriteResult | null>;
   /**
    * Asks the system of record, as the acting person, whether an update would be allowed, without writing. Throws the
    * ServiceNowError the update itself would throw. Answers "unknown" when this backend has no way to ask. Optional:

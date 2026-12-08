@@ -251,7 +251,7 @@ export class ApprovalService {
   /** Records a pending proposal bound to the change, the record and its current version. Repeating the same pending request returns the same proposal. */
   async propose(input: ProposalInput): Promise<{ proposal: Proposal; reused: boolean }> {
     const d = this.deps;
-    const who = await d.identities.forSubject(input.requester.subject);
+    const who = await d.identities.forSubject(input.requester.subject, input.table);
     const record = await d.client.get(who, input.table, input.recordId);
     const recordId = record.sys_id ?? input.recordId;
     const recordVersion = record.sys_mod_count ?? "0";
@@ -319,7 +319,7 @@ export class ApprovalService {
     if (!approver.groups.some((g) => d.rulebook.approverGroups.includes(g))) return refuse("not_an_approver", "The approver does not hold an approver group.");
     // An approver must be able to see what they approve: read the record through the mock (later the real system) as the approver.
     try {
-      const as = await d.identities.forSubject(approver.subject);
+      const as = await d.identities.forSubject(approver.subject, p.table);
       await d.client.get(as, p.table, p.recordId);
     } catch {
       return refuse("approver_cannot_read", "The approver cannot read the record, so cannot approve a change to it.");
@@ -417,9 +417,9 @@ export class ApprovalService {
       if (!mayTake(p, "applying", lease)) return busy(p);
       // A previous attempt may have written before it stopped. Look for that write first, before any hash or expiry judgement, so a landed change is never voided or lost from the log.
       let earlier;
-      try { earlier = await d.identities.forSubject(p.requester); } catch { earlier = undefined; }
+      try { earlier = await d.identities.forSubject(p.requester, p.table); } catch { earlier = undefined; }
       if (earlier) {
-        const found = await d.client.findWriteByCorrelation(earlier, p.id);
+        const found = await d.client.findWriteByCorrelation(earlier, p.id, { table: p.table, recordId: p.recordId });
         if (found) return this.finish(p, from, lease, requestId, 200, found.historySeq, true, found.record.sys_mod_count);
       }
       // Not found, and this process still holds a live lease: no apply of it runs here now (applyApproved lets one run
@@ -432,7 +432,7 @@ export class ApprovalService {
     if (d.clock.now() > p.expiresAt) return this.voidIt(p, from, requestId, approver, "expired", "The approval has expired.", lease);
 
     let who;
-    try { who = await d.identities.forSubject(p.requester); } catch (e) {
+    try { who = await d.identities.forSubject(p.requester, p.table); } catch (e) {
       // Nothing stores a person's inbound token past their request. If the requester's exchanged token has expired and they are not calling now (or the identity provider is down), refuse and keep the approval: applying again after their next call works.
       if (e instanceof CredentialNeededError) return { ok: false, code: "requester_credential_needed", message: e.reason === "identity_provider_unavailable" ? "The identity provider is unavailable, so the change was not applied. Try again later." : "The requester has no current ServiceNow credential. The change is approved and will apply when it is tried again after the requester's next call.", proposal: p };
       return this.voidIt(p, from, requestId, approver, "record_unavailable", "The requester can no longer be acted for.", lease); }

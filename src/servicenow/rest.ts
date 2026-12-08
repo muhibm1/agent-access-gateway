@@ -243,7 +243,7 @@ export class RestServiceNowClient implements ServiceNowClient {
 
   /** Finds this person's earlier write by correlation id, through the history table when set, else by reading the record's correlation_id. */
   async findWriteByCorrelation(who: ActingIdentity, correlationId: string): Promise<WriteResult | null> {
-    if (!/^[A-Za-z0-9_-]{1,128}$/.test(correlationId)) return null;
+    if (!/^[A-Za-z0-9_.-]{1,128}$/.test(correlationId)) return null;
     if (this.historyTable) {
       try {
         const rows = await this.list(who, this.historyTable, `fieldname=${CORRELATION_FIELD}^newvalue=${esc(correlationId)}^user=${esc(who.subject)}`, 1);

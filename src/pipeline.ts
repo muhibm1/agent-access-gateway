@@ -8,6 +8,7 @@ import { describeError, type Logger } from "./log.js";
 import type { Rulebook } from "./rulebook.js";
 import type { PauseSwitch } from "./pause.js";
 import { CredentialNeededError, type DownstreamIdentity, type ServiceNowClient, ServiceNowError, type WriteResult } from "./servicenow/client.js";
+import { ServiceNowUnavailableError } from "./servicenow/rest.js";
 import { type Plan, type ToolDef, SCOPE_READ, SCOPE_WRITE } from "./tools.js";
 import type { CallerIdentity, RuleDecision } from "./types.js";
 import { canonicalJson, sha256 } from "./util.js";
@@ -43,6 +44,7 @@ const GENERIC_STATUS_MESSAGE: Record<number, string> = {
   401: "ServiceNow does not know you.",
   403: "ServiceNow does not let you do that.",
   404: "No such record, or you are not allowed to see it.",
+  409: "The record's workflow has no step from where it is now to the status you asked for. Nothing was changed.",
 };
 
 
@@ -183,7 +185,7 @@ export class Pipeline {
       if (claim.kind === "taken_over") {
         // An earlier attempt stopped without an outcome. Look for its write downstream first; only if none landed is the request run again.
         let found;
-        try { found = await this.findEarlierWrite(caller.subject, claim.earlierCorrelationIds); } catch (e) {
+        try { found = await this.findEarlierWrite(caller.subject, claim.earlierCorrelationIds, ctx.plan); } catch (e) {
           await d.idempotency.release(key, this.owner);
           d.logger.error("idempotency_recovery_failed", { requestId, error: describeError(e) });
           return { kind: "stop", outcome: await stop({ ...common, ruleId: "idempotency.recovery_unavailable", correlationId: requestId }, { rule: "idempotency.recovery_unavailable", message: "An earlier attempt with that client request id stopped, and whether it wrote could not be checked. Try again shortly." }) };
@@ -196,6 +198,18 @@ export class Pipeline {
       }
       let out: ToolOutcome;
       try { out = await this.execute(ctx); } catch (e) { await d.idempotency.release(key, this.owner); throw e; }
+      if (out.meta.status === "outcome_unknown") {
+        // The write may have landed. Look for it now; if it cannot be seen yet, keep the claim, so a retry waits for
+        // the lease to run out and then looks again before it writes. The claim is never released here.
+        let found;
+        try { found = await this.findEarlierWrite(caller.subject, [requestId], ctx.plan); } catch { found = undefined; }
+        if (found) {
+          const rec = await this.recovered(ctx, found.correlationId, found.write);
+          if (rec.ok || rec.meta.rule === "audit.result_unavailable") await d.idempotency.complete(key, fingerprint, rec, (d.clock ?? systemClock).now());
+          return { kind: "fresh", outcome: rec };
+        }
+        return { kind: "fresh", outcome: out };
+      }
       // Only an outcome where nothing was written may be tried again; a landed write (even an unrecorded one) is remembered.
       // A change that needs approval has landed only when it was applied: a pending proposal is asked about again with the same id.
       const landed = ctx.decision.verdict === "ask" ? out.ok && out.meta.status === "done" : out.ok || out.meta.rule === "audit.result_unavailable";
@@ -211,10 +225,11 @@ export class Pipeline {
   }
 
   /** Looks downstream, as the person, for a write made under any of the given correlation ids. */
-  private async findEarlierWrite(subject: string, correlationIds: string[]): Promise<{ correlationId: string; write: WriteResult } | undefined> {
-    const who = await this.deps.identities.forSubject(subject);
+  private async findEarlierWrite(subject: string, correlationIds: string[], plan: Plan): Promise<{ correlationId: string; write: WriteResult } | undefined> {
+    const who = await this.deps.identities.forSubject(subject, plan.table);
+    const hint = { table: plan.table, ...(plan.recordId ? { recordId: plan.recordId } : {}) };
     for (const correlationId of correlationIds) {
-      const write = await this.deps.client.findWriteByCorrelation(who, correlationId);
+      const write = await this.deps.client.findWriteByCorrelation(who, correlationId, hint);
       if (write) return { correlationId, write };
     }
     return undefined;
@@ -257,7 +272,7 @@ export class Pipeline {
     // Set when ServiceNow itself refused a change before it was queued for approval.
     let refusedBeforeQueue = false;
     try {
-      const who = await d.identities.forSubject(caller.subject);
+      const who = await d.identities.forSubject(caller.subject, plan.table);
       if (decision.verdict === "ask") {
         // Ask ServiceNow first, as the person, whether it would let them make this change at all. A change the person
         // could never make is refused now rather than queued for an approver who cannot make it possible.
@@ -300,6 +315,10 @@ export class Pipeline {
         // The status and the recorded 401 stay as before; the message and the audit detail say what happened.
         result = { ...result, downstreamStatus: e.status, detail: "identity_provider.unavailable" };
         outcome = { ok: false, meta: { verdict: decision.verdict, rule: decision.ruleId, status: "refused_by_servicenow", downstream_status: e.status, reason: "identity_provider_unavailable", message: "The sign-in server could not be reached to act as you in ServiceNow. Nothing was done. Try again shortly." } };
+      } else if (e instanceof ServiceNowUnavailableError && e.writeMayHaveLanded && plan.write && decision.verdict === "allow") {
+        // The write was sent and no answer came back, so it may have landed. Say so, and never call it nothing.
+        result = { ...result, downstreamStatus: 504, detail: "downstream.outcome_unknown" };
+        outcome = { ok: false, meta: { verdict: decision.verdict, rule: decision.ruleId, status: "outcome_unknown", correlation_id: requestId, message: "The system did not confirm the change, so it may have been made. Retry with the same client_request_id: the gateway checks for it before writing again." } };
       } else if (e instanceof ServiceNowError) {
         result = { ...result, downstreamStatus: e.status, detail: refusedBeforeQueue ? "precheck.refused" : "downstream.error" };
         const message = GENERIC_STATUS_MESSAGE[e.status] ?? "ServiceNow could not do that.";

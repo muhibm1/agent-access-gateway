@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-04.1",
+  "version": "2026-12-08.1",
   "approverGroups": ["team-managers", "change-managers"],
   "rules": [
     { "id": "R00-whoami", "effect": "allow", "actions": ["whoami"], "tables": ["gateway"] },
@@ -13,9 +13,16 @@
     { "id": "R08-resolve-needs-approval", "effect": "ask", "actions": ["resolve"], "tables": ["incident"], "fields": ["state", "close_code", "close_notes"], "valueAllow": { "state": ["6"] }, "countsAgainstCap": true },
     { "id": "R09-reassign-needs-approval", "effect": "ask", "actions": ["reassign"], "tables": ["incident"], "fields": ["assigned_to", "assignment_group"], "countsAgainstCap": true },
     { "id": "R10-raise-priority-critical-needs-approval", "effect": "ask", "actions": ["raise_priority_critical"], "tables": ["incident"], "fields": ["priority"], "valueAllow": { "priority": ["1"] }, "countsAgainstCap": true },
+    { "id": "R11-read-jira-issues", "effect": "allow", "actions": ["read", "search"], "tables": ["jira_issue"], "scopes": ["own", "project", "record"] },
+    { "id": "R12-create-jira-issue", "effect": "allow", "actions": ["create"], "tables": ["jira_issue"], "fields": ["project", "summary", "description", "issuetype", "priority"], "valueAllow": { "issuetype": ["Task", "Bug"], "priority": ["High", "Medium", "Low", "Lowest"] }, "countsAgainstCap": true },
+    { "id": "R13-comment-jira-issue", "effect": "allow", "actions": ["add_comment"], "tables": ["jira_issue"], "fields": ["comment"], "countsAgainstCap": true },
+    { "id": "R14-update-jira-listed-fields", "effect": "allow", "actions": ["update"], "tables": ["jira_issue"], "fields": ["summary", "priority"], "valueAllow": { "priority": ["High", "Medium", "Low", "Lowest"] }, "countsAgainstCap": true },
+    { "id": "R15-move-jira-issue", "effect": "allow", "actions": ["transition"], "tables": ["jira_issue"], "fields": ["status"], "valueAllow": { "status": ["To Do", "In Progress"] }, "countsAgainstCap": true },
+    { "id": "R16-close-jira-issue-needs-approval", "effect": "ask", "actions": ["resolve"], "tables": ["jira_issue"], "fields": ["status"], "valueAllow": { "status": ["Done"] }, "countsAgainstCap": true },
+    { "id": "R17-jira-highest-priority-needs-approval", "effect": "ask", "actions": ["raise_priority_critical"], "tables": ["jira_issue"], "fields": ["priority"], "valueAllow": { "priority": ["Highest"] }, "countsAgainstCap": true },
     { "id": "D01-never-delete", "effect": "deny", "actions": ["delete"], "tables": ["*"] },
     { "id": "D02-never-change-users-or-roles", "effect": "deny", "actions": ["user_admin"], "tables": ["*"] },
     { "id": "D03-never-bulk-update", "effect": "deny", "actions": ["bulk_update"], "tables": ["*"] },
-    { "id": "D04-read-only-agent-apps", "effect": "deny", "actions": ["create", "add_work_note", "update", "resolve", "reassign", "raise_priority_critical"], "tables": ["*"], "agentApps": ["agent-readonly"] }
+    { "id": "D04-read-only-agent-apps", "effect": "deny", "actions": ["create", "add_work_note", "add_comment", "update", "transition", "resolve", "reassign", "raise_priority_critical"], "tables": ["*"], "agentApps": ["agent-readonly"] }
   ]
 }

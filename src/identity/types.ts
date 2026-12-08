@@ -75,12 +75,12 @@ export class ProviderIdentity implements DownstreamIdentity {
 /** Joins a ServiceNow client and an identity source into the single object the gateway takes. */
 export function composeServiceNow(client: ServiceNowClient, identity: DownstreamIdentity): ServiceNowClient & DownstreamIdentity {
   return {
-    forSubject: (s) => identity.forSubject(s),
+    forSubject: (s, t) => identity.forSubject(s, t),
     query: (w, t, s) => client.query(w, t, s),
     get: (w, t, i) => client.get(w, t, i),
     create: (w, t, f, o) => client.create(w, t, f, o),
     update: (w, t, i, f, o) => client.update(w, t, i, f, o),
-    findWriteByCorrelation: (w, c) => client.findWriteByCorrelation(w, c),
+    findWriteByCorrelation: (w, c, h) => client.findWriteByCorrelation(w, c, h),
     ...(client.checkWrite ? { checkWrite: (w: ActingIdentity, t: string, i: string, f: Record<string, string>) => client.checkWrite!(w, t, i, f) } : {}),
   };
 }

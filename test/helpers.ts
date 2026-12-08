@@ -156,6 +156,8 @@ export interface HarnessOptions {
   gateway?: Partial<GatewayConfig>;
   /** Leaves out ServiceNow's write check, as against an instance without the endpoint, so changes are queued unchecked. */
   noWriteCheck?: boolean;
+  /** Wraps the finished ServiceNow backend, e.g. to put Jira beside it. */
+  wrapBackend?: (servicenow: ServiceNowClient & DownstreamIdentity) => ServiceNowClient & DownstreamIdentity;
 }
 
 /** Where a harness keeps proposals, counters, client request ids and sign-in failure counts. */
@@ -236,6 +238,7 @@ export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> 
     const { checkWrite: _dropped, ...rest } = composeServiceNow(servicenow, servicenow);
     servicenow = rest;
   }
+  if (opts.wrapBackend) servicenow = opts.wrapBackend(servicenow);
   const dir = mkdtempSync(join(tmpdir(), "aag-"));
   const sink = new FileAuditSink(join(dir, "audit.jsonl"));
   const logs: string[] = [];

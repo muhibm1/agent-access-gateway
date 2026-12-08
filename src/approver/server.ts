@@ -408,7 +408,7 @@ export class ApproverHttp {
     if (!s.groups.some((g) => this.deps.rulebook.approverGroups.includes(g))) return { ok: false, reason: "not_an_approver" };
     try {
       const record = await this.sessions.runAs(s, async () => {
-        const as = await this.deps.servicenow.forSubject(s.subject);
+        const as = await this.deps.servicenow.forSubject(s.subject, p.table);
         return this.deps.servicenow.get(as, p.table, p.recordId);
       });
       return { ok: true, record };

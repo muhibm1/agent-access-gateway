@@ -1,0 +1,69 @@
+{
+  "site": "jira-cloud",
+  "project": "KAN",
+  "at": "2026-12-08T07:30:29.725Z",
+  "passed": 11,
+  "total": 12,
+  "results": [
+    {
+      "check": "searches match Jira for the same person",
+      "ok": true,
+      "detail": "2 open issues in KAN through the gateway, 2 from Jira directly"
+    },
+    {
+      "check": "an issue Jira does not show is not shown",
+      "ok": true,
+      "detail": "get KAN-999999 refused"
+    },
+    {
+      "check": "a person with no linked Jira account is refused",
+      "ok": true,
+      "detail": "refused; 0 calls reached Jira"
+    },
+    {
+      "check": "a change the rulebook does not allow is refused",
+      "ok": true,
+      "detail": "verdict deny (R12-create-jira-issue); nothing created"
+    },
+    {
+      "check": "a created issue lands once",
+      "ok": true,
+      "detail": "KAN-6; second request replayed; 1 matching issue(s) in Jira"
+    },
+    {
+      "check": "a comment lands once with its marker",
+      "ok": true,
+      "detail": "1 comment(s) in Jira; 1 correlation marker(s) on the issue"
+    },
+    {
+      "check": "moving to In Progress is allowed",
+      "ok": false,
+      "detail": "gateway refused_by_servicenow; Jira status To Do"
+    },
+    {
+      "check": "Done waits for a different person's approval, then applies once",
+      "ok": true,
+      "detail": "asked pending_approval; status while held To Do; self approval refused; after approval Done; second apply wrote nothing"
+    },
+    {
+      "check": "an issue changed after approval is not overwritten",
+      "ok": true,
+      "detail": "apply refused (record_changed); KAN-7 priority Medium"
+    },
+    {
+      "check": "a read-only agent application cannot comment",
+      "ok": true,
+      "detail": "verdict deny (D04-read-only-agent-apps)"
+    },
+    {
+      "check": "the audit chain verifies",
+      "ok": true,
+      "detail": "28 records"
+    },
+    {
+      "check": "no Jira token in the audit log or logs",
+      "ok": true,
+      "detail": "28 audit records and 29 log lines searched"
+    }
+  ]
+}

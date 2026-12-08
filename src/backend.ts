@@ -1,4 +1,7 @@
 import type { GatewaySettings } from "./config.js";
+import { JiraIdentity, loadJiraAccounts } from "./jira/identity.js";
+import { RestJiraClient } from "./jira/rest.js";
+import { RoutedBackend } from "./jira/router.js";
 import { EncryptedFileLinkStore } from "./identity/linkstore.js";
 import { LinkedAccountProvider } from "./identity/linked-account.js";
 import { TokenExchangeProvider } from "./identity/token-exchange.js";
@@ -7,8 +10,19 @@ import type { DownstreamIdentity, ServiceNowClient } from "./servicenow/client.j
 import { MockServiceNow } from "./servicenow/mock/instance.js";
 import { RestServiceNowClient } from "./servicenow/rest.js";
 
-/** Builds the ServiceNow backend the settings ask for: the mock, or the REST client with the chosen identity source. */
+/**
+ * Builds the backend the settings ask for: ServiceNow (the mock, or the REST client with the chosen identity source),
+ * and, when Jira is turned on, Jira beside it on the `jira_issue` table, each person acting with their own account.
+ */
 export function buildServiceNow(s: GatewaySettings): ServiceNowClient & DownstreamIdentity {
+  const servicenow = buildServiceNowOnly(s);
+  const j = s.jira;
+  if (j?.mode !== "rest") return servicenow;
+  return new RoutedBackend(servicenow, new RestJiraClient({ baseUrl: j.siteUrl, timeoutMs: j.timeoutMs, writeTimeoutMs: j.writeTimeoutMs }), new JiraIdentity(loadJiraAccounts(j.accountsFile)));
+}
+
+/** Builds the ServiceNow side alone. */
+function buildServiceNowOnly(s: GatewaySettings): ServiceNowClient & DownstreamIdentity {
   const sn = s.servicenow;
   if (sn.mode === "mock") return new MockServiceNow();
   const id = sn.identity;

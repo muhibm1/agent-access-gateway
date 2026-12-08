@@ -1,5 +1,6 @@
 import { parseAuditKey } from "./auditkey.js";
 import { loadRulebook } from "./rulebook.js";
+import { loadJiraAccounts } from "./jira/identity.js";
 import { poolSettings } from "./store/db.js";
 import { DEFAULT_RETENTION, type RetentionWindows } from "./store/retention.js";
 import { ConfigError, decodeKey, readSecretFile } from "./secretfile.js";
@@ -37,6 +38,11 @@ export type ServiceNowSettings =
   | { mode: "mock" }
   | { mode: "rest"; instanceUrl: string; timeoutMs: number; writeTimeoutMs: number; historyTable?: string; writeCheckPath?: string; identity: IdentitySettings };
 
+/** Jira Cloud as a second system behind the same rulebook. Off unless JIRA_MODE=rest. */
+export type JiraSettings =
+  | { mode: "off" }
+  | { mode: "rest"; siteUrl: string; accountsFile: string; timeoutMs: number; writeTimeoutMs: number };
+
 /** Everything the gateway needs to start, typed. */
 export interface GatewaySettings {
   issuer: string;
@@ -51,6 +57,8 @@ export interface GatewaySettings {
   /** The audit chain key, read from a file. */
   auditKey: Buffer;
   servicenow: ServiceNowSettings;
+  /** Jira Cloud, when turned on; its calls go through the same rulebook, approvals, limits and audit. */
+  jira?: JiraSettings;
   /** The shared Postgres database. Without it every store is in this process's memory. */
   database?: DatabaseSettings;
   /**
@@ -224,6 +232,20 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewaySetting
     intervalSeconds: r.int("GATEWAY_RETENTION_INTERVAL_SECONDS", 3600, 60, 86_400),
   };
 
+  const jiraMode = r.opt("JIRA_MODE") ?? "off";
+  let jira: JiraSettings = { mode: "off" };
+  if (jiraMode !== "off" && jiraMode !== "rest") r.problems.push("JIRA_MODE must be off or rest.");
+  if (jiraMode === "rest") {
+    const siteUrl = r.https("JIRA_SITE_URL", r.req("JIRA_SITE_URL"));
+    const accountsFile = r.req("JIRA_ACCOUNTS_FILE");
+    const timeoutMs = r.int("JIRA_TIMEOUT_MS", 10_000, 100, 120_000);
+    const writeTimeoutMs = r.int("JIRA_WRITE_TIMEOUT_MS", 15_000, 100, 120_000);
+    if (accountsFile) {
+      try { loadJiraAccounts(accountsFile); } catch (e) { r.problems.push(e instanceof Error ? e.message : "JIRA_ACCOUNTS_FILE cannot be used."); }
+    }
+    jira = { mode: "rest", siteUrl, accountsFile, timeoutMs, writeTimeoutMs };
+  }
+
   const rulebookPath = r.opt("GATEWAY_RULEBOOK_FILE");
   if (rulebookPath) {
     try { loadRulebook(rulebookPath); } catch (e) { r.problems.push(`GATEWAY_RULEBOOK_FILE: the rulebook cannot be used (${rulebookProblem(e)}).`); }
@@ -231,7 +253,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewaySetting
 
   if (r.problems.length) throw new ConfigError(`The gateway cannot start:\n- ${r.problems.join("\n- ")}`);
   return {
-    ...(rulebookPath ? { rulebookPath } : {}), issuer, resource, jwksUrl, allowedApps, ...(publicUrl ? { publicUrl } : {}), port, host, auditFile, auditKey, servicenow, ...(database ? { database } : {}), auditExport, retention };
+    ...(rulebookPath ? { rulebookPath } : {}), issuer, resource, jwksUrl, allowedApps, ...(publicUrl ? { publicUrl } : {}), port, host, auditFile, auditKey, servicenow, jira, ...(database ? { database } : {}), auditExport, retention };
 }
 
 /** Describes why a rulebook file failed to load, by kind only (a rulebook holds no secrets, but its text is not echoed). */

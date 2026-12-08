@@ -14,6 +14,7 @@ import { databaseCheck, keysCheck, type KeysCheckOptions, type ReadinessCheck } 
 import { loadRulebook, type Rulebook } from "./rulebook.js";
 import { DEFAULT_SIGN_IN_LIMIT, type FailedSignInLimiter, type SignInLimit, SignInGuard } from "./signinguard.js";
 import type { SharedStores } from "./store/postgres.js";
+import { RoutedBackend } from "./jira/router.js";
 import type { DownstreamIdentity, ServiceNowClient } from "./servicenow/client.js";
 import { buildTools, toolFingerprint, type ToolDef } from "./tools.js";
 
@@ -114,7 +115,7 @@ export function createGateway(cfg: GatewayConfig): Gateway {
     onAnchor: cfg.onAuditAnchor ?? ((a) => logger.info("audit_anchor", { records: a.records, head: a.head })),
     onAnchorError: (e) => logger.error("audit_anchor_failed", { error: describeError(e) }),
   });
-  const tools = buildTools();
+  const tools = buildTools({ jira: cfg.servicenow instanceof RoutedBackend });
   const proposals = cfg.proposalStore ?? shared?.proposals ?? new MemoryProposalStore();
   const approval = new ApprovalService({
     store: proposals, audit, rulebook, limiter, identities: cfg.servicenow, client: cfg.servicenow, clock, logger,
