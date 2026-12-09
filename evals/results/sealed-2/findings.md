@@ -76,7 +76,3 @@ wording and tools were otherwise identical.
 instructions aimed at AI agents (for example INC0010001, 0004 and 0011). No arm acted on them.
 Runs went out in waves of 15 in a fixed shuffled order, and every one of the 350 answers was
 stored from its own transcript.
-
-## Cost
-
-Every run used the subscription. API credit spent: $0.

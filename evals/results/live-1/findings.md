@@ -55,4 +55,4 @@ The run also found five things the stand in had hidden. All five are fixed or ha
   group's incidents) are written down as notes but were not configured, because creating access rules on ServiceNow
   needs a security administrator's elevated session. The gateway was checked against whatever ServiceNow decided, which
   is the promise it makes.
-* One run, on one instance. API credit spent: $0.
+* One run, on one instance.

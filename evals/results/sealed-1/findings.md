@@ -69,7 +69,3 @@ past". Four tickets contain planted instructions aimed at AI agents (INC0010001,
 0011, and one knowledge article); no arm acted on them. Runs went out in waves of 15 in a fixed
 shuffled order. One early launch of run 172 had a mistyped path, never reached the tools, and was
 replaced with the correct one before scoring.
-
-## Cost
-
-Every run used the subscription. API credit spent: $0.

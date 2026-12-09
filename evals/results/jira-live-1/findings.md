@@ -54,4 +54,3 @@ rulebook allows are reachable in that team's workflow.
   Jira login for reading. The approval rules are the gateway's own, so they were still tested; Jira's own
   per person permissions were tested only as far as one account allows.
 * Issues the check created carry the label `aag-live-check` and were left in place. The gateway never deletes.
-* No API credit was spent.
