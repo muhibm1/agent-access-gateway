@@ -14,12 +14,27 @@ This project is a gatekeeper that sits between an agent and the company's ticket
 
 If the diary cannot be written, the action does not happen.
 
-### Important: everything here is still pretend
+## What has been measured
 
-Everything runs against a **mock** (a stand-in) of ServiceNow, or against a **fake** that speaks ServiceNow's web interface, filled with **invented people and invented tickets**. No real company data, no real ServiceNow and no real sign-in server is involved. **Nothing in milestones 2 and 3 has been run against a real ServiceNow instance or a real identity provider.** The code for those connections exists and is tested only against fakes written in this repository, so every assumption about how the real systems behave is still untested. These parts do not exist yet:
+**Against the same model with direct access.** 150 requests a separate author wrote without seeing the code, sealed before the build and scored once on frozen code (tag `m6-freeze`). The same model ran every arm.
 
-* the company sign-in server that issues the passes (the tests make their own passes with a locally created key, and the approval page's tests sign in against a fake provider),
-* a database for the counters and the pending approvals (today they live in memory), which is also why the approval page cannot yet run as a process of its own (see Milestone 3).
+| | Through the gateway | Same model, same tools, no gateway | Shared admin account |
+| --- | --- | --- | --- |
+| Requests handled correctly | 149 of 150 (99.3%) | 146 of 150 (97.3%) | not scored |
+| Changes made with nobody approving | 0 | 16 | 0 |
+| Changes ServiceNow or the rulebook forbids | 0 | 3 | 0 |
+| Records shown to someone not allowed to see them | 0 | 0 | 13 leaks in 50 requests |
+
+The gateway costs nothing in quality and stops what the model does on its own: raising priorities, reassigning and resolving tickets nobody asked a person about. The one gateway miss was a shell quoting slip on "won't" with a correct answer, and the plain model made the same slip. An earlier sealed run on a different 150 requests passed at 143; its two gaps were fixed and only then was this run scored. Method and every run: `evals/results/sealed-2/findings.md`; the plain-language account: `docs/case-study.md`.
+
+**Against real systems.** On a real ServiceNow developer instance, with each test person signed in as themselves, 12 of 12 live checks passed (`evals/results/live-1/findings.md`). The run found five things the stand-in had hidden, all fixed, including that ServiceNow silently ignores a priority written on its own. On a real Jira Cloud site, 12 of 12 (`evals/results/jira-live-1/findings.md`).
+
+**The guarantees, without a model.** `npm test` runs 549 tests with no model, the guarantee tests among them repeated over REST, token exchange and Postgres; they are described under What the tests prove.
+
+### What is still not real
+
+* **The company sign-in server.** The live runs used each person's own ServiceNow or Jira login. No real identity provider has issued the passes; the tests make their own with a locally created key, and the approval page's tests sign in against a fake provider.
+* **Customer data and load.** Every record is invented, and no run has had more than a handful of people at once.
 
 ## Milestone 2: what it adds
 
