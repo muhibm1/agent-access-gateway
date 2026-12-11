@@ -52,6 +52,7 @@ export async function buildRuntime(settings: GatewaySettings, o: RuntimeOverride
     ...(db ? { shared: sharedStores(db, o.clock ?? { now: () => Date.now() }, logger) } : {}),
     ...(settings.publicUrl ? { publicBaseUrl: settings.publicUrl } : {}),
     ...(settings.rulebookPath ? { rulebookPath: settings.rulebookPath } : {}),
+    ...(settings.memory ? { memory: {} } : {}),
   });
   return { gateway, db };
 }

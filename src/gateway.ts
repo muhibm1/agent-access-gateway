@@ -15,6 +15,8 @@ import { loadRulebook, type Rulebook } from "./rulebook.js";
 import { DEFAULT_SIGN_IN_LIMIT, type FailedSignInLimiter, type SignInLimit, SignInGuard } from "./signinguard.js";
 import type { SharedStores } from "./store/postgres.js";
 import { RoutedBackend } from "./jira/router.js";
+import { type MemoryOptions, MemoryService } from "./memory/service.js";
+import { MemoryNoteStore, PgNoteStore } from "./memory/store.js";
 import type { DownstreamIdentity, ServiceNowClient } from "./servicenow/client.js";
 import { buildTools, toolFingerprint, type ToolDef } from "./tools.js";
 
@@ -57,6 +59,11 @@ export interface GatewayConfig {
   jwksUrl?: string;
   /** How /readyz checks the signing keys. */
   keysCheck?: KeysCheckOptions;
+  /**
+   * Turns on agent memory: notes an agent keeps for its person or their group, each line tied to the records it came
+   * from. Off by default; with it off the tool list is unchanged. The notes live in the shared database when there is one.
+   */
+  memory?: MemoryOptions;
 }
 
 export interface Gateway {
@@ -85,6 +92,8 @@ export interface Gateway {
   readiness: ReadinessCheck[];
   /** The pause switch: in the shared database when there is one, so every process sees it; otherwise this process's. */
   pause: PauseSwitch;
+  /** Agent memory, when it is turned on. */
+  memory: MemoryService | undefined;
   /** Starts the HTTP server and logs the tool-list fingerprint. */
   start(port?: number, host?: string): Promise<{ port: number; url: string }>;
   /** Stops the HTTP server. */
@@ -115,7 +124,12 @@ export function createGateway(cfg: GatewayConfig): Gateway {
     onAnchor: cfg.onAuditAnchor ?? ((a) => logger.info("audit_anchor", { records: a.records, head: a.head })),
     onAnchorError: (e) => logger.error("audit_anchor_failed", { error: describeError(e) }),
   });
-  const tools = buildTools({ jira: cfg.servicenow instanceof RoutedBackend });
+  const tools = buildTools({ jira: cfg.servicenow instanceof RoutedBackend, memory: cfg.memory !== undefined });
+  const memory = cfg.memory ? new MemoryService({
+    store: cfg.memory.store ?? (shared ? new PgNoteStore(shared.db) : new MemoryNoteStore()),
+    client: cfg.servicenow, identities: cfg.servicenow, clock,
+    ...(cfg.memory.poolTtlSeconds !== undefined ? { poolTtlSeconds: cfg.memory.poolTtlSeconds } : {}),
+  }) : undefined;
   const proposals = cfg.proposalStore ?? shared?.proposals ?? new MemoryProposalStore();
   const approval = new ApprovalService({
     store: proposals, audit, rulebook, limiter, identities: cfg.servicenow, client: cfg.servicenow, clock, logger,
@@ -127,6 +141,7 @@ export function createGateway(cfg: GatewayConfig): Gateway {
   const pause = new PauseSwitch(shared?.pause ?? new MemoryPauseStore(), audit, clock);
   const pipeline = new Pipeline({
     tools, rulebook, limiter, idempotency, audit, approval, client: cfg.servicenow, identities: cfg.servicenow, logger, clock, pause,
+    ...(memory ? { memory } : {}),
     ...(cfg.claimLeaseSeconds !== undefined ? { claimLeaseSeconds: cfg.claimLeaseSeconds } : {}),
   });
   const readiness: ReadinessCheck[] = [
@@ -140,7 +155,7 @@ export function createGateway(cfg: GatewayConfig): Gateway {
   });
   const fingerprint = toolFingerprint(tools);
   return {
-    http, pipeline, approval, proposals, audit, auditStore, rulebook, limiter, approverSignInGuard: guardFor("approver"), shared, servicenow: cfg.servicenow, clock, logger, tools, fingerprint, readiness, pause,
+    http, pipeline, approval, proposals, audit, auditStore, rulebook, limiter, approverSignInGuard: guardFor("approver"), shared, servicenow: cfg.servicenow, clock, logger, tools, fingerprint, readiness, pause, memory,
     async start(port = 0, host = "127.0.0.1") {
       logger.info("tool_list_fingerprint", { sha256: fingerprint, tools: tools.map((t) => t.name), rulebook_version: rulebook.version });
       return http.listen(port, host);

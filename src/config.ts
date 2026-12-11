@@ -70,6 +70,8 @@ export interface GatewaySettings {
   rulebookPath?: string;
   /** How long the retention job keeps each kind of shared state, and how often it runs. Used only with a database. */
   retention: RetentionWindows & { intervalSeconds: number };
+  /** Agent memory (GATEWAY_MEMORY=on). Off unless turned on. */
+  memory?: boolean;
 }
 
 /** Where the shared state lives. */
@@ -246,6 +248,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewaySetting
     jira = { mode: "rest", siteUrl, accountsFile, timeoutMs, writeTimeoutMs };
   }
 
+  const memoryMode = r.opt("GATEWAY_MEMORY") ?? "off";
+  if (memoryMode !== "on" && memoryMode !== "off") r.problems.push("GATEWAY_MEMORY must be on or off.");
+
   const rulebookPath = r.opt("GATEWAY_RULEBOOK_FILE");
   if (rulebookPath) {
     try { loadRulebook(rulebookPath); } catch (e) { r.problems.push(`GATEWAY_RULEBOOK_FILE: the rulebook cannot be used (${rulebookProblem(e)}).`); }
@@ -253,7 +258,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewaySetting
 
   if (r.problems.length) throw new ConfigError(`The gateway cannot start:\n- ${r.problems.join("\n- ")}`);
   return {
-    ...(rulebookPath ? { rulebookPath } : {}), issuer, resource, jwksUrl, allowedApps, ...(publicUrl ? { publicUrl } : {}), port, host, auditFile, auditKey, servicenow, jira, ...(database ? { database } : {}), auditExport, retention };
+    ...(rulebookPath ? { rulebookPath } : {}), issuer, resource, jwksUrl, allowedApps, ...(publicUrl ? { publicUrl } : {}), port, host, auditFile, auditKey, servicenow, jira, ...(database ? { database } : {}), auditExport, retention, ...(memoryMode === "on" ? { memory: true } : {}) };
 }
 
 /** Describes why a rulebook file failed to load, by kind only (a rulebook holds no secrets, but its text is not echoed). */
