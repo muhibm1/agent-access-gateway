@@ -112,7 +112,8 @@ export function tokens(text: string): Set<string> {
   low = low.replace(/\b20\d\d-\d\d-\d\d\b/g, " ");
   for (const m of low.matchAll(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?!\d)/g)) out.add(`d${pad(MONTHS[m[1]!]!)}${pad(Number(m[2]))}`);
   for (const m of low.matchAll(/(?<!\d)(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/g)) out.add(`d${pad(MONTHS[m[2]!]!)}${pad(Number(m[1]))}`);
-  for (const m of low.matchAll(/[\w.+-]+@[\w.-]+/g)) out.add(m[0].replace(/\.$/, ""));
+  // Letters and digits of any script, like Python's \w in the rule this was ported from; every trailing dot goes.
+  for (const m of low.matchAll(/[\p{L}\p{N}_.+-]+@[\p{L}\p{N}_.-]+/gu)) out.add(m[0].replace(/\.+$/, ""));
   for (const m of low.matchAll(/\b[a-z][a-z0-9_]{0,19}-\d{1,9}\b/g)) out.add(m[0]);
   for (const m of low.matchAll(/\b[a-z]{2,5}\d{4,}\b/g)) out.add(m[0]);
   for (const m of low.matchAll(/(?<![\w.])\d[\d,]*(?:\.\d+)?/g)) {
