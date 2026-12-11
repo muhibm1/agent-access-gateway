@@ -12,6 +12,8 @@ import type { DownstreamIdentity, ServiceNowClient } from "./servicenow/client.j
 import { type Database, migrate, openDatabase } from "./store/db.js";
 import { sharedStores } from "./store/postgres.js";
 import { scheduleRetention } from "./store/retention.js";
+import { scheduleDeletionSweep, ServiceNowDeletionFeed } from "./memory/deletions.js";
+import { readSecretFile } from "./secretfile.js";
 import { systemClock } from "./clock.js";
 
 /** Things a caller may supply instead of building them from settings; the entry points supply none. */
@@ -64,13 +66,30 @@ function retentionFor(settings: GatewaySettings, rt: Runtime, o: RuntimeOverride
   return scheduleRetention(rt.db, o.clock ?? systemClock, rt.gateway.logger, windows, intervalSeconds);
 }
 
+/**
+ * Starts the memory deletion sweep when a feed is configured: deleted ServiceNow records are wiped from memory, not
+ * only hidden. The credential file is read again at each sweep, so it can be rotated without a restart.
+ */
+function deletionSweepFor(settings: GatewaySettings, rt: Runtime, o: RuntimeOverrides): { stop(): Promise<void> } | undefined {
+  const feed = settings.memoryDeletionFeed;
+  const store = rt.gateway.memory?.store;
+  if (!feed || !store || settings.servicenow.mode !== "rest") return undefined;
+  const source = new ServiceNowDeletionFeed({
+    baseUrl: settings.servicenow.instanceUrl,
+    authorization: async () => readSecretFile(feed.authFile, "GATEWAY_MEMORY_DELETION_FEED_AUTH_FILE"),
+    tables: ["incident", "kb_knowledge", "change_request"],
+  });
+  return scheduleDeletionSweep(source, store, rt.gateway.logger, feed.intervalSeconds, o.clock ?? systemClock);
+}
+
 /** Starts the MCP endpoint only. */
 export async function runMcp(settings: GatewaySettings, o: RuntimeOverrides = {}): Promise<{ url: string; stop(): Promise<void> }> {
   const rt = await buildRuntime(settings, o);
   const { gateway, db } = rt;
   const { url } = await gateway.start(settings.port, settings.host);
   const retention = retentionFor(settings, rt, o);
-  return { url, async stop() { await retention?.stop(); await gateway.stop(); await gateway.shared?.proposals.flush(); await db?.close(); } };
+  const sweep = deletionSweepFor(settings, rt, o);
+  return { url, async stop() { await sweep?.stop(); await retention?.stop(); await gateway.stop(); await gateway.shared?.proposals.flush(); await db?.close(); } };
 }
 
 /**

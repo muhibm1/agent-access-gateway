@@ -8,6 +8,8 @@ import {
   ServiceNowForbiddenError,
   ServiceNowNotFoundError,
   ServiceNowNotKeptError,
+  impactUrgencyFor,
+  SHIPPED_PRIORITY_LOOKUP,
   ServiceNowRateLimitedError,
   ServiceNowUnauthorizedError,
   ServiceNowUnavailableError,
@@ -125,6 +127,38 @@ describe("REST client: the Table API shape", () => {
     expect((e as ServiceNowNotKeptError).status).toBe(422);
     // A work note is never echoed back and a group sent by name comes back as an id: neither counts as not kept.
     await expect(client.update(w.as(alice), "incident", "INC0010002", { work_notes: "Checked.", priority: "4" })).resolves.toBeDefined();
+  });
+
+  it("a priority change is sent as the impact and urgency that give it, keeping the impact where it can", async () => {
+    const w = await world();
+    const before = await w.client.get(w.as(alice), "incident", "INC0010002");
+    const result = await w.client.update(w.as(alice), "incident", "INC0010002", { priority: "2" });
+    const patch = w.fake.requests.find((r) => r.method === "PATCH")!;
+    const body = JSON.parse(patch.body ?? "{}") as Record<string, string>;
+    expect(body.priority).toBeUndefined();
+    expect(Number(body.impact) + Number(body.urgency) - 1).toBe(2);
+    expect(result.record.priority).toBe("2");
+    expect(before.impact).toBe("3");
+    expect(body).toMatchObject({ impact: "2", urgency: "1" });
+  });
+
+  it("works out impact and urgency from the instance's lookup, keeping the impact where it can", () => {
+    for (const current of [undefined, "1", "2", "3", "9"]) {
+      for (const p of ["1", "2", "3", "4"]) {
+        const pair = impactUrgencyFor(p, current)!;
+        expect(SHIPPED_PRIORITY_LOOKUP.find((r) => r.impact === pair.impact && r.urgency === pair.urgency)!.priority).toBe(p);
+      }
+      // The shipped lookup has no row for priority 5, so it cannot be set through impact and urgency.
+      expect(impactUrgencyFor("5", current)).toBeNull();
+    }
+    expect(impactUrgencyFor("3", "1")).toEqual({ impact: "1", urgency: "3" });
+    expect(impactUrgencyFor("3", "3")).toEqual({ impact: "3", urgency: "1" });
+    expect(impactUrgencyFor("4", "3")).toEqual({ impact: "3", urgency: "2" });
+    expect(impactUrgencyFor("1", "3")).toEqual({ impact: "1", urgency: "1" });
+    expect(impactUrgencyFor("0")).toBeNull();
+    // A customised lookup is followed.
+    const custom = [{ impact: "3", urgency: "3", priority: "5" }];
+    expect(impactUrgencyFor("5", "1", custom)).toEqual({ impact: "3", urgency: "3" });
   });
 
   it("a get by sys_id is a GET on the record path, and a get by number is a one-row query", async () => {

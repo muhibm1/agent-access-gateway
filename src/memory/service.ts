@@ -73,6 +73,11 @@ export class MemoryService {
     this.ttlMs = (deps.poolTtlSeconds ?? 7200) * 1000;
   }
 
+  /** Where the notes are kept, for the deletion sweep, which changes them in the same transactions. */
+  get store(): NoteStore {
+    return this.deps.store;
+  }
+
   /** Notes which record fields a person's agent was just shown. Throws MemoryUnavailableError when it cannot. */
   async observe(caller: CallerIdentity, table: string, untrusted: unknown): Promise<void> {
     const rows = rowsIn(untrusted);
