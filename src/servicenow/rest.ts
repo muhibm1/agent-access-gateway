@@ -49,6 +49,33 @@ export class ServiceNowNotKeptError extends ServiceNowError {
  */
 const NOT_ECHOED = new Set(["work_notes", "comments", "assignment_group", "assigned_to", "caller_id", "opened_by", "requested_by", "author"]);
 
+/** One row of ServiceNow's priority lookup (the dl_u_priority table): this impact and urgency give this priority. */
+export interface PriorityRule { impact: string; urgency: string; priority: string }
+
+/**
+ * The priority lookup a new instance ships with, as read from a real one (release Brazil). Note that impact 3 with
+ * urgency 3 gives 4, not 5: no impact and urgency give priority 5, so on such an instance it cannot be set.
+ */
+export const SHIPPED_PRIORITY_LOOKUP: readonly PriorityRule[] = [
+  { impact: "1", urgency: "1", priority: "1" }, { impact: "1", urgency: "2", priority: "2" }, { impact: "1", urgency: "3", priority: "3" },
+  { impact: "2", urgency: "1", priority: "2" }, { impact: "2", urgency: "2", priority: "3" }, { impact: "2", urgency: "3", priority: "4" },
+  { impact: "3", urgency: "1", priority: "3" }, { impact: "3", urgency: "2", priority: "4" }, { impact: "3", urgency: "3", priority: "4" },
+];
+
+/**
+ * The impact and urgency that give an incident this priority under the instance's priority lookup. The current impact
+ * is kept when it can be, so a priority change reads as a change of urgency; otherwise the nearest impact that works is
+ * used, and among equals the lower urgency. Null when no row gives that priority. Whatever the instance then keeps is
+ * still checked after the write.
+ */
+export function impactUrgencyFor(priority: string, currentImpact?: string, lookup: readonly PriorityRule[] = SHIPPED_PRIORITY_LOOKUP): { impact: string; urgency: string } | null {
+  const start = currentImpact && /^[1-3]$/.test(currentImpact) ? Number(currentImpact) : 2;
+  const fits = lookup.filter((r) => r.priority === priority && /^[1-3]$/.test(r.impact) && /^[1-3]$/.test(r.urgency));
+  fits.sort((a, b) => Math.abs(Number(a.impact) - start) - Math.abs(Number(b.impact) - start) || Number(a.impact) - Number(b.impact) || Number(a.urgency) - Number(b.urgency));
+  const best = fits[0];
+  return best ? { impact: best.impact, urgency: best.urgency } : null;
+}
+
 /** No such record, or the person may not see it (HTTP 404). The response body is never echoed. */
 export class ServiceNowNotFoundError extends ServiceNowError {
   constructor() {
@@ -173,6 +200,7 @@ export class RestServiceNowClient implements ServiceNowClient {
   private readonly base: string;
   private readonly doFetch: typeof fetch;
   private readonly clock: Clock;
+  private lookupCache: { at: number; rules: readonly PriorityRule[] } | undefined;
   private readonly timeoutMs: number;
   private readonly writeTimeoutMs: number;
   private readonly defaultRetry: number;
@@ -230,7 +258,8 @@ export class RestServiceNowClient implements ServiceNowClient {
   async update(who: ActingIdentity, table: string, idOrNumber: string, fields: Record<string, string>, opts: WriteOptions = {}): Promise<WriteResult> {
     this.checkTable(table);
     const sysId = SYS_ID.test(idOrNumber) ? idOrNumber : await this.sysIdOf(who, table, idOrNumber);
-    const res = await this.call(who, "PATCH", `/api/now/table/${table}/${sysId}`, this.baseParams(), this.writeBody(fields, opts), true);
+    const sent = await this.asSent(who, table, sysId, fields);
+    const res = await this.call(who, "PATCH", `/api/now/table/${table}/${sysId}`, this.baseParams(), this.writeBody(sent, opts), true);
     const record = toRow((res as { result?: unknown } | undefined)?.result);
     const historySeq = await this.historySeqOf(who, opts.correlationId);
     // A real instance answers 200 even when a business rule quietly replaced a value. Incident priority is the common
@@ -269,11 +298,45 @@ export class RestServiceNowClient implements ServiceNowClient {
     this.checkTable(table);
     for (const f of Object.keys(fields)) if (!FIELD.test(f)) throw new ServiceNowError(400, "Invalid field name");
     const sysId = SYS_ID.test(idOrNumber) ? idOrNumber : await this.sysIdOf(who, table, idOrNumber);
-    const res = await this.call(who, "POST", this.writeCheckPath, new URLSearchParams(), JSON.stringify({ table, sys_id: sysId, fields }), false);
+    const sent = await this.asSent(who, table, sysId, fields);
+    const res = await this.call(who, "POST", this.writeCheckPath, new URLSearchParams(), JSON.stringify({ table, sys_id: sysId, fields: sent }), false);
     const allowed = (res as { result?: { allowed?: unknown } } | undefined)?.result?.allowed;
     if (allowed === true) return "allowed";
     if (allowed === false) throw new ServiceNowForbiddenError();
     throw new ServiceNowUnavailableError("ServiceNow sent a write check reply this client cannot read", false);
+  }
+
+  /**
+   * The fields as they are sent to the instance. ServiceNow works an incident's priority out from its impact and
+   * urgency and ignores a priority written directly, so a priority change is sent as the impact and urgency that give
+   * it, read against the record's current values (see impactUrgencyFor). The value kept is still checked afterwards.
+   */
+  private async asSent(who: ActingIdentity, table: string, sysId: string, fields: Record<string, string>): Promise<Record<string, string>> {
+    if (table !== "incident" || fields.priority === undefined || fields.impact !== undefined || fields.urgency !== undefined) return fields;
+    const current = await this.get(who, table, sysId);
+    const pair = impactUrgencyFor(fields.priority, current.impact, await this.priorityLookup(who));
+    if (!pair) return fields;
+    const { priority: _priority, ...rest } = fields;
+    return { ...rest, impact: pair.impact, urgency: pair.urgency };
+  }
+
+  /**
+   * The instance's priority lookup, read as the person and kept for an hour. A person who may not read it, or a lookup
+   * that cannot be read, gets the shipped one; the check after the write catches an instance that differs.
+   */
+  private async priorityLookup(who: ActingIdentity): Promise<readonly PriorityRule[]> {
+    const now = this.clock.now();
+    if (this.lookupCache && now - this.lookupCache.at < 3_600_000) return this.lookupCache.rules;
+    let rules: readonly PriorityRule[] = SHIPPED_PRIORITY_LOOKUP;
+    try {
+      const rows = await this.list(who, "dl_u_priority", "active=true", 50, undefined, ["impact", "urgency", "priority"]);
+      const read = rows.flatMap((r) => (r.impact && r.urgency && r.priority ? [{ impact: r.impact, urgency: r.urgency, priority: r.priority }] : []));
+      if (read.length) rules = read;
+    } catch (e) {
+      if (!(e instanceof ServiceNowError)) throw e;
+    }
+    this.lookupCache = { at: now, rules };
+    return rules;
   }
 
   private checkTable(table: string): void {

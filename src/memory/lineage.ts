@@ -73,6 +73,8 @@ export interface MemoryState {
   pools: Record<string, Pool>;
   blocked: { names: string[]; surnames: string[]; emails: string[]; phones: string[] };
   certificates: Certificate[];
+  /** Where the deletion feed was last read up to (the feed's own time stamp), so each deletion is applied once. */
+  deletionCursor?: string;
 }
 
 /** Thrown when a memory request cannot be carried out; the message goes back to the agent. */
@@ -393,6 +395,31 @@ export function erase(s: MemoryState, ids: Identifiers, now: number): Certificat
   s.certificates.push(cert);
   collect(s);
   return cert;
+}
+
+/**
+ * A record was deleted in the system of record: every copy of its fields the gateway holds is killed and blanked, every
+ * line left without a live source goes, and what an agent was shown of it is dropped. Lines whose words other records
+ * still support stay. Returns how many field copies were wiped and how many lines went.
+ */
+export function forgetRecord(s: MemoryState, table: string, record: string): { sourcesWiped: number; linesRemoved: number } {
+  const doomed = Object.entries(s.sources).filter(([, src]) => src.table === table && src.record === record).map(([sid]) => sid);
+  if (doomed.length === 0) return { sourcesWiped: 0, linesRemoved: 0 };
+  for (const sid of doomed) { s.sources[sid]!.alive = false; s.sources[sid]!.text = ""; }
+  const { removed } = purge(s);
+  // Lines that survive (other records hold their words) drop their links to the deleted record, so nothing at rest
+  // names it any more and the wiped copies can be forgotten.
+  const gone = new Set(doomed);
+  const unlink = (lin: Lin) => {
+    for (const t of Object.keys(lin)) { lin[t] = lin[t]!.filter((sid) => !gone.has(sid)); if (!lin[t]!.length) delete lin[t]; }
+  };
+  for (const note of Object.values(s.notes)) { unlink(note.nameLin); for (const l of note.lines) unlink(l.lin); }
+  for (const pool of Object.values(s.pools)) {
+    pool.sids = pool.sids.filter((sid) => !gone.has(sid));
+    unlink(pool.sup);
+  }
+  collect(s);
+  return { sourcesWiped: doomed.length, linesRemoved: removed };
 }
 
 /** Forgets sources nothing refers to any more, so the gateway does not keep copies of records it no longer needs. */

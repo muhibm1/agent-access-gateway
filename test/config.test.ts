@@ -61,6 +61,18 @@ describe("configuration loader", () => {
     expect(loadConfig(mockEnv(s, { PORT: "9000", HOST: "0.0.0.0", GATEWAY_AUDIT_FILE: "/var/log/a.jsonl", GATEWAY_PUBLIC_URL: "https://gw.example.test" }))).toMatchObject({ port: 9000, host: "0.0.0.0", auditFile: "/var/log/a.jsonl", publicUrl: "https://gw.example.test" });
   });
 
+  it("turns on the memory deletion feed only with memory on, the REST client and a private credential file", () => {
+    const s = secrets({ ...GOOD, "feed.auth": ["Bearer deletion-reader-token-do-not-print\n", 0o600], "open.auth": ["Bearer x", 0o644] });
+    const feed = { GATEWAY_MEMORY: "on", GATEWAY_MEMORY_DELETION_FEED_AUTH_FILE: s.path("feed.auth") };
+    expect(loadConfig(restEnv(s, "token-exchange", { ...feed, GATEWAY_MEMORY_DELETION_SWEEP_SECONDS: "120" })).memoryDeletionFeed).toEqual({ authFile: s.path("feed.auth"), intervalSeconds: 120 });
+    expect(loadConfig(restEnv(s, "token-exchange", { GATEWAY_MEMORY: "on" })).memoryDeletionFeed).toBeUndefined();
+    expect(refusal(restEnv(s, "token-exchange", { GATEWAY_MEMORY_DELETION_FEED_AUTH_FILE: s.path("feed.auth") })).message).toContain("needs GATEWAY_MEMORY=on");
+    expect(refusal(mockEnv(s, feed)).message).toContain("needs SERVICENOW_MODE=rest");
+    const open = refusal(restEnv(s, "token-exchange", { GATEWAY_MEMORY: "on", GATEWAY_MEMORY_DELETION_FEED_AUTH_FILE: s.path("open.auth") }));
+    expect(open.message).toContain("accessible to other users");
+    expect(open.message).not.toContain("deletion-reader-token");
+  });
+
   it("reports every missing setting at once", () => {
     const e = refusal({});
     for (const name of ["GATEWAY_ISSUER", "GATEWAY_RESOURCE", "GATEWAY_JWKS_URL", "GATEWAY_ALLOWED_APPS", "GATEWAY_AUDIT_KEY_FILE"]) expect(e.message).toContain(name);

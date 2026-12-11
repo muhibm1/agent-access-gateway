@@ -1,0 +1,54 @@
+{
+  "instance": "dev506844.service-now.com",
+  "at": "2026-12-11T04:57:16.997Z",
+  "run": "2ba0d1",
+  "passed": 9,
+  "total": 9,
+  "results": [
+    {
+      "check": "a priority written directly is ignored by ServiceNow (the old behaviour)",
+      "ok": true,
+      "detail": "PATCH priority=2 answered 200; ServiceNow kept priority 4 (impact 3, urgency 3)"
+    },
+    {
+      "check": "a priority change through the gateway is kept",
+      "ok": true,
+      "detail": "priority 2: done, instance holds 2 (impact 2, urgency 1); priority 3: done, instance holds 3 (impact 2, urgency 2); priority 4: done, instance holds 4 (impact 2, urgency 3)"
+    },
+    {
+      "check": "an agent keeps a note with a line from each incident",
+      "ok": true,
+      "detail": "remember allow, recall shows 2 lines"
+    },
+    {
+      "check": "after the deletion, recall hides the line at once",
+      "ok": true,
+      "detail": "DELETE answered 204; recall shows [\"Lobby kiosk screen dims every day at noon\"]"
+    },
+    {
+      "check": "before the sweep, the deleted incident's words are still at rest (the gap)",
+      "ok": true,
+      "detail": "store holds \"48213\": true, holds the deleted sys_id: true"
+    },
+    {
+      "check": "after the sweep, nothing of the deleted incident is left at rest",
+      "ok": true,
+      "detail": "feed read 4 deletions, applied 1, wiped 11 field copies, removed 1 line; \"48213\" at rest: false, sys_id at rest: false"
+    },
+    {
+      "check": "the line resting on the other incident stays",
+      "ok": true,
+      "detail": "recall shows [\"Lobby kiosk screen dims every day at noon\"]"
+    },
+    {
+      "check": "a second sweep changes nothing",
+      "ok": true,
+      "detail": "read 1 (the cursor is inclusive), applied 0"
+    },
+    {
+      "check": "the audit chain verifies and holds no token or password",
+      "ok": true,
+      "detail": "18 records, chain intact"
+    }
+  ]
+}
