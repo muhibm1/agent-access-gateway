@@ -233,6 +233,14 @@ export class MockServiceNow implements ServiceNowClient, DownstreamIdentity {
     Object.assign(r, fields, { sys_mod_count: String(Number(r.sys_mod_count ?? "0") + 1) });
   }
 
+  /** Test helper: deletes a record behind the access rules, as an administrator might. */
+  rawDelete(table: string, number: string): void {
+    const rows = this.tables[table];
+    const at = rows?.findIndex((x) => x.number === number) ?? -1;
+    if (!rows || at < 0) throw new Error(`No ${table} ${number}`);
+    rows.splice(at, 1);
+  }
+
   private afterWrite(p: Person, row: Row): Row {
     const visible = this.canReadIncident(p, row);
     return visible ? this.maskIncident(p, row) : { sys_id: row.sys_id ?? "", number: row.number ?? "" };

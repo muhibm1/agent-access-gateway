@@ -27,7 +27,10 @@ export type Action =
   | "delete"
   | "user_admin"
   | "bulk_update"
-  | "whoami";
+  | "whoami"
+  | "remember"
+  | "recall"
+  | "erase_person";
 
 export type TableName = "incident" | "kb_knowledge" | "change_request" | "sys_user" | "sys_user_group" | "sys_user_grmember" | "sys_user_has_role" | "sys_audit";
 

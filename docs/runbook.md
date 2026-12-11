@@ -50,7 +50,7 @@ Needs: Docker with Compose v2, `openssl`, `python3`; for Kubernetes also `kind` 
    Expect: `Container aag-migrate-1 Exited`, then every other service `Healthy` (about 60 to 90 seconds; Keycloak
    is the slow one). The migration step's own output:
    `docker compose -f deploy/compose/docker-compose.yml logs migrate` shows
-   `{"applied_now":[1,2,3],"recorded":["001_shared_state.sql","002_audit_leases_logins.sql","003_pause_switch.sql"]}`
+   `{"applied_now":[1,2,3,4],"recorded":["001_shared_state.sql","002_audit_leases_logins.sql","003_pause_switch.sql","004_agent_memory.sql"]}`
    on a new database.
 
 Settings the gateway checks at start, and refuses to start without (all in `deploy/compose/docker-compose.yml` and

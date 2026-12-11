@@ -154,7 +154,7 @@ A keyed chain stops someone without the key from editing, re-linking or extendin
 * **Idempotent writes**: `create_incident` and `add_work_note` accept an optional `client_request_id`. A repeat with the same id from the same person and the same content returns the first result and writes nothing; the same id with different content is refused.
 * **Approvers**: the approver must hold an approver group, be a different person, and be able to read the record (checked as the approver).
 
-### The rulebook today (`rulebook/default.json`, version 2026-12-08.1)
+### The rulebook today (`rulebook/default.json`, version 2026-12-11.1)
 
 * Reading incidents you own or your team owns, reading a single record, reading a change request, and searching knowledge articles: allowed.
 * Company-wide search: allowed, with the reply trimmed to a listed set of fields.
@@ -162,11 +162,12 @@ A keyed chain stops someone without the key from editing, re-linking or extendin
 * Resolving an incident, reassigning it, and raising priority to critical (in any spelling): need approval.
 * Deleting, changing users or roles, and bulk updates: refused. Anything unlisted: refused.
 * A read-only agent application (`agent-readonly`) is refused every change, which shows that a deny beats a grant.
+* Agent memory, when turned on (rules R18 and R19): keeping and reading notes for yourself or a group you belong to is allowed; erasing a person from memory is allowed only for the `privacy-office` group; a read-only agent application may read notes but not write them.
 * Jira, when turned on (rules R11 to R17): reading and searching issues, creating a Task or Bug, commenting, editing the summary and moving an issue to To Do or In Progress are allowed and counted; moving an issue to Done and raising it to Highest need approval; creating a Highest issue is refused.
 
 ### The tools an agent sees
 
-`search_incidents`, `get_incident`, `list_my_incidents`, `search_knowledge`, `get_change_request`, `create_incident`, `add_work_note`, `update_incident`, `resolve_incident` and `whoami`. The list is fixed. There is no approve tool, no delete tool and no user administration. A SHA-256 fingerprint of the tool list is logged at start so a changed list is noticed. The person is always taken from the verified token, never from a tool argument. Record text in replies is wrapped in a marked untrusted-data envelope, and nothing is cached between people (each request builds its own server).
+`search_incidents`, `get_incident`, `list_my_incidents`, `search_knowledge`, `get_change_request`, `create_incident`, `add_work_note`, `update_incident`, `resolve_incident` and `whoami`, plus the Jira tools when Jira is on and the memory tools when memory is on. The list is fixed at start. There is no approve tool, no delete tool and no user administration. A SHA-256 fingerprint of the tool list is logged at start so a changed list is noticed. The person is always taken from the verified token, never from a tool argument. Record text in replies is wrapped in a marked untrusted-data envelope, and nothing is cached between people (each request builds its own server).
 
 ### The mock ServiceNow
 
@@ -211,6 +212,44 @@ The same gateway can front Jira Cloud. With `JIRA_MODE=rest`, six more tools app
 * **Code and tests.** `src/jira/` holds the client, the identity source and the router that sends the `jira_issue` table to Jira and every other table to ServiceNow. `test/jira.test.ts` runs the gateway against an in-memory Jira (`test/fakes/jira-http.ts`) with its own permission model. `scripts/jira-live-check.ts` runs twelve checks against a real Jira site (`JIRA_SITE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`), or against the fake with `--fake`.
 
 Settings: `JIRA_MODE` (`off` by default, or `rest`), `JIRA_SITE_URL` (https), `JIRA_ACCOUNTS_FILE`, optionally `JIRA_TIMEOUT_MS` and `JIRA_WRITE_TIMEOUT_MS`.
+
+## Agent memory that follows the records (`GATEWAY_MEMORY=on`)
+
+An agent that helps the same person every day wants to remember things: a handover note for the team, what a caller already tried, who is away this week. The usual way is a notes box of its own. That quietly breaks the whole point of this gateway. The agent reads a confidential HR ticket for the one person allowed to see it, writes a line about it into the team's notes, and from then on the note shows that line to everyone, with no access check in sight. Deleting the ticket changes nothing. Neither does taking someone's access away.
+
+Memory here is not a notes box. Every line of every note stays tied to the record fields its words came from, and the gateway reads those records again, as the person asking, each time a note is read.
+
+**What that gives you, in plain words.** Delete a record and the lines built on it are gone. Make a record confidential and the lines built on it stop appearing for anyone who cannot read it now, and appear again for those who can. Change a value and the line that stated the old value goes while the rest of the note stays. Erase a person and nothing about them is left, and nothing can put them back. None of this asks a model to decide anything; the notes are not checked by a model, they are checked against the system of record.
+
+With `GATEWAY_MEMORY` unset the feature does not exist: no tools, no table, the same tool-list fingerprint as before.
+
+### How a line stays tied to its records
+
+* **Sources.** Every record field an agent is shown becomes a source, keyed by table, record, field and a hash of the value. A record read for one person is not shown to another: a source is only ever offered to the person's own agent that was shown it.
+* **Linking.** When a note line is saved, each of its meaningful words (a date, a number of three digits or more, an email address, a record id, or a word of four letters or more that is not a common one) is linked to every source that agent was recently shown that holds the same word. Common words such as "still" or "update" never tie a line to a record, so a deletion cannot take an unrelated line with it.
+* **Reading.** A line is shown only if, for every linked word, at least one record behind it can still be read by the reader. The gateway asks ServiceNow or Jira, as that person, on every recall. A record that answers 404 or 403 counts as unreadable; any other failure refuses the call rather than guessing.
+* **Changes.** If a field now holds a different value, memory brings itself up to date first: a line that states a value the change removed is removed, the line's other words are linked to the new version, and the old version stays on record as dead, so the removed value cannot be written back.
+* **Audience.** A note belongs to one person or to one group the writer belongs to. A word that no record supports (the agent's own wording) is kept under that audience.
+
+### The five tools, and who may call them
+
+`remember`, `recall`, `revise_note` and `forget_note` on the `gateway_memory` table under rules R18 and R19 of the shipped rulebook, with the same pass check, limits, pause switch and audit chain as every other call. A read-only agent application may recall but not remember.
+
+`erase_person` is for the privacy office: the rule allows it only for the `privacy-office` group. It kills and blanks every source that names the person, removes every line left without support, scans what remains in code, blocks their name, email address and phone number from being written again (kept as salted hashes, never as text) and returns a certificate with counts and no personal data. A later read of their record does not undo the block, and a surname is blocked only together with a first name, so a colleague who shares a surname is unaffected.
+
+### What it is tested against
+
+`test/memory.test.ts` runs the whole gateway and checks: a line from a confidential incident shows for a group member who can read it and not for one who cannot; restricting a record hides the line and restoring access shows it again; deleting a record hides what rests on it and only that; a change removes the line stating the old value, keeps the rest, and the old value cannot be written back even once the record holds it again; a field hidden from contractors hides its line for them alone; a line copied into another note keeps its sources hours later; revising a group note keeps the lines the reviser cannot see; erasure leaves nothing and blocks what it should; and the gateway fails closed when the notes or the system of record cannot be reached.
+
+### Where it lives, and its limits
+
+`src/memory/lineage.ts` is the rule, with no gateway in it; `src/memory/service.ts` is the gateway's side; `src/memory/store.ts` keeps the notes in this process or, with `GATEWAY_DATABASE_URL`, in one `gateway_memory` row (migration `004`) that each change locks for its transaction.
+
+* **Deleted records are hidden, not purged.** A deleted record's text stays in the notes table until something refers to it again or an erasure wipes it; nobody can read it through a note, because reading one re-reads the record. A physical purge on deletion needs a feed of deletions from the system of record, which is not built.
+* **One row, one lock.** The shared store suits a team's deployment. A much larger one would split the memory per team; nothing here does that yet.
+* **Recall re-reads records.** A note resting on many records costs one read each. There is no caching between calls, deliberately: a cache is where stale access lives.
+* **Linking is by word, not by meaning.** A line that describes a record without repeating any of its words is tied to nothing and stays until it is revised away. A line that repeats a word by coincidence is tied to that record too, which is why common words are excluded and why collateral removal is measured rather than assumed.
+* **What an agent was shown expires.** Two hours by default (`memory.poolTtlSeconds`), so an agent cannot link a new line to a record read long ago. A line already written keeps its links for good.
 
 ## For auditors and buyers
 

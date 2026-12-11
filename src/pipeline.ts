@@ -7,6 +7,8 @@ import type { RequestLimiter } from "./limits.js";
 import { describeError, type Logger } from "./log.js";
 import type { Rulebook } from "./rulebook.js";
 import type { PauseSwitch } from "./pause.js";
+import { MemoryRefused } from "./memory/lineage.js";
+import { MEMORY_TABLE, type MemoryService, MemoryUnavailableError } from "./memory/service.js";
 import { CredentialNeededError, type DownstreamIdentity, type ServiceNowClient, ServiceNowError, type WriteResult } from "./servicenow/client.js";
 import { ServiceNowUnavailableError } from "./servicenow/rest.js";
 import { type Plan, type ToolDef, SCOPE_READ, SCOPE_WRITE } from "./tools.js";
@@ -37,6 +39,8 @@ export interface PipelineDeps {
   claimLeaseSeconds?: number;
   /** The pause switch, read at the start of every call. Without it the gateway is never paused. */
   pause?: PauseSwitch;
+  /** Agent memory. When set, every record shown to an agent is noted, so the notes it keeps stay tied to their records. */
+  memory?: MemoryService;
 }
 
 const GENERIC_STATUS_MESSAGE: Record<number, string> = {
@@ -303,9 +307,20 @@ export class Pipeline {
         // The request id travels with the write, so the downstream history row can be matched to the intent record.
         const w = plan.write === "create" ? await d.client.create(who, plan.table, plan.changes ?? {}, { correlationId: requestId }) : await d.client.update(who, plan.table, plan.recordId ?? "", plan.changes ?? {}, { correlationId: requestId });
         result = { ...result, recordId: w.record.sys_id ?? recordId, downstreamStatus: 200, writeSeq: w.historySeq, detail: "written" };
-        outcome = { ok: true, meta: { verdict: "allow", rule: decision.ruleId, status: "done", number: w.record.number ?? null }, untrusted: { record: w.record } };
+        // With memory on, a record the agent is shown must be noted first. The write has landed either way, so if it
+        // cannot be noted the result says done and leaves the record text out.
+        let shown = true;
+        if (d.memory) {
+          try { await d.memory.observe(caller, plan.table, { record: w.record }); } catch (e) {
+            shown = false;
+            d.logger.error("memory_observe_failed", { requestId, error: describeError(e) });
+          }
+        }
+        outcome = { ok: true, meta: { verdict: "allow", rule: decision.ruleId, status: "done", number: w.record.number ?? null }, ...(shown ? { untrusted: { record: w.record } } : {}) };
       } else {
-        const r = await tool.run!({ client: d.client, who, caller, rulebook: d.rulebook }, args, plan, decision as RuleDecision);
+        const r = await tool.run!({ client: d.client, who, caller, rulebook: d.rulebook, ...(d.memory ? { memory: d.memory } : {}) }, args, plan, decision as RuleDecision);
+        // With memory on, what the agent is about to be shown is noted first; if it cannot be, nothing is shown.
+        if (d.memory && r.untrusted !== undefined && plan.table !== MEMORY_TABLE) await d.memory.observe(caller, plan.table, r.untrusted);
         result = { ...result, downstreamStatus: 200, detail: "read" };
         outcome = { ok: true, meta: { verdict: "allow", rule: decision.ruleId, ...r.meta }, ...(r.untrusted !== undefined ? { untrusted: r.untrusted } : {}) };
       }
@@ -319,6 +334,13 @@ export class Pipeline {
         // The write was sent and no answer came back, so it may have landed. Say so, and never call it nothing.
         result = { ...result, downstreamStatus: 504, detail: "downstream.outcome_unknown" };
         outcome = { ok: false, meta: { verdict: decision.verdict, rule: decision.ruleId, status: "outcome_unknown", correlation_id: requestId, message: "The system did not confirm the change, so it may have been made. Retry with the same client_request_id: the gateway checks for it before writing again." } };
+      } else if (e instanceof MemoryRefused) {
+        result = { ...result, downstreamStatus: 200, detail: "memory.refused" };
+        outcome = { ok: false, meta: { verdict: decision.verdict, rule: decision.ruleId, status: "refused", message: e.message } };
+      } else if (e instanceof MemoryUnavailableError) {
+        d.logger.error("memory_observe_failed", { requestId, error: describeError(e) });
+        result = { ...result, downstreamStatus: 503, detail: "memory.unavailable" };
+        outcome = { ok: false, meta: { verdict: decision.verdict, rule: decision.ruleId, status: "failed", message: "The gateway could not keep track of what this read would show, so nothing is shown. Try again shortly." } };
       } else if (e instanceof ServiceNowError) {
         result = { ...result, downstreamStatus: e.status, detail: refusedBeforeQueue ? "precheck.refused" : "downstream.error" };
         const message = GENERIC_STATUS_MESSAGE[e.status] ?? "ServiceNow could not do that.";
