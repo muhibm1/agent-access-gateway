@@ -77,6 +77,8 @@ export interface GatewaySettings {
    * sys_audit_delete, and how often to sweep. Only with memory on and the REST ServiceNow client.
    */
   memoryDeletionFeed?: { authFile: string; intervalSeconds: number };
+  /** Preloaded knowledge (GATEWAY_KNOWLEDGE_PRELOAD=on). Off unless turned on. */
+  knowledge?: { maxTokens: number; stableSeconds: number; refreshSeconds: number };
 }
 
 /** Where the shared state lives. */
@@ -264,6 +266,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewaySetting
     try { readSecretFile(feedAuthFile, "GATEWAY_MEMORY_DELETION_FEED_AUTH_FILE"); } catch (e) { r.problems.push(e instanceof Error ? e.message : "GATEWAY_MEMORY_DELETION_FEED_AUTH_FILE cannot be used."); }
   }
 
+  const preloadMode = r.opt("GATEWAY_KNOWLEDGE_PRELOAD") ?? "off";
+  if (preloadMode !== "on" && preloadMode !== "off") r.problems.push("GATEWAY_KNOWLEDGE_PRELOAD must be on or off.");
+  const knowledge = {
+    maxTokens: r.int("GATEWAY_KNOWLEDGE_PRELOAD_MAX_TOKENS", 30_000, 1_000, 500_000),
+    stableSeconds: r.int("GATEWAY_KNOWLEDGE_PRELOAD_STABLE_SECONDS", 3600, 0, 30 * 86_400),
+    refreshSeconds: r.int("GATEWAY_KNOWLEDGE_PRELOAD_REFRESH_SECONDS", 900, 60, 86_400),
+  };
+
   const rulebookPath = r.opt("GATEWAY_RULEBOOK_FILE");
   if (rulebookPath) {
     try { loadRulebook(rulebookPath); } catch (e) { r.problems.push(`GATEWAY_RULEBOOK_FILE: the rulebook cannot be used (${rulebookProblem(e)}).`); }
@@ -271,7 +281,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewaySetting
 
   if (r.problems.length) throw new ConfigError(`The gateway cannot start:\n- ${r.problems.join("\n- ")}`);
   return {
-    ...(rulebookPath ? { rulebookPath } : {}), issuer, resource, jwksUrl, allowedApps, ...(publicUrl ? { publicUrl } : {}), port, host, auditFile, auditKey, servicenow, jira, ...(database ? { database } : {}), auditExport, retention, ...(memoryMode === "on" ? { memory: true } : {}), ...(feedAuthFile ? { memoryDeletionFeed: { authFile: feedAuthFile, intervalSeconds: sweepSeconds } } : {}) };
+    ...(rulebookPath ? { rulebookPath } : {}), issuer, resource, jwksUrl, allowedApps, ...(publicUrl ? { publicUrl } : {}), port, host, auditFile, auditKey, servicenow, jira, ...(database ? { database } : {}), auditExport, retention, ...(memoryMode === "on" ? { memory: true } : {}), ...(feedAuthFile ? { memoryDeletionFeed: { authFile: feedAuthFile, intervalSeconds: sweepSeconds } } : {}), ...(preloadMode === "on" ? { knowledge } : {}) };
 }
 
 /** Describes why a rulebook file failed to load, by kind only (a rulebook holds no secrets, but its text is not echoed). */

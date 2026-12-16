@@ -8,6 +8,7 @@ import { describeError, type Logger } from "./log.js";
 import type { Rulebook } from "./rulebook.js";
 import type { PauseSwitch } from "./pause.js";
 import { MemoryRefused } from "./memory/lineage.js";
+import type { KnowledgePacks } from "./knowledge/pack.js";
 import { MEMORY_TABLE, type MemoryService, MemoryUnavailableError } from "./memory/service.js";
 import { CredentialNeededError, type DownstreamIdentity, type ServiceNowClient, ServiceNowError, type WriteResult } from "./servicenow/client.js";
 import { ServiceNowUnavailableError } from "./servicenow/rest.js";
@@ -20,6 +21,8 @@ export interface ToolOutcome {
   ok: boolean;
   meta: Record<string, unknown>;
   untrusted?: unknown;
+  /** A fixed envelope marker, set only for a preloaded knowledge pack so the same pack wraps to the same bytes. */
+  marker?: string;
 }
 
 export interface PipelineDeps {
@@ -41,6 +44,8 @@ export interface PipelineDeps {
   pause?: PauseSwitch;
   /** Agent memory. When set, every record shown to an agent is noted, so the notes it keeps stay tied to their records. */
   memory?: MemoryService;
+  /** Preloaded knowledge packs, when turned on. */
+  knowledge?: KnowledgePacks;
 }
 
 const GENERIC_STATUS_MESSAGE: Record<number, string> = {
@@ -318,11 +323,11 @@ export class Pipeline {
         }
         outcome = { ok: true, meta: { verdict: "allow", rule: decision.ruleId, status: "done", number: w.record.number ?? null }, ...(shown ? { untrusted: { record: w.record } } : {}) };
       } else {
-        const r = await tool.run!({ client: d.client, who, caller, rulebook: d.rulebook, ...(d.memory ? { memory: d.memory } : {}) }, args, plan, decision as RuleDecision);
+        const r = await tool.run!({ client: d.client, who, caller, rulebook: d.rulebook, ...(d.memory ? { memory: d.memory } : {}), ...(d.knowledge ? { knowledge: d.knowledge } : {}) }, args, plan, decision as RuleDecision);
         // With memory on, what the agent is about to be shown is noted first; if it cannot be, nothing is shown.
         if (d.memory && r.untrusted !== undefined && plan.table !== MEMORY_TABLE) await d.memory.observe(caller, plan.table, r.untrusted);
         result = { ...result, downstreamStatus: 200, detail: "read" };
-        outcome = { ok: true, meta: { verdict: "allow", rule: decision.ruleId, ...r.meta }, ...(r.untrusted !== undefined ? { untrusted: r.untrusted } : {}) };
+        outcome = { ok: true, meta: { verdict: "allow", rule: decision.ruleId, ...r.meta }, ...(r.untrusted !== undefined ? { untrusted: r.untrusted } : {}), ...(r.marker ? { marker: r.marker } : {}) };
       }
     } catch (e) {
       if (e instanceof CredentialNeededError && e.reason === "identity_provider_unavailable") {

@@ -73,6 +73,14 @@ describe("configuration loader", () => {
     expect(open.message).not.toContain("deletion-reader-token");
   });
 
+  it("turns on preloaded knowledge only when asked, with its limits", () => {
+    const s = secrets(GOOD);
+    expect(loadConfig(mockEnv(s)).knowledge).toBeUndefined();
+    expect(loadConfig(mockEnv(s, { GATEWAY_KNOWLEDGE_PRELOAD: "on" })).knowledge).toEqual({ maxTokens: 30_000, stableSeconds: 3600, refreshSeconds: 900 });
+    expect(loadConfig(mockEnv(s, { GATEWAY_KNOWLEDGE_PRELOAD: "on", GATEWAY_KNOWLEDGE_PRELOAD_MAX_TOKENS: "8000", GATEWAY_KNOWLEDGE_PRELOAD_STABLE_SECONDS: "0" })).knowledge).toMatchObject({ maxTokens: 8000, stableSeconds: 0 });
+    expect(refusal(mockEnv(s, { GATEWAY_KNOWLEDGE_PRELOAD: "yes" })).message).toContain("GATEWAY_KNOWLEDGE_PRELOAD must be on or off");
+  });
+
   it("reports every missing setting at once", () => {
     const e = refusal({});
     for (const name of ["GATEWAY_ISSUER", "GATEWAY_RESOURCE", "GATEWAY_JWKS_URL", "GATEWAY_ALLOWED_APPS", "GATEWAY_AUDIT_KEY_FILE"]) expect(e.message).toContain(name);
