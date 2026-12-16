@@ -8,7 +8,7 @@ import type { CallerIdentity } from "./types.js";
 /** Turns a pipeline outcome into an MCP tool reply: gateway facts first, record text only inside the untrusted envelope. */
 export function formatOutcome(out: ToolOutcome): { content: Array<{ type: "text"; text: string }>; isError: boolean } {
   const content: Array<{ type: "text"; text: string }> = [{ type: "text", text: JSON.stringify({ ok: out.ok, ...out.meta }) }];
-  if (out.untrusted !== undefined) content.push({ type: "text", text: wrapUntrusted(out.untrusted) });
+  if (out.untrusted !== undefined) content.push({ type: "text", text: wrapUntrusted(out.untrusted, out.marker) });
   return { content, isError: !out.ok };
 }
 

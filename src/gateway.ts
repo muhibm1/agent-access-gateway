@@ -16,6 +16,7 @@ import { DEFAULT_SIGN_IN_LIMIT, type FailedSignInLimiter, type SignInLimit, Sign
 import type { SharedStores } from "./store/postgres.js";
 import { RoutedBackend } from "./jira/router.js";
 import { type MemoryOptions, MemoryService } from "./memory/service.js";
+import { KnowledgePacks, type KnowledgePackSettings } from "./knowledge/pack.js";
 import { MemoryNoteStore, PgNoteStore } from "./memory/store.js";
 import type { DownstreamIdentity, ServiceNowClient } from "./servicenow/client.js";
 import { buildTools, toolFingerprint, type ToolDef } from "./tools.js";
@@ -64,6 +65,11 @@ export interface GatewayConfig {
    * from. Off by default; with it off the tool list is unchanged. The notes live in the shared database when there is one.
    */
   memory?: MemoryOptions;
+  /**
+   * Turns on preloaded knowledge: a load_knowledge_pack tool that hands an agent every published, settled article the
+   * person may read in one block it can keep, instead of searching for each question. Off by default.
+   */
+  knowledge?: Partial<KnowledgePackSettings>;
 }
 
 export interface Gateway {
@@ -124,7 +130,8 @@ export function createGateway(cfg: GatewayConfig): Gateway {
     onAnchor: cfg.onAuditAnchor ?? ((a) => logger.info("audit_anchor", { records: a.records, head: a.head })),
     onAnchorError: (e) => logger.error("audit_anchor_failed", { error: describeError(e) }),
   });
-  const tools = buildTools({ jira: cfg.servicenow instanceof RoutedBackend, memory: cfg.memory !== undefined });
+  const tools = buildTools({ jira: cfg.servicenow instanceof RoutedBackend, memory: cfg.memory !== undefined, knowledge: cfg.knowledge !== undefined });
+  const knowledge = cfg.knowledge ? new KnowledgePacks(clock, cfg.knowledge) : undefined;
   const memory = cfg.memory ? new MemoryService({
     store: cfg.memory.store ?? (shared ? new PgNoteStore(shared.db) : new MemoryNoteStore()),
     client: cfg.servicenow, identities: cfg.servicenow, clock,
@@ -142,6 +149,7 @@ export function createGateway(cfg: GatewayConfig): Gateway {
   const pipeline = new Pipeline({
     tools, rulebook, limiter, idempotency, audit, approval, client: cfg.servicenow, identities: cfg.servicenow, logger, clock, pause,
     ...(memory ? { memory } : {}),
+    ...(knowledge ? { knowledge } : {}),
     ...(cfg.claimLeaseSeconds !== undefined ? { claimLeaseSeconds: cfg.claimLeaseSeconds } : {}),
   });
   const readiness: ReadinessCheck[] = [

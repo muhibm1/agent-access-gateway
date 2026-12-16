@@ -2,6 +2,7 @@ import { z } from "zod";
 import { JIRA_TABLE } from "./jira/rest.js";
 import { MEMORY_TABLE, type MemoryService } from "./memory/service.js";
 import type { ActingIdentity, Row, ServiceNowClient } from "./servicenow/client.js";
+import type { KnowledgePacks } from "./knowledge/pack.js";
 import type { Rulebook } from "./rulebook.js";
 import { isCriticalPriority } from "./rulebook.js";
 import type { Action, CallerIdentity, RuleDecision } from "./types.js";
@@ -28,6 +29,8 @@ export interface ReadEnv {
   rulebook: Rulebook;
   /** Agent memory, when it is turned on. */
   memory?: MemoryService;
+  /** Preloaded knowledge packs, when they are turned on. */
+  knowledge?: KnowledgePacks;
 }
 
 export interface ReadResult {
@@ -35,6 +38,8 @@ export interface ReadResult {
   meta: Record<string, unknown>;
   /** Record text copied from the system of record; always wrapped in the untrusted envelope. */
   untrusted?: unknown;
+  /** A fixed envelope marker for a preloaded knowledge pack, so the same pack wraps to the same bytes. */
+  marker?: string;
 }
 
 export interface ToolDef {
@@ -101,6 +106,8 @@ export interface ToolOptions {
   jira?: boolean;
   /** Adds the memory tools. Without memory the list is exactly the one before memory existed. */
   memory?: boolean;
+  /** Adds load_knowledge_pack. Without it the list is exactly the one before preloading existed. */
+  knowledge?: boolean;
 }
 
 /** Builds the fixed list of tools. The list never changes at run time. */
@@ -158,6 +165,7 @@ export function buildTools(opts: ToolOptions = {}): ToolDef[] {
         return { meta: { count: rows.length }, untrusted: { articles: rows } };
       },
     }),
+    ...(opts.knowledge ? [knowledgePackTool()] : []),
     define({
       name: "get_change_request", title: "Get a change request", kind: "read",
       description: `Read one change request by number, if you are allowed to see it. ${DATA_NOTE}`,
@@ -300,6 +308,32 @@ function jiraTools(): ToolDef[] {
       ],
     }),
   ];
+}
+
+/**
+ * The preloaded knowledge tool. It is a search of the knowledge base under the rulebook, like search_knowledge, so the
+ * same rule decides who may use it; what differs is that it returns every published, settled article the person may
+ * read, in one block that stays the same between loads.
+ */
+function knowledgePackTool(): ToolDef {
+  return define({
+    name: "load_knowledge_pack", title: "Load the knowledge pack", kind: "read",
+    description: `Load, once per session, every published knowledge article you are allowed to read, in one block. Keep it and answer policy and how-to questions from it, citing article numbers, without searching. If route is "retrieve" there is no pack: use search_knowledge. Articles listed under left_out (your drafts, and articles changed in the last hour) are not in the pack: if a question may need one, search for it by words from its title. Load it again after refresh_after_seconds. ${DATA_NOTE}`,
+    shape: {},
+    plan: () => ({ action: "search", table: "kb_knowledge", scope: "company" }),
+    probes: [{ label: "load the knowledge pack", plan: { action: "search", table: "kb_knowledge", scope: "company" } }],
+    async run(e, _a, _plan, decision) {
+      if (!e.knowledge) throw new Error("knowledge packs are not configured");
+      const r = await e.knowledge.build(e.client, e.who, decision.replyFields);
+      const left_out = { drafts: r.leftOut.drafts, changed_recently: r.leftOut.changingRecently };
+      if (r.route === "retrieve") return { meta: { route: "retrieve", reason: r.reason, tokens: r.tokens, left_out } };
+      return {
+        meta: { route: "preload", articles: r.articles.length, tokens: r.tokens, pack_sha256: r.hash, left_out, refresh_after_seconds: r.refreshAfterSeconds },
+        untrusted: { articles: r.articles },
+        marker: r.nonce,
+      };
+    },
+  });
 }
 
 const noteName = z.string().regex(/^[a-z0-9][a-z0-9-]{0,59}$/, "A note name is 1 to 60 lowercase letters, digits or dashes");

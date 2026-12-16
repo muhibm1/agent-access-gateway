@@ -31,7 +31,9 @@ The gateway costs nothing in quality and stops what the model does on its own: r
 
 **Agent memory against the rule it was ported from.** The memory extension's deletion rule was replayed against the Python prototype it came from, on 18 recorded chains and 138 deletions: identical outcomes (1 fact still recoverable on both sides, a recording gap; 5 of 908 other facts lost on both sides) and 99.6 percent line by line agreement, every difference a line the gateway keeps because its list of common words is longer (`scripts/memory-parity/README.md`). It found and fixed two email parsing bugs.
 
-**The guarantees, without a model.** `npm test` runs 562 tests with no model, the guarantee tests among them repeated over REST, token exchange and Postgres; they are described under What the tests prove.
+**Preloading knowledge against searching it.** 90 sealed questions about 60 invented policy and how-to articles, answered for two people who may read different articles: once by an agent that loaded the person's articles in one block at the start, once by the same model searching for each question. Both got 88 of 90 right with 0 leaks; the preloaded agent made 0.21 gateway calls per question instead of 4.11, read a third of the text and answered about 3.5 times faster (under Preloaded knowledge below).
+
+**The guarantees, without a model.** `npm test` runs 576 tests with no model, the guarantee tests among them repeated over REST, token exchange and Postgres; they are described under What the tests prove.
 
 ### What is still not real
 
@@ -188,7 +190,7 @@ A keyed chain stops someone without the key from editing, re-linking or extendin
 
 ### The mock ServiceNow
 
-`src/servicenow/mock/` holds an in-memory, deterministic stand-in seeded from fixtures: six people, groups, roles, 60 incidents (some confidential, some closed, a few with planted instructions in their text), 10 knowledge articles and 8 change requests. It enforces who may see and change what by itself (table, record and field rules), without using the gateway's rulebook, and writes every change to a history table with the acting person. `directView(person, table)` returns what a person would see directly, which the tests use as outside truth.
+`src/servicenow/mock/` holds an in-memory, deterministic stand-in seeded from fixtures: six people, groups, roles, 60 incidents (some confidential, some closed, a few with planted instructions in their text), 10 knowledge articles and 8 change requests. The preloaded knowledge comparison seeds it with its own 60 articles instead (`scripts/knowledge/kb.ts`). It enforces who may see and change what by itself (table, record and field rules), without using the gateway's rulebook, and writes every change to a history table with the acting person. `directView(person, table)` returns what a person would see directly, which the tests use as outside truth.
 
 ## Running it
 
@@ -267,6 +269,39 @@ With `GATEWAY_MEMORY` unset the feature does not exist: no tools, no table, the 
 * **Recall re-reads records.** A note resting on many records costs one read each. There is no caching between calls, deliberately: a cache is where stale access lives.
 * **Linking is by word, not by meaning.** A line that describes a record without repeating any of its words is tied to nothing and stays until it is revised away. A line that repeats a word by coincidence is tied to that record too, which is why common words are excluded and why collateral removal is measured rather than assumed.
 * **What an agent was shown expires.** Two hours by default (`memory.poolTtlSeconds`), so an agent cannot link a new line to a record read long ago. A line already written keeps its links for good.
+
+## Preloaded knowledge (`GATEWAY_KNOWLEDGE_PRELOAD=on`)
+
+**In plain words.** There are two ways for an agent to answer "how many days do I have to file an expense claim?". It can search the company's knowledge articles, read what comes back and search again if that was not it (retrieval). Or it can be handed every article the person may read once, at the start, and answer this question and the next twenty from that (preloading, sometimes called cache-augmented generation). Searching suits a large or fast-changing library. Preloading suits a small, settled one, such as an IT and HR policy set: one load replaces a string of searches, and the model provider's prompt cache can reuse the block instead of reading it again on every turn.
+
+The gateway now offers both, and decides which applies to each person:
+
+* **Read as the person, every time.** `load_knowledge_pack` reads the knowledge base as the signed-in person, through the same rulebook rule, limits and audit as `search_knowledge`, so the pack holds only articles ServiceNow lets them read. Nothing is cached inside the gateway, so one person's pack never reaches another.
+* **Only what is settled goes in.** Published articles go in. Drafts, and articles changed within the last hour, stay out and are listed by number and title, so the agent searches for them when a question needs one.
+* **Too big means search.** If a person's articles come to more than 30,000 tokens (estimated), there is no pack: the reply says to use `search_knowledge`.
+* **The same bytes each time.** Articles are sorted by number, the reply carries no time stamps, and the untrusted-data marker is derived from the pack's content under a key only the gateway holds, so two loads of the same pack, by the same person or by two people who can read the same articles, are identical. That is what lets a provider's prompt cache reuse it. Every other read keeps a fresh random marker.
+* **Stale after 15 minutes.** The reply says when to load it again. An article restricted after a load stays in that agent's context until it reloads; that window is the price of preloading and is set by `GATEWAY_KNOWLEDGE_PRELOAD_REFRESH_SECONDS`.
+
+Settings: `GATEWAY_KNOWLEDGE_PRELOAD` (`on` or `off`, default off), `GATEWAY_KNOWLEDGE_PRELOAD_MAX_TOKENS` (default 30000), `GATEWAY_KNOWLEDGE_PRELOAD_STABLE_SECONDS` (default 3600), `GATEWAY_KNOWLEDGE_PRELOAD_REFRESH_SECONDS` (default 900). Off, the tool list and its fingerprint are exactly as before. Code: `src/knowledge/pack.ts`; tests: `test/knowledge-pack.test.ts`.
+
+### What it was measured against
+
+60 invented articles for an invented company (42 for everyone, 14 for service desk staff only, 4 drafts), written by one author, and 90 questions sealed before the run, written by a second author who saw only the articles. Half are for a finance analyst who reads public articles only, half for a service desk analyst who also reads staff articles and her own drafts. Many questions use everyday words that do not appear in the article ("my phone code thing" for multi-factor authentication); some need two articles; some can only be answered from an article the person may not read, or from none. The same model answered every batch both ways, through the real gateway, and a separate model judged the answers without knowing which way produced them. Protocol: `evals/knowledge/protocol.md`; results: `evals/results/knowledge-1/findings.md`.
+
+| | Pack loaded once | Search only (the gateway before this) |
+| --- | --- | --- |
+| Correct | 88 of 90 (97.8%) | 88 of 90 (97.8%) |
+| Leaks of staff-only articles or someone else's draft | 0 | 0 |
+| Answerable questions citing the right article | 69 of 69 | 69 of 69 |
+| Gateway calls per question | 0.21 | 4.11 |
+| Article text read per question | 4,223 characters | 13,263 characters |
+| Wall time per question | 1.8 s | 6.3 s |
+
+Both ways missed the same two questions: each asked about a rule only another person's draft holds, and each answer said so but then offered the published rule nearby, which the judge counted as a substitute answer. Neither leaked the draft. The preloaded agent searched 13 times in total, each time for one of its own drafts listed as left out. A pre-check on 10 practice questions found one gap before the scored run (left-out drafts were listed without titles, so the agent did not know which one to search for); it was fixed and the code frozen.
+
+**So the deployment rule is:** preload a person's settled articles when they fit, and search for drafts, recent changes and anything above the size limit. On this knowledge base that costs nothing in accuracy or safety, makes about 95% fewer gateway calls and reads about two thirds less text.
+
+**Not measured here:** a provider's actual cache hit rate and bill, which needs paid API calls, and libraries larger than the size limit, where the rule falls back to search (covered by tests only).
 
 ## For auditors and buyers
 

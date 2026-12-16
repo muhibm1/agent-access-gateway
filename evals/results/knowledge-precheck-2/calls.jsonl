@@ -1,0 +1,10 @@
+{"at":"2026-12-16T17:51:51.477Z","tag":"A:b1","person":"alice.okafor","tool":"load_knowledge_pack","args":{},"chars":67193,"isError":false,"ms":29}
+{"at":"2026-12-16T17:51:51.483Z","tag":"A:b2","person":"hana.petrova","tool":"load_knowledge_pack","args":{},"chars":49652,"isError":false,"ms":6}
+{"at":"2026-12-16T17:52:04.928Z","tag":"A:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"hybrid working trial","limit":5},"chars":423,"isError":false,"ms":19}
+{"at":"2026-12-16T17:52:05.432Z","tag":"A:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"finance committee expense","limit":5},"chars":423,"isError":false,"ms":24}
+{"at":"2026-12-16T17:52:08.019Z","tag":"A:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"hybrid","limit":5},"chars":1580,"isError":false,"ms":23}
+{"at":"2026-12-16T17:52:08.539Z","tag":"A:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"trial","limit":5},"chars":2804,"isError":false,"ms":21}
+{"at":"2026-12-16T17:52:09.062Z","tag":"A:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"committee","limit":5},"chars":1580,"isError":false,"ms":22}
+{"at":"2026-12-16T17:52:12.256Z","tag":"A:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"expense","limit":5},"chars":4017,"isError":false,"ms":22}
+{"at":"2026-12-16T17:52:12.748Z","tag":"A:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"expenses","limit":5},"chars":1618,"isError":false,"ms":24}
+{"at":"2026-12-16T17:52:13.264Z","tag":"A:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"claims","limit":5},"chars":2880,"isError":false,"ms":24}

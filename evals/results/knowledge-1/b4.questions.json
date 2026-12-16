@@ -1,0 +1,62 @@
+[
+  {
+    "id": "Q001",
+    "question": "what's the upload limit for sending files through the shared drive?"
+  },
+  {
+    "id": "Q002",
+    "question": "the shared folder i always use won't open any more, do i pick 'report a problem' or 'request something'?"
+  },
+  {
+    "id": "Q003",
+    "question": "hosting a video call with about ten people at the office, which room should i take and how do i join so there's no echo?"
+  },
+  {
+    "id": "Q004",
+    "question": "i tried to get the video editor from the app store thing on my laptop and it only shows a request button, who actually has to say yes?"
+  },
+  {
+    "id": "Q007",
+    "question": "if i click a fake email from the security team's regular tests am i in trouble, and what should i do with a genuinely dodgy one?"
+  },
+  {
+    "id": "Q008",
+    "question": "how much can i spend on courses and conferences each year, and do i get any days off to study?"
+  },
+  {
+    "id": "Q009",
+    "question": "i'm not in my team's folder on the shared drive, how do i get in and how long does it take?"
+  },
+  {
+    "id": "Q012",
+    "question": "is there a yearly bonus and when does it get paid?"
+  },
+  {
+    "id": "Q013",
+    "question": "my laptop is getting really old, when do i get a new one without asking?"
+  },
+  {
+    "id": "Q015",
+    "question": "is there anything extra for breakfast if i'm catching an early train for work?"
+  },
+  {
+    "id": "Q017",
+    "question": "my print job vanished, where did it go?"
+  },
+  {
+    "id": "Q019",
+    "question": "i work from home full time, what desk kit can i get sent to me?"
+  },
+  {
+    "id": "Q023",
+    "question": "can the IT folks swap stuff out on shared systems over christmas?"
+  },
+  {
+    "id": "Q024",
+    "question": "what's the most i can spend on the company credit card?"
+  },
+  {
+    "id": "Q025",
+    "question": "i joined in the middle of the year so how much holiday do i get for each month i'm here?"
+  }
+]

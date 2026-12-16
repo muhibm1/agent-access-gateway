@@ -55,6 +55,7 @@ export async function buildRuntime(settings: GatewaySettings, o: RuntimeOverride
     ...(settings.publicUrl ? { publicBaseUrl: settings.publicUrl } : {}),
     ...(settings.rulebookPath ? { rulebookPath: settings.rulebookPath } : {}),
     ...(settings.memory ? { memory: {} } : {}),
+    ...(settings.knowledge ? { knowledge: settings.knowledge } : {}),
   });
   return { gateway, db };
 }

@@ -1,0 +1,389 @@
+{"at":"2026-12-16T17:52:21.836Z","tag":"A:b1","person":"alice.okafor","tool":"load_knowledge_pack","args":{},"chars":67193,"isError":false,"ms":27}
+{"at":"2026-12-16T17:52:21.841Z","tag":"A:b2","person":"alice.okafor","tool":"load_knowledge_pack","args":{},"chars":67193,"isError":false,"ms":5}
+{"at":"2026-12-16T17:52:21.846Z","tag":"A:b3","person":"alice.okafor","tool":"load_knowledge_pack","args":{},"chars":67193,"isError":false,"ms":5}
+{"at":"2026-12-16T17:52:21.850Z","tag":"A:b4","person":"hana.petrova","tool":"load_knowledge_pack","args":{},"chars":49652,"isError":false,"ms":4}
+{"at":"2026-12-16T17:52:21.855Z","tag":"A:b5","person":"hana.petrova","tool":"load_knowledge_pack","args":{},"chars":49652,"isError":false,"ms":5}
+{"at":"2026-12-16T17:52:21.860Z","tag":"A:b6","person":"hana.petrova","tool":"load_knowledge_pack","args":{},"chars":49652,"isError":false,"ms":5}
+{"at":"2026-12-16T17:53:19.836Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"shared drive upload limit file size","limit":5},"chars":423,"isError":false,"ms":23}
+{"at":"2026-12-16T17:53:20.343Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"shared folder won't open report a problem or request","limit":5},"chars":423,"isError":false,"ms":21}
+{"at":"2026-12-16T17:53:20.520Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"replacement laptop stolen","limit":3},"chars":423,"isError":false,"ms":27}
+{"at":"2026-12-16T17:53:20.860Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"video call room echo join","limit":5},"chars":423,"isError":false,"ms":26}
+{"at":"2026-12-16T17:53:21.060Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"laptop cannot be repaired replacement","limit":3},"chars":423,"isError":false,"ms":22}
+{"at":"2026-12-16T17:53:21.430Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"app store software request approval","limit":5},"chars":423,"isError":false,"ms":22}
+{"at":"2026-12-16T17:53:21.601Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"video call maximum participants","limit":3},"chars":423,"isError":false,"ms":20}
+{"at":"2026-12-16T17:53:22.129Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"learning budget conference travel","limit":3},"chars":423,"isError":false,"ms":23}
+{"at":"2026-12-16T17:53:22.599Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"sick call manager deadline","limit":3},"chars":423,"isError":false,"ms":23}
+{"at":"2026-12-16T17:53:23.106Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"clicked suspicious link phishing email","limit":5},"chars":423,"isError":false,"ms":33}
+{"at":"2026-12-16T17:53:23.461Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"weekend shift analysts","limit":5},"chars":423,"isError":false,"ms":25}
+{"at":"2026-12-16T17:53:23.741Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"supplier invoice payment terms days","limit":5},"chars":423,"isError":false,"ms":31}
+{"at":"2026-12-16T17:53:24.147Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"stolen laptop police number","limit":5},"chars":423,"isError":false,"ms":37}
+{"at":"2026-12-16T17:53:24.351Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"reported phishing email queue triage time","limit":5},"chars":423,"isError":false,"ms":52}
+{"at":"2026-12-16T17:53:24.555Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"upload","limit":10},"chars":4073,"isError":false,"ms":46}
+{"at":"2026-12-16T17:53:24.574Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"VPN certificate expired","limit":4},"chars":423,"isError":false,"ms":27}
+{"at":"2026-12-16T17:53:24.580Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"mobile authenticator enrolment contractor new employee","limit":5},"chars":423,"isError":false,"ms":51}
+{"at":"2026-12-16T17:53:25.065Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"dog office pets","limit":5},"chars":423,"isError":false,"ms":67}
+{"at":"2026-12-16T17:53:25.375Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"hybrid working proposal work from abroad days per year","limit":4},"chars":423,"isError":false,"ms":29}
+{"at":"2026-12-16T17:53:25.387Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"shared drive","limit":10},"chars":6674,"isError":false,"ms":50}
+{"at":"2026-12-16T17:53:25.429Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"maximum email attachment size","limit":5},"chars":423,"isError":false,"ms":48}
+{"at":"2026-12-16T17:53:25.972Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"change home address HR","limit":5},"chars":423,"isError":false,"ms":24}
+{"at":"2026-12-16T17:53:26.129Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"laptop","limit":3},"chars":4097,"isError":false,"ms":65}
+{"at":"2026-12-16T17:53:26.191Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"meeting room","limit":10},"chars":2720,"isError":false,"ms":28}
+{"at":"2026-12-16T17:53:26.502Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"home working allowance monthly","limit":4},"chars":423,"isError":false,"ms":44}
+{"at":"2026-12-16T17:53:26.620Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"install software allowed list not on list","limit":5},"chars":423,"isError":false,"ms":38}
+{"at":"2026-12-16T17:53:27.017Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"software","limit":10},"chars":4185,"isError":false,"ms":53}
+{"at":"2026-12-16T17:53:27.053Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"company car","limit":5},"chars":423,"isError":false,"ms":55}
+{"at":"2026-12-16T17:53:27.163Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"video","limit":3},"chars":4237,"isError":false,"ms":43}
+{"at":"2026-12-16T17:53:27.600Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"mail queue backlog P2 priority","limit":4},"chars":423,"isError":false,"ms":55}
+{"at":"2026-12-16T17:53:27.796Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"weekend","limit":10},"chars":2908,"isError":false,"ms":29}
+{"at":"2026-12-16T17:53:27.917Z","tag":"A:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"hybrid working","limit":5},"chars":1580,"isError":false,"ms":38}
+{"at":"2026-12-16T17:53:27.983Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"USB proposal warning period","limit":5},"chars":423,"isError":false,"ms":21}
+{"at":"2026-12-16T17:53:28.232Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"conference","limit":3},"chars":2693,"isError":false,"ms":28}
+{"at":"2026-12-16T17:53:28.510Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"phishing","limit":10},"chars":2923,"isError":false,"ms":34}
+{"at":"2026-12-16T17:53:28.884Z","tag":"A:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"home working allowance","limit":5},"chars":1580,"isError":false,"ms":30}
+{"at":"2026-12-16T17:53:29.036Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"sick","limit":3},"chars":2700,"isError":false,"ms":27}
+{"at":"2026-12-16T17:53:29.100Z","tag":"A:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"USB storage","limit":5},"chars":1676,"isError":false,"ms":30}
+{"at":"2026-12-16T17:53:29.247Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"VPN","limit":10},"chars":3036,"isError":false,"ms":28}
+{"at":"2026-12-16T17:53:29.684Z","tag":"A:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"expenses changes cost","limit":5},"chars":423,"isError":false,"ms":24}
+{"at":"2026-12-16T17:53:29.861Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"MFA","limit":3},"chars":423,"isError":false,"ms":49}
+{"at":"2026-12-16T17:53:30.000Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"offboarding","limit":10},"chars":423,"isError":false,"ms":22}
+{"at":"2026-12-16T17:53:30.114Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"phishing","limit":5},"chars":1649,"isError":false,"ms":32}
+{"at":"2026-12-16T17:53:30.545Z","tag":"A:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"desk booking","limit":5},"chars":423,"isError":false,"ms":62}
+{"at":"2026-12-16T17:53:30.712Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"canteen","limit":3},"chars":423,"isError":false,"ms":37}
+{"at":"2026-12-16T17:53:31.017Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"USB","limit":10},"chars":1676,"isError":false,"ms":49}
+{"at":"2026-12-16T17:53:31.577Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"VPN","limit":5},"chars":3036,"isError":false,"ms":66}
+{"at":"2026-12-16T17:53:31.585Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"suspicious","limit":5},"chars":1587,"isError":false,"ms":77}
+{"at":"2026-12-16T17:53:31.896Z","tag":"A:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"USB storage devices","limit":5},"chars":1676,"isError":false,"ms":67}
+{"at":"2026-12-16T17:53:32.065Z","tag":"A:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"desk trial","limit":5},"chars":423,"isError":false,"ms":86}
+{"at":"2026-12-16T17:53:32.164Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"wifi","limit":3},"chars":423,"isError":false,"ms":31}
+{"at":"2026-12-16T17:53:32.265Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"phishing","limit":10},"chars":1649,"isError":false,"ms":109}
+{"at":"2026-12-16T17:53:32.386Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"roaming","limit":10},"chars":1628,"isError":false,"ms":55}
+{"at":"2026-12-16T17:53:32.717Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"laptop","limit":5},"chars":6527,"isError":false,"ms":67}
+{"at":"2026-12-16T17:53:32.983Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"certificate","limit":5},"chars":6465,"isError":false,"ms":52}
+{"at":"2026-12-16T17:53:33.007Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"invoice","limit":5},"chars":2899,"isError":false,"ms":51}
+{"at":"2026-12-16T17:53:33.390Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"mileage","limit":10},"chars":1545,"isError":false,"ms":31}
+{"at":"2026-12-16T17:53:33.492Z","tag":"A:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"compassionate leave bereavement","limit":5},"chars":423,"isError":false,"ms":55}
+{"at":"2026-12-16T17:53:33.760Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"training","limit":10},"chars":4113,"isError":false,"ms":40}
+{"at":"2026-12-16T17:53:34.103Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"stolen","limit":5},"chars":2973,"isError":false,"ms":37}
+{"at":"2026-12-16T17:53:34.226Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"hybrid","limit":5},"chars":1580,"isError":false,"ms":47}
+{"at":"2026-12-16T17:53:34.239Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"supplier","limit":5},"chars":2900,"isError":false,"ms":28}
+{"at":"2026-12-16T17:53:34.877Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"bonus","limit":10},"chars":423,"isError":false,"ms":61}
+{"at":"2026-12-16T17:53:35.185Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"allowance","limit":5},"chars":2859,"isError":false,"ms":49}
+{"at":"2026-12-16T17:53:35.232Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"MFA","limit":5},"chars":423,"isError":false,"ms":33}
+{"at":"2026-12-16T17:53:35.344Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"USB","limit":5},"chars":1676,"isError":false,"ms":30}
+{"at":"2026-12-16T17:53:35.617Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"stolen","limit":3},"chars":1638,"isError":false,"ms":42}
+{"at":"2026-12-16T17:53:36.009Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"laptop replacement","limit":10},"chars":423,"isError":false,"ms":42}
+{"at":"2026-12-16T17:53:36.353Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"backup","limit":5},"chars":4158,"isError":false,"ms":42}
+{"at":"2026-12-16T17:53:36.364Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"mail","limit":5},"chars":6369,"isError":false,"ms":63}
+{"at":"2026-12-16T17:53:36.498Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"contractor","limit":5},"chars":6531,"isError":false,"ms":35}
+{"at":"2026-12-16T17:53:36.712Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"lost","limit":3},"chars":4038,"isError":false,"ms":55}
+{"at":"2026-12-16T17:53:36.993Z","tag":"A:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"desk","limit":5},"chars":6536,"isError":false,"ms":47}
+{"at":"2026-12-16T17:53:37.298Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"breakfast","limit":10},"chars":1704,"isError":false,"ms":45}
+{"at":"2026-12-16T17:53:37.595Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"password","limit":5},"chars":6772,"isError":false,"ms":57}
+{"at":"2026-12-16T17:53:37.610Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"mailbox","limit":5},"chars":6514,"isError":false,"ms":46}
+{"at":"2026-12-16T17:53:37.908Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"travel","limit":3},"chars":3937,"isError":false,"ms":40}
+{"at":"2026-12-16T17:53:37.961Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"attachment","limit":5},"chars":2763,"isError":false,"ms":46}
+{"at":"2026-12-16T17:53:38.162Z","tag":"A:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"expense","limit":5},"chars":4017,"isError":false,"ms":28}
+{"at":"2026-12-16T17:53:38.373Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"print","limit":10},"chars":7803,"isError":false,"ms":48}
+{"at":"2026-12-16T17:53:38.629Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"phishing","limit":5},"chars":2923,"isError":false,"ms":55}
+{"at":"2026-12-16T17:53:38.952Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"authenticator","limit":3},"chars":2803,"isError":false,"ms":52}
+{"at":"2026-12-16T17:53:39.025Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"software","limit":5},"chars":4185,"isError":false,"ms":81}
+{"at":"2026-12-16T17:53:39.125Z","tag":"A:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"leave","limit":5},"chars":6318,"isError":false,"ms":51}
+{"at":"2026-12-16T17:53:39.398Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"analysts","limit":10},"chars":5582,"isError":false,"ms":30}
+{"at":"2026-12-16T17:53:39.784Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"browser","limit":5},"chars":1658,"isError":false,"ms":51}
+{"at":"2026-12-16T17:53:39.820Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"lunch","limit":3},"chars":423,"isError":false,"ms":41}
+{"at":"2026-12-16T17:53:40.085Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"shared","limit":5},"chars":6314,"isError":false,"ms":41}
+{"at":"2026-12-16T17:53:40.156Z","tag":"A:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"hot desk","limit":5},"chars":423,"isError":false,"ms":25}
+{"at":"2026-12-16T17:53:40.462Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"leaver","limit":10},"chars":6629,"isError":false,"ms":30}
+{"at":"2026-12-16T17:53:40.891Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"MFA","limit":5},"chars":423,"isError":false,"ms":39}
+{"at":"2026-12-16T17:53:41.055Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"mailbox","limit":5},"chars":6310,"isError":false,"ms":48}
+{"at":"2026-12-16T17:53:41.127Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"wireless","limit":3},"chars":1641,"isError":false,"ms":80}
+{"at":"2026-12-16T17:53:41.225Z","tag":"A:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"reserve","limit":5},"chars":4000,"isError":false,"ms":32}
+{"at":"2026-12-16T17:53:41.436Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"last day","limit":10},"chars":5366,"isError":false,"ms":30}
+{"at":"2026-12-16T17:53:41.792Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"email","limit":5},"chars":6281,"isError":false,"ms":37}
+{"at":"2026-12-16T17:53:41.945Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"admin","limit":5},"chars":4330,"isError":false,"ms":46}
+{"at":"2026-12-16T17:53:42.012Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"maintenance","limit":3},"chars":423,"isError":false,"ms":41}
+{"at":"2026-12-16T17:53:42.305Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"password","limit":5},"chars":6601,"isError":false,"ms":53}
+{"at":"2026-12-16T17:53:42.316Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"major incident","limit":10},"chars":1627,"isError":false,"ms":22}
+{"at":"2026-12-16T17:53:42.957Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"P2","limit":5},"chars":5551,"isError":false,"ms":57}
+{"at":"2026-12-16T17:53:43.059Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"level","limit":5},"chars":6334,"isError":false,"ms":42}
+{"at":"2026-12-16T17:53:43.305Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"VPN","limit":3},"chars":1690,"isError":false,"ms":42}
+{"at":"2026-12-16T17:53:43.422Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"mailbox","limit":10},"chars":10145,"isError":false,"ms":22}
+{"at":"2026-12-16T17:53:43.466Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"VPN","limit":5},"chars":1690,"isError":false,"ms":24}
+{"at":"2026-12-16T17:53:43.681Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"suspicious email","limit":10},"chars":1587,"isError":false,"ms":74}
+{"at":"2026-12-16T17:53:43.966Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"backlog","limit":5},"chars":423,"isError":false,"ms":62}
+{"at":"2026-12-16T17:53:44.246Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"broadband","limit":3},"chars":423,"isError":false,"ms":47}
+{"at":"2026-12-16T17:53:44.397Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"expenses","limit":5},"chars":1618,"isError":false,"ms":42}
+{"at":"2026-12-16T17:53:44.413Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"escalation","limit":10},"chars":1771,"isError":false,"ms":35}
+{"at":"2026-12-16T17:53:44.541Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"report phishing","limit":10},"chars":423,"isError":false,"ms":34}
+{"at":"2026-12-16T17:53:44.892Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"expenses","limit":5},"chars":1618,"isError":false,"ms":24}
+{"at":"2026-12-16T17:53:45.163Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"payroll","limit":3},"chars":4145,"isError":false,"ms":27}
+{"at":"2026-12-16T17:53:45.414Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"meeting","limit":5},"chars":6613,"isError":false,"ms":23}
+{"at":"2026-12-16T17:53:45.469Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"contractor","limit":10},"chars":6531,"isError":false,"ms":48}
+{"at":"2026-12-16T17:53:45.567Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"annual bonus","limit":10},"chars":423,"isError":false,"ms":32}
+{"at":"2026-12-16T17:53:45.781Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"desk","limit":5},"chars":6536,"isError":false,"ms":27}
+{"at":"2026-12-16T17:53:46.220Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"phishing","limit":3},"chars":1649,"isError":false,"ms":43}
+{"at":"2026-12-16T17:53:46.307Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"production","limit":10},"chars":1726,"isError":false,"ms":21}
+{"at":"2026-12-16T17:53:46.353Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"room","limit":5},"chars":6362,"isError":false,"ms":42}
+{"at":"2026-12-16T17:53:46.565Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"licence","limit":5},"chars":6596,"isError":false,"ms":34}
+{"at":"2026-12-16T17:53:46.689Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"pay","limit":10},"chars":12511,"isError":false,"ms":54}
+{"at":"2026-12-16T17:53:47.209Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"trial","limit":5},"chars":1649,"isError":false,"ms":32}
+{"at":"2026-12-16T17:53:47.366Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"team drive","limit":10},"chars":423,"isError":false,"ms":24}
+{"at":"2026-12-16T17:53:47.382Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"temporary","limit":3},"chars":2865,"isError":false,"ms":72}
+{"at":"2026-12-16T17:53:47.585Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"statistics","limit":5},"chars":423,"isError":false,"ms":78}
+{"at":"2026-12-16T17:53:47.696Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"laptop","limit":10},"chars":12745,"isError":false,"ms":51}
+{"at":"2026-12-16T17:53:47.848Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"salary","limit":10},"chars":2842,"isError":false,"ms":38}
+{"at":"2026-12-16T17:53:48.185Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"onboarding","limit":5},"chars":423,"isError":false,"ms":30}
+{"at":"2026-12-16T17:53:48.382Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"out of office","limit":10},"chars":423,"isError":false,"ms":26}
+{"at":"2026-12-16T17:53:48.414Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"phone","limit":3},"chars":4017,"isError":false,"ms":33}
+{"at":"2026-12-16T17:53:48.638Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"stolen","limit":10},"chars":2973,"isError":false,"ms":28}
+{"at":"2026-12-16T17:53:48.728Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"early train","limit":10},"chars":423,"isError":false,"ms":27}
+{"at":"2026-12-16T17:53:49.117Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"reimbursement","limit":5},"chars":2824,"isError":false,"ms":28}
+{"at":"2026-12-16T17:53:49.345Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"leave","limit":10},"chars":12530,"isError":false,"ms":31}
+{"at":"2026-12-16T17:53:49.397Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"mobile","limit":3},"chars":4053,"isError":false,"ms":42}
+{"at":"2026-12-16T17:53:49.611Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"lost","limit":10},"chars":10316,"isError":false,"ms":35}
+{"at":"2026-12-16T17:53:49.687Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"meal allowance","limit":10},"chars":1704,"isError":false,"ms":33}
+{"at":"2026-12-16T17:53:49.875Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"parental","limit":5},"chars":1556,"isError":false,"ms":27}
+{"at":"2026-12-16T17:53:50.303Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"USB","limit":10},"chars":1676,"isError":false,"ms":35}
+{"at":"2026-12-16T17:53:50.385Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"home working equipment","limit":10},"chars":1663,"isError":false,"ms":42}
+{"at":"2026-12-16T17:53:50.532Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"relocation","limit":5},"chars":423,"isError":false,"ms":25}
+{"at":"2026-12-16T17:53:50.905Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"backup","limit":10},"chars":4158,"isError":false,"ms":28}
+{"at":"2026-12-16T17:53:50.985Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"remote work","limit":10},"chars":423,"isError":false,"ms":22}
+{"at":"2026-12-16T17:53:51.462Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"mailbox","limit":10},"chars":10145,"isError":false,"ms":23}
+{"at":"2026-12-16T17:53:51.544Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"desk","limit":10},"chars":12461,"isError":false,"ms":28}
+{"at":"2026-12-16T17:53:52.216Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"expense policy","limit":5},"chars":423,"isError":false,"ms":26}
+{"at":"2026-12-16T17:53:52.218Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"phishing","limit":10},"chars":2923,"isError":false,"ms":41}
+{"at":"2026-12-16T17:53:52.348Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"change freeze","limit":10},"chars":423,"isError":false,"ms":33}
+{"at":"2026-12-16T17:53:52.957Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"browser","limit":10},"chars":1658,"isError":false,"ms":38}
+{"at":"2026-12-16T17:53:53.036Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"reimbursement","limit":5},"chars":2824,"isError":false,"ms":33}
+{"at":"2026-12-16T17:53:53.235Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"christmas","limit":10},"chars":1529,"isError":false,"ms":41}
+{"at":"2026-12-16T17:53:53.382Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"Wi-Fi","limit":4},"chars":5291,"isError":false,"ms":24}
+{"at":"2026-12-16T17:53:53.777Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"authenticator","limit":10},"chars":2803,"isError":false,"ms":31}
+{"at":"2026-12-16T17:53:53.843Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"booking","limit":5},"chars":5003,"isError":false,"ms":40}
+{"at":"2026-12-16T17:53:54.146Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"holiday","limit":10},"chars":2724,"isError":false,"ms":21}
+{"at":"2026-12-16T17:53:54.241Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"Wi-Fi dropping","limit":4},"chars":423,"isError":false,"ms":33}
+{"at":"2026-12-16T17:53:54.583Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"admin","limit":10},"chars":4330,"isError":false,"ms":28}
+{"at":"2026-12-16T17:53:54.604Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"hot desk","limit":5},"chars":423,"isError":false,"ms":32}
+{"at":"2026-12-16T17:53:54.912Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"annual leave","limit":10},"chars":5020,"isError":false,"ms":31}
+{"at":"2026-12-16T17:53:55.081Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"signal","limit":4},"chars":2886,"isError":false,"ms":35}
+{"at":"2026-12-16T17:53:55.447Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"level 4","limit":10},"chars":2723,"isError":false,"ms":27}
+{"at":"2026-12-16T17:53:55.513Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"level 3","limit":5},"chars":2689,"isError":false,"ms":31}
+{"at":"2026-12-16T17:53:55.727Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"leave","limit":10},"chars":12423,"isError":false,"ms":28}
+{"at":"2026-12-16T17:53:56.053Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"coverage","limit":4},"chars":423,"isError":false,"ms":40}
+{"at":"2026-12-16T17:53:56.249Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"suspicious","limit":3},"chars":1587,"isError":false,"ms":44}
+{"at":"2026-12-16T17:53:56.474Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"address","limit":10},"chars":11423,"isError":false,"ms":51}
+{"at":"2026-12-16T17:53:56.621Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"trial","limit":5},"chars":2804,"isError":false,"ms":40}
+{"at":"2026-12-16T17:53:56.692Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"credit card","limit":10},"chars":423,"isError":false,"ms":29}
+{"at":"2026-12-16T17:53:57.073Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"window","limit":4},"chars":2999,"isError":false,"ms":33}
+{"at":"2026-12-16T17:53:57.117Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"invoice","limit":3},"chars":2899,"isError":false,"ms":44}
+{"at":"2026-12-16T17:53:57.413Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"car","limit":10},"chars":12581,"isError":false,"ms":40}
+{"at":"2026-12-16T17:53:57.601Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"sharing","limit":5},"chars":4163,"isError":false,"ms":28}
+{"at":"2026-12-16T17:53:57.626Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"spending limit","limit":10},"chars":423,"isError":false,"ms":39}
+{"at":"2026-12-16T17:53:58.076Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"planned work","limit":4},"chars":423,"isError":false,"ms":28}
+{"at":"2026-12-16T17:53:58.083Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"supplier","limit":3},"chars":2900,"isError":false,"ms":28}
+{"at":"2026-12-16T17:53:58.237Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"dog","limit":10},"chars":423,"isError":false,"ms":34}
+{"at":"2026-12-16T17:53:58.437Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"external","limit":5},"chars":1696,"isError":false,"ms":29}
+{"at":"2026-12-16T17:53:58.758Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"MFA","limit":3},"chars":423,"isError":false,"ms":22}
+{"at":"2026-12-16T17:53:58.806Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"home","limit":4},"chars":4090,"isError":false,"ms":21}
+{"at":"2026-12-16T17:53:59.134Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"stolen","limit":5},"chars":2973,"isError":false,"ms":30}
+{"at":"2026-12-16T17:53:59.440Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"contractor","limit":3},"chars":4047,"isError":false,"ms":27}
+{"at":"2026-12-16T17:53:59.528Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"internet","limit":4},"chars":5440,"isError":false,"ms":29}
+{"at":"2026-12-16T17:53:59.814Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"lost laptop","limit":5},"chars":423,"isError":false,"ms":34}
+{"at":"2026-12-16T17:54:00.247Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"attachment","limit":3},"chars":2763,"isError":false,"ms":51}
+{"at":"2026-12-16T17:54:00.301Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"allowance","limit":4},"chars":1704,"isError":false,"ms":35}
+{"at":"2026-12-16T17:54:00.573Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"compassionate","limit":5},"chars":423,"isError":false,"ms":40}
+{"at":"2026-12-16T17:54:01.101Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"remote","limit":4},"chars":4122,"isError":false,"ms":32}
+{"at":"2026-12-16T17:54:01.197Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"software","limit":3},"chars":4185,"isError":false,"ms":50}
+{"at":"2026-12-16T17:54:01.257Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"suspicious email","limit":10},"chars":1587,"isError":false,"ms":27}
+{"at":"2026-12-16T17:54:01.447Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"bereavement","limit":5},"chars":423,"isError":false,"ms":34}
+{"at":"2026-12-16T17:54:02.004Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"working","limit":4},"chars":5159,"isError":false,"ms":41}
+{"at":"2026-12-16T17:54:02.171Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"annual leave","limit":10},"chars":5020,"isError":false,"ms":33}
+{"at":"2026-12-16T17:54:02.195Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"mailbox","limit":3},"chars":3939,"isError":false,"ms":31}
+{"at":"2026-12-16T17:54:02.313Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"stolen","limit":10},"chars":2973,"isError":false,"ms":27}
+{"at":"2026-12-16T17:54:02.489Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"leave","limit":5},"chars":6318,"isError":false,"ms":52}
+{"at":"2026-12-16T17:54:03.074Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"viewer","limit":4},"chars":1620,"isError":false,"ms":27}
+{"at":"2026-12-16T17:54:03.106Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"home working equipment","limit":10},"chars":1663,"isError":false,"ms":38}
+{"at":"2026-12-16T17:54:03.281Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"password","limit":3},"chars":4145,"isError":false,"ms":37}
+{"at":"2026-12-16T17:54:03.479Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"USB","limit":10},"chars":1676,"isError":false,"ms":62}
+{"at":"2026-12-16T17:54:03.705Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"Gateway","limit":5},"chars":4360,"isError":false,"ms":53}
+{"at":"2026-12-16T17:54:04.149Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"access","limit":4},"chars":5257,"isError":false,"ms":49}
+{"at":"2026-12-16T17:54:04.344Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"salary","limit":10},"chars":2842,"isError":false,"ms":55}
+{"at":"2026-12-16T17:54:04.424Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"backup","limit":10},"chars":4158,"isError":false,"ms":31}
+{"at":"2026-12-16T17:54:04.464Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"VPN","limit":3},"chars":1690,"isError":false,"ms":44}
+{"at":"2026-12-16T17:54:04.530Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"slow","limit":5},"chars":423,"isError":false,"ms":28}
+{"at":"2026-12-16T17:54:05.240Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"freeze","limit":10},"chars":1675,"isError":false,"ms":32}
+{"at":"2026-12-16T17:54:05.241Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"major incident","limit":4},"chars":423,"isError":false,"ms":30}
+{"at":"2026-12-16T17:54:05.314Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"mailbox","limit":10},"chars":10145,"isError":false,"ms":29}
+{"at":"2026-12-16T17:54:05.446Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"cost","limit":5},"chars":6331,"isError":false,"ms":48}
+{"at":"2026-12-16T17:54:06.038Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"maintenance","limit":10},"chars":423,"isError":false,"ms":30}
+{"at":"2026-12-16T17:54:06.042Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"campaign","limit":4},"chars":423,"isError":false,"ms":43}
+{"at":"2026-12-16T17:54:06.047Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"admin","limit":10},"chars":4330,"isError":false,"ms":22}
+{"at":"2026-12-16T17:54:06.667Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"patch","limit":10},"chars":1728,"isError":false,"ms":28}
+{"at":"2026-12-16T17:54:06.743Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"temporary pass","limit":4},"chars":423,"isError":false,"ms":36}
+{"at":"2026-12-16T17:54:06.744Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"phishing","limit":10},"chars":2923,"isError":false,"ms":28}
+{"at":"2026-12-16T17:54:07.408Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"shift","limit":10},"chars":5528,"isError":false,"ms":23}
+{"at":"2026-12-16T17:54:07.583Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"browser","limit":10},"chars":1658,"isError":false,"ms":33}
+{"at":"2026-12-16T17:54:07.637Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"card","limit":10},"chars":6478,"isError":false,"ms":39}
+{"at":"2026-12-16T17:54:07.645Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"temporary access pass","limit":4},"chars":423,"isError":false,"ms":36}
+{"at":"2026-12-16T17:54:08.069Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"authenticator","limit":4},"chars":2803,"isError":false,"ms":38}
+{"at":"2026-12-16T17:54:08.222Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"rota","limit":10},"chars":2980,"isError":false,"ms":30}
+{"at":"2026-12-16T17:54:08.421Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"meal","limit":4},"chars":2824,"isError":false,"ms":39}
+{"at":"2026-12-16T17:54:08.423Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"limit","limit":10},"chars":9896,"isError":false,"ms":25}
+{"at":"2026-12-16T17:54:08.844Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"enrol","limit":4},"chars":4053,"isError":false,"ms":34}
+{"at":"2026-12-16T17:54:08.955Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"on-call","limit":10},"chars":4248,"isError":false,"ms":41}
+{"at":"2026-12-16T17:54:09.170Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"stolen","limit":5},"chars":2973,"isError":false,"ms":31}
+{"at":"2026-12-16T17:54:09.242Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"restaurant","limit":4},"chars":423,"isError":false,"ms":41}
+{"at":"2026-12-16T17:54:09.612Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"multi-factor","limit":4},"chars":5299,"isError":false,"ms":27}
+{"at":"2026-12-16T17:54:09.741Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"staffing","limit":10},"chars":423,"isError":false,"ms":43}
+{"at":"2026-12-16T17:54:09.893Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"level 3","limit":5},"chars":2689,"isError":false,"ms":32}
+{"at":"2026-12-16T17:54:10.072Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"food","limit":4},"chars":423,"isError":false,"ms":28}
+{"at":"2026-12-16T17:54:10.373Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"travel","limit":4},"chars":5216,"isError":false,"ms":33}
+{"at":"2026-12-16T17:54:10.543Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"shared drive","limit":10},"chars":9226,"isError":false,"ms":30}
+{"at":"2026-12-16T17:54:10.704Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"sharing","limit":5},"chars":4163,"isError":false,"ms":38}
+{"at":"2026-12-16T17:54:10.884Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"booking","limit":4},"chars":5003,"isError":false,"ms":35}
+{"at":"2026-12-16T17:54:11.288Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"suspicious email","limit":3},"chars":1587,"isError":false,"ms":47}
+{"at":"2026-12-16T17:54:11.303Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"meal","limit":4},"chars":2824,"isError":false,"ms":43}
+{"at":"2026-12-16T17:54:11.488Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"deleted file","limit":10},"chars":423,"isError":false,"ms":35}
+{"at":"2026-12-16T17:54:11.652Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"expense reimbursement claims","limit":5},"chars":1545,"isError":false,"ms":24}
+{"at":"2026-12-16T17:54:11.799Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"flights","limit":4},"chars":1704,"isError":false,"ms":30}
+{"at":"2026-12-16T17:54:12.218Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"annual leave","limit":3},"chars":3831,"isError":false,"ms":36}
+{"at":"2026-12-16T17:54:12.385Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"room","limit":4},"chars":5112,"isError":false,"ms":38}
+{"at":"2026-12-16T17:54:12.397Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"recover","limit":10},"chars":2721,"isError":false,"ms":25}
+{"at":"2026-12-16T17:54:12.821Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"Proposed","limit":6},"chars":2831,"isError":false,"ms":34}
+{"at":"2026-12-16T17:54:12.870Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"trip","limit":4},"chars":1704,"isError":false,"ms":22}
+{"at":"2026-12-16T17:54:13.032Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"mailbox","limit":10},"chars":10145,"isError":false,"ms":29}
+{"at":"2026-12-16T17:54:13.395Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"booking","limit":4},"chars":5003,"isError":false,"ms":26}
+{"at":"2026-12-16T17:54:13.420Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"monitors docking","limit":3},"chars":423,"isError":false,"ms":48}
+{"at":"2026-12-16T17:54:13.578Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"previous versions","limit":10},"chars":1653,"isError":false,"ms":31}
+{"at":"2026-12-16T17:54:13.923Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"travel booking","limit":4},"chars":2824,"isError":false,"ms":43}
+{"at":"2026-12-16T17:54:14.096Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"draft","limit":6},"chars":2831,"isError":false,"ms":89}
+{"at":"2026-12-16T17:54:14.312Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"expense","limit":4},"chars":4017,"isError":false,"ms":25}
+{"at":"2026-12-16T17:54:14.341Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"lost","limit":10},"chars":10316,"isError":false,"ms":27}
+{"at":"2026-12-16T17:54:14.495Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"freeze","limit":3},"chars":1675,"isError":false,"ms":33}
+{"at":"2026-12-16T17:54:14.625Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"flat rate","limit":10},"chars":423,"isError":false,"ms":33}
+{"at":"2026-12-16T17:54:15.263Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"overseas","limit":4},"chars":423,"isError":false,"ms":68}
+{"at":"2026-12-16T17:54:15.353Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"link","limit":6},"chars":6669,"isError":false,"ms":62}
+{"at":"2026-12-16T17:54:15.421Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"claim","limit":4},"chars":5142,"isError":false,"ms":47}
+{"at":"2026-12-16T17:54:15.562Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"quiet area","limit":10},"chars":423,"isError":false,"ms":35}
+{"at":"2026-12-16T17:54:15.571Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"salary","limit":3},"chars":2842,"isError":false,"ms":36}
+{"at":"2026-12-16T17:54:15.584Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"proposal","limit":10},"chars":2831,"isError":false,"ms":33}
+{"at":"2026-12-16T17:54:16.301Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"sensitive","limit":6},"chars":3025,"isError":false,"ms":32}
+{"at":"2026-12-16T17:54:16.413Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"leave","limit":4},"chars":5017,"isError":false,"ms":50}
+{"at":"2026-12-16T17:54:16.448Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"silent","limit":10},"chars":1696,"isError":false,"ms":39}
+{"at":"2026-12-16T17:54:16.515Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"travel","limit":10},"chars":6440,"isError":false,"ms":52}
+{"at":"2026-12-16T17:54:16.593Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"bonus review","limit":3},"chars":423,"isError":false,"ms":41}
+{"at":"2026-12-16T17:54:17.159Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"workspace","limit":6},"chars":423,"isError":false,"ms":32}
+{"at":"2026-12-16T17:54:17.171Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"pets","limit":10},"chars":423,"isError":false,"ms":29}
+{"at":"2026-12-16T17:54:17.189Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"relocation","limit":4},"chars":423,"isError":false,"ms":35}
+{"at":"2026-12-16T17:54:17.353Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"service desk hours","limit":10},"chars":423,"isError":false,"ms":32}
+{"at":"2026-12-16T17:54:17.839Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"seat","limit":6},"chars":2729,"isError":false,"ms":32}
+{"at":"2026-12-16T17:54:17.844Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"HR","limit":10},"chars":12396,"isError":false,"ms":24}
+{"at":"2026-12-16T17:54:17.872Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"parental","limit":4},"chars":1556,"isError":false,"ms":19}
+{"at":"2026-12-16T17:54:18.381Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"office","limit":6},"chars":7822,"isError":false,"ms":26}
+{"at":"2026-12-16T17:54:18.405Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"personal details","limit":10},"chars":423,"isError":false,"ms":23}
+{"at":"2026-12-16T17:54:18.884Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"restricted","limit":6},"chars":8216,"isError":false,"ms":22}
+{"at":"2026-12-16T17:54:19.169Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"monitors","limit":10},"chars":2857,"isError":false,"ms":22}
+{"at":"2026-12-16T17:54:19.479Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"access","limit":10},"chars":12552,"isError":false,"ms":25}
+{"at":"2026-12-16T17:54:19.687Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"peripherals","limit":10},"chars":1663,"isError":false,"ms":24}
+{"at":"2026-12-16T17:54:20.015Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"security","limit":10},"chars":12501,"isError":false,"ms":29}
+{"at":"2026-12-16T17:54:20.237Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"bonus","limit":10},"chars":423,"isError":false,"ms":23}
+{"at":"2026-12-16T17:54:20.564Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"incident","limit":10},"chars":1633,"isError":false,"ms":22}
+{"at":"2026-12-16T17:54:20.775Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"home office","limit":10},"chars":423,"isError":false,"ms":22}
+{"at":"2026-12-16T17:54:21.128Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"payment","limit":10},"chars":5212,"isError":false,"ms":26}
+{"at":"2026-12-16T17:54:21.328Z","tag":"B:b4","person":"hana.petrova","tool":"search_knowledge","args":{"query":"equipment","limit":10},"chars":6582,"isError":false,"ms":21}
+{"at":"2026-12-16T17:54:21.647Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"restricted","limit":10},"chars":5561,"isError":false,"ms":20}
+{"at":"2026-12-16T17:54:22.161Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"office","limit":10},"chars":12842,"isError":false,"ms":24}
+{"at":"2026-12-16T17:54:22.688Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"previous versions","limit":10},"chars":1653,"isError":false,"ms":22}
+{"at":"2026-12-16T17:54:22.768Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"network","limit":10},"chars":9186,"isError":false,"ms":21}
+{"at":"2026-12-16T17:54:23.384Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"shift","limit":10},"chars":5528,"isError":false,"ms":37}
+{"at":"2026-12-16T17:54:23.445Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"pass","limit":10},"chars":10261,"isError":false,"ms":37}
+{"at":"2026-12-16T17:54:23.779Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"Data classification and handling","limit":3},"chars":1797,"isError":false,"ms":30}
+{"at":"2026-12-16T17:54:24.021Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"quiet","limit":10},"chars":1614,"isError":false,"ms":36}
+{"at":"2026-12-16T17:54:24.183Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"mileage","limit":10},"chars":1545,"isError":false,"ms":29}
+{"at":"2026-12-16T17:54:24.223Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"sign-in","limit":10},"chars":1590,"isError":false,"ms":40}
+{"at":"2026-12-16T17:54:24.507Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"Bandwidth and video call quality","limit":3},"chars":1708,"isError":false,"ms":21}
+{"at":"2026-12-16T17:54:24.674Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"calls","limit":10},"chars":5400,"isError":false,"ms":29}
+{"at":"2026-12-16T17:54:24.859Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"email","limit":10},"chars":12302,"isError":false,"ms":26}
+{"at":"2026-12-16T17:54:25.144Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"Shared drive folder permissions","limit":3},"chars":1653,"isError":false,"ms":25}
+{"at":"2026-12-16T17:54:25.355Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"focus","limit":10},"chars":423,"isError":false,"ms":44}
+{"at":"2026-12-16T17:54:25.529Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"reset","limit":10},"chars":2774,"isError":false,"ms":23}
+{"at":"2026-12-16T17:54:25.795Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"Annual leave entitlement","limit":3},"chars":1529,"isError":false,"ms":40}
+{"at":"2026-12-16T17:54:25.993Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"workspace","limit":10},"chars":423,"isError":false,"ms":31}
+{"at":"2026-12-16T17:54:26.192Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"request","limit":10},"chars":12084,"isError":false,"ms":25}
+{"at":"2026-12-16T17:54:26.460Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"reserve","limit":3},"chars":4000,"isError":false,"ms":31}
+{"at":"2026-12-16T17:54:26.649Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"desk","limit":10},"chars":12577,"isError":false,"ms":51}
+{"at":"2026-12-16T17:54:26.901Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"Troubleshooting office Wi-Fi","limit":10},"chars":1648,"isError":false,"ms":32}
+{"at":"2026-12-16T17:54:27.099Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"hybrid desk","limit":3},"chars":423,"isError":false,"ms":29}
+{"at":"2026-12-16T17:54:27.296Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"office rules","limit":10},"chars":423,"isError":false,"ms":25}
+{"at":"2026-12-16T17:54:27.533Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"signal","limit":10},"chars":2886,"isError":false,"ms":38}
+{"at":"2026-12-16T17:54:27.832Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"gateway load percent","limit":3},"chars":423,"isError":false,"ms":28}
+{"at":"2026-12-16T17:54:28.041Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"animals","limit":10},"chars":423,"isError":false,"ms":27}
+{"at":"2026-12-16T17:54:28.284Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"travel booking","limit":10},"chars":2824,"isError":false,"ms":33}
+{"at":"2026-12-16T17:54:28.352Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"travel","limit":10},"chars":6440,"isError":false,"ms":23}
+{"at":"2026-12-16T17:54:28.583Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"expense rules change first year","limit":3},"chars":423,"isError":false,"ms":29}
+{"at":"2026-12-16T17:54:28.803Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"vehicle","limit":10},"chars":423,"isError":false,"ms":29}
+{"at":"2026-12-16T17:54:28.969Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"internet","limit":10},"chars":5440,"isError":false,"ms":31}
+{"at":"2026-12-16T17:54:29.089Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"proposal","limit":10},"chars":2831,"isError":false,"ms":22}
+{"at":"2026-12-16T17:54:29.360Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"parking","limit":10},"chars":1605,"isError":false,"ms":19}
+{"at":"2026-12-16T17:54:29.622Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"weekend","limit":10},"chars":2908,"isError":false,"ms":22}
+{"at":"2026-12-16T17:54:29.870Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"relocation","limit":10},"chars":423,"isError":false,"ms":22}
+{"at":"2026-12-16T17:54:30.168Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"rate","limit":10},"chars":12510,"isError":false,"ms":27}
+{"at":"2026-12-16T17:54:30.408Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"personal data","limit":10},"chars":2899,"isError":false,"ms":26}
+{"at":"2026-12-16T17:54:30.695Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"coverage","limit":10},"chars":423,"isError":false,"ms":21}
+{"at":"2026-12-16T17:54:31.197Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"hours","limit":10},"chars":12718,"isError":false,"ms":23}
+{"at":"2026-12-16T17:54:32.316Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"travel booking","limit":10},"chars":2824,"isError":false,"ms":22}
+{"at":"2026-12-16T17:54:32.837Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"bandwidth","limit":10},"chars":1708,"isError":false,"ms":23}
+{"at":"2026-12-16T17:54:33.360Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"incident","limit":10},"chars":1633,"isError":false,"ms":27}
+{"at":"2026-12-16T17:54:33.610Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"quiet","limit":10},"chars":1614,"isError":false,"ms":24}
+{"at":"2026-12-16T17:54:33.922Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"access","limit":10},"chars":12552,"isError":false,"ms":24}
+{"at":"2026-12-16T17:54:34.150Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"calls","limit":10},"chars":5400,"isError":false,"ms":23}
+{"at":"2026-12-16T17:54:34.440Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"request","limit":10},"chars":12084,"isError":false,"ms":20}
+{"at":"2026-12-16T17:54:34.934Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"security","limit":10},"chars":12501,"isError":false,"ms":20}
+{"at":"2026-12-16T17:54:35.474Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"office","limit":10},"chars":12842,"isError":false,"ms":19}
+{"at":"2026-12-16T17:54:35.595Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"desk booking","limit":6},"chars":423,"isError":false,"ms":23}
+{"at":"2026-12-16T17:54:36.107Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"desk reservation","limit":6},"chars":423,"isError":false,"ms":26}
+{"at":"2026-12-16T17:54:36.626Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"workspace trial","limit":6},"chars":423,"isError":false,"ms":23}
+{"at":"2026-12-16T17:54:37.150Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"hot-desking","limit":6},"chars":423,"isError":false,"ms":22}
+{"at":"2026-12-16T17:54:37.761Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"relocation allowance","limit":5},"chars":423,"isError":false,"ms":32}
+{"at":"2026-12-16T17:54:37.767Z","tag":"B:b3","person":"alice.okafor","tool":"search_knowledge","args":{"query":"authenticator","limit":10},"chars":2803,"isError":false,"ms":28}
+{"at":"2026-12-16T17:54:37.830Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"neighbourhood","limit":6},"chars":423,"isError":false,"ms":18}
+{"at":"2026-12-16T17:54:38.353Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"family","limit":6},"chars":1614,"isError":false,"ms":20}
+{"at":"2026-12-16T17:54:38.374Z","tag":"B:b6","person":"hana.petrova","tool":"search_knowledge","args":{"query":"moving","limit":5},"chars":423,"isError":false,"ms":22}
+{"at":"2026-12-16T17:54:38.841Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"death","limit":6},"chars":423,"isError":false,"ms":20}
+{"at":"2026-12-16T17:54:39.327Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"special leave","limit":6},"chars":423,"isError":false,"ms":21}
+{"at":"2026-12-16T17:54:39.670Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"cafe","limit":10},"chars":1648,"isError":false,"ms":29}
+{"at":"2026-12-16T17:54:39.875Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"paid leave","limit":6},"chars":423,"isError":false,"ms":31}
+{"at":"2026-12-16T17:54:40.236Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"approval matrix","limit":10},"chars":1611,"isError":false,"ms":28}
+{"at":"2026-12-16T17:54:40.452Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"budget","limit":6},"chars":2899,"isError":false,"ms":19}
+{"at":"2026-12-16T17:54:40.772Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"payroll viewer","limit":10},"chars":423,"isError":false,"ms":27}
+{"at":"2026-12-16T17:54:41.008Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"policy change cost","limit":6},"chars":423,"isError":false,"ms":22}
+{"at":"2026-12-16T17:54:41.323Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"patch","limit":10},"chars":1728,"isError":false,"ms":26}
+{"at":"2026-12-16T17:54:41.541Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"finance","limit":6},"chars":7999,"isError":false,"ms":23}
+{"at":"2026-12-16T17:54:41.878Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"weekend","limit":10},"chars":2908,"isError":false,"ms":24}
+{"at":"2026-12-16T17:54:42.121Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"proposal","limit":6},"chars":2831,"isError":false,"ms":19}
+{"at":"2026-12-16T17:54:42.473Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"reimburse","limit":10},"chars":2824,"isError":false,"ms":19}
+{"at":"2026-12-16T17:54:42.696Z","tag":"B:b2","person":"alice.okafor","tool":"search_knowledge","args":{"query":"days ahead","limit":6},"chars":5306,"isError":false,"ms":20}
+{"at":"2026-12-16T17:54:42.991Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"broadband","limit":10},"chars":423,"isError":false,"ms":21}
+{"at":"2026-12-16T17:54:43.462Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"same email","limit":10},"chars":423,"isError":false,"ms":18}
+{"at":"2026-12-16T17:54:43.964Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"campaign","limit":10},"chars":423,"isError":false,"ms":21}
+{"at":"2026-12-16T17:54:44.457Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"outage","limit":10},"chars":1676,"isError":false,"ms":19}
+{"at":"2026-12-16T17:54:44.959Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"Tuesday","limit":10},"chars":1675,"isError":false,"ms":24}
+{"at":"2026-12-16T17:54:45.448Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"temporary access","limit":10},"chars":423,"isError":false,"ms":20}
+{"at":"2026-12-16T17:54:45.926Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"TAP","limit":10},"chars":1594,"isError":false,"ms":21}
+{"at":"2026-12-16T17:54:46.389Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"subsidy","limit":10},"chars":423,"isError":false,"ms":20}
+{"at":"2026-12-16T17:54:46.875Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"stipend","limit":10},"chars":423,"isError":false,"ms":21}
+{"at":"2026-12-16T17:54:47.357Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"price","limit":10},"chars":423,"isError":false,"ms":19}
+{"at":"2026-12-16T17:54:47.869Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"menu","limit":10},"chars":1529,"isError":false,"ms":22}
+{"at":"2026-12-16T17:54:51.267Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"outage","limit":10},"chars":1676,"isError":false,"ms":19}
+{"at":"2026-12-16T17:54:51.716Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"Tuesday","limit":10},"chars":1675,"isError":false,"ms":19}
+{"at":"2026-12-16T17:54:52.171Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"maintenance window","limit":10},"chars":423,"isError":false,"ms":20}
+{"at":"2026-12-16T17:54:52.628Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"freeze","limit":10},"chars":1675,"isError":false,"ms":21}
+{"at":"2026-12-16T17:54:53.099Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"change","limit":10},"chars":9947,"isError":false,"ms":20}
+{"at":"2026-12-16T17:54:53.630Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"calendar","limit":10},"chars":9923,"isError":false,"ms":28}
+{"at":"2026-12-16T17:54:54.174Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"office hours","limit":10},"chars":423,"isError":false,"ms":26}
+{"at":"2026-12-16T17:54:54.685Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"temporary","limit":10},"chars":2865,"isError":false,"ms":24}
+{"at":"2026-12-16T17:54:55.214Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"pass","limit":10},"chars":10261,"isError":false,"ms":24}
+{"at":"2026-12-16T17:54:55.739Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"major","limit":10},"chars":1704,"isError":false,"ms":26}
+{"at":"2026-12-16T17:54:56.219Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"mass","limit":10},"chars":423,"isError":false,"ms":20}
+{"at":"2026-12-16T17:54:56.749Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"attack","limit":10},"chars":423,"isError":false,"ms":24}
+{"at":"2026-12-16T17:54:57.246Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"approval","limit":10},"chars":12205,"isError":false,"ms":21}
+{"at":"2026-12-16T17:54:57.738Z","tag":"B:b5","person":"hana.petrova","tool":"search_knowledge","args":{"query":"access request","limit":10},"chars":1611,"isError":false,"ms":23}

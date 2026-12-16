@@ -1,0 +1,4 @@
+{"arm":"A","batch":"b2","tokens":133614,"tool_uses":3,"ms":9105}
+{"arm":"A","batch":"b1","tokens":139904,"tool_uses":4,"ms":15013}
+{"arm":"B","batch":"b1","tokens":124740,"tool_uses":12,"ms":37674}
+{"arm":"B","batch":"b2","tokens":124918,"tool_uses":10,"ms":45287}

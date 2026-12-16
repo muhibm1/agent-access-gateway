@@ -1,0 +1,22 @@
+[
+  {
+    "id": "P01",
+    "question": "how many counselling sessions can i get through the support line each year?"
+  },
+  {
+    "id": "P04",
+    "question": "my visitor needs the guest wifi on both a phone and a laptop, will one code cover that?"
+  },
+  {
+    "id": "P06",
+    "question": "i'm hosting someone at 7:30pm, what do i need to do and can i be in the building then?"
+  },
+  {
+    "id": "P08",
+    "question": "how many wrong password tries before my account locks?"
+  },
+  {
+    "id": "P10",
+    "question": "what percentage does the company put into my pension?"
+  }
+]

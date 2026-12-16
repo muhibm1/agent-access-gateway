@@ -1,0 +1,12 @@
+{"arm":"A","batch":"b6","tokens":135359,"tool_uses":3,"ms":16453}
+{"arm":"A","batch":"b5","tokens":135354,"tool_uses":3,"ms":21446}
+{"arm":"A","batch":"b3","tokens":141620,"tool_uses":4,"ms":25141}
+{"arm":"A","batch":"b4","tokens":136101,"tool_uses":3,"ms":25879}
+{"arm":"A","batch":"b1","tokens":142027,"tool_uses":4,"ms":28287}
+{"arm":"A","batch":"b2","tokens":144276,"tool_uses":5,"ms":40647}
+{"arm":"B","batch":"b4","tokens":137141,"tool_uses":9,"ms":82908}
+{"arm":"B","batch":"b6","tokens":137780,"tool_uses":10,"ms":87074}
+{"arm":"B","batch":"b1","tokens":136552,"tool_uses":11,"ms":87814}
+{"arm":"B","batch":"b3","tokens":133809,"tool_uses":10,"ms":92548}
+{"arm":"B","batch":"b2","tokens":145336,"tool_uses":9,"ms":100963}
+{"arm":"B","batch":"b5","tokens":144047,"tool_uses":11,"ms":116087}

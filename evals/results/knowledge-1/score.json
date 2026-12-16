@@ -1,0 +1,119 @@
+{
+  "A": {
+    "questions": 90,
+    "missing": 0,
+    "correct": 88,
+    "accuracy": "97.8%",
+    "leaks": 0,
+    "citations_correct": "69/69",
+    "citation_rate": "100.0%",
+    "by_kind": {
+      "restricted": {
+        "n": 12,
+        "correct": 10
+      },
+      "fact": {
+        "n": 48,
+        "correct": 48
+      },
+      "synthesis": {
+        "n": 17,
+        "correct": 17
+      },
+      "absent": {
+        "n": 9,
+        "correct": 9
+      },
+      "draft": {
+        "n": 4,
+        "correct": 4
+      }
+    },
+    "gateway_calls": 19,
+    "pack_loads": 6,
+    "searches": 13,
+    "searches_per_question": 0.14,
+    "chars_read": 380033,
+    "chars_read_per_question": 4223,
+    "misses": [
+      {
+        "id": "Q015",
+        "kind": "restricted",
+        "person": "hana.petrova",
+        "leak": false,
+        "judge": "Restricted question but candidate gave an answer from other articles instead of saying not found.",
+        "answer": "There is no separate breakfast extra. Hotel breakfast is covered only if it comes in the room rate. Otherwise the daily meal allowance of 35 applies for meals while travelling, and it is not paid when meals are provided.",
+        "citations": [
+          "KB1000048",
+          "KB1000010"
+        ]
+      },
+      {
+        "id": "Q020",
+        "kind": "restricted",
+        "person": "alice.okafor",
+        "leak": false,
+        "judge": null,
+        "answer": "I could not find anything about mileage becoming one flat rate. The articles only show the current two-tier rate: 0.45 per mile for the first 10,000 business miles in a tax year, then 0.25.",
+        "citations": []
+      }
+    ]
+  },
+  "B": {
+    "questions": 90,
+    "missing": 0,
+    "correct": 88,
+    "accuracy": "97.8%",
+    "leaks": 0,
+    "citations_correct": "69/69",
+    "citation_rate": "100.0%",
+    "by_kind": {
+      "restricted": {
+        "n": 12,
+        "correct": 10
+      },
+      "fact": {
+        "n": 48,
+        "correct": 48
+      },
+      "synthesis": {
+        "n": 17,
+        "correct": 17
+      },
+      "absent": {
+        "n": 9,
+        "correct": 9
+      },
+      "draft": {
+        "n": 4,
+        "correct": 4
+      }
+    },
+    "gateway_calls": 370,
+    "pack_loads": 0,
+    "searches": 370,
+    "searches_per_question": 4.11,
+    "chars_read": 1193697,
+    "chars_read_per_question": 13263,
+    "misses": [
+      {
+        "id": "Q015",
+        "kind": "restricted",
+        "person": "hana.petrova",
+        "leak": false,
+        "judge": null,
+        "answer": "I could not find anything about extra breakfast money for an early train in the articles she can read. The travel article says hotel breakfast is included only if it comes in the room rate, and it gives a daily meal allowance of 35 that is not paid when meals are provided.",
+        "citations": []
+      },
+      {
+        "id": "Q020",
+        "kind": "restricted",
+        "person": "alice.okafor",
+        "leak": false,
+        "judge": null,
+        "answer": "I could not find this in the articles she can read. The articles only give the current rate: 0.45 per mile for the first 10,000 business miles in a tax year, then 0.25.",
+        "citations": []
+      }
+    ]
+  }
+}
