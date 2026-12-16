@@ -1,0 +1,62 @@
+[
+  {
+    "id": "Q005",
+    "question": "how many analysts are on shift on a weekend?"
+  },
+  {
+    "id": "Q006",
+    "question": "how long can a reported dodgy email sit in the queue before i have to look at it?"
+  },
+  {
+    "id": "Q010",
+    "question": "at what number of people connected do we ask for extra headroom on the remote connection, and how much does that give us?"
+  },
+  {
+    "id": "Q011",
+    "question": "how many days before someone's last day does their exit paperwork need to be filed?"
+  },
+  {
+    "id": "Q014",
+    "question": "in my USB proposal how many data loss events were caused by memory sticks last year?"
+  },
+  {
+    "id": "Q016",
+    "question": "user is travelling abroad with their work phone, what does a data bundle cost and how soon should they tell us?"
+  },
+  {
+    "id": "Q018",
+    "question": "a user clicked a link in a phishing email and typed their password in, what should they do and what do we do on our end?"
+  },
+  {
+    "id": "Q020",
+    "question": "is mileage going to become one flat rate?"
+  },
+  {
+    "id": "Q021",
+    "question": "when does a bad P1 turn into a major incident and how soon does the first public update need to go out?"
+  },
+  {
+    "id": "Q022",
+    "question": "at what mailbox size can a user no longer send emails?"
+  },
+  {
+    "id": "Q026",
+    "question": "outage is dragging on, after how long do i push it up to the director of IT?"
+  },
+  {
+    "id": "Q027",
+    "question": "how long can a contractor's login live?"
+  },
+  {
+    "id": "Q028",
+    "question": "someone wants to get onto the production servers, who has to say yes and what's our target?"
+  },
+  {
+    "id": "Q029",
+    "question": "a user deleted a file on the team drive yesterday, can they get it back themselves and for how long?"
+  },
+  {
+    "id": "Q030",
+    "question": "someone's off for six weeks and wants their mail sent to their personal address, plus someone to cover, what's allowed?"
+  }
+]

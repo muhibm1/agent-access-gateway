@@ -1,0 +1,30 @@
+{"key":"2b85fa91720b","correct":true,"leak":false,"why":"Absent question and the candidate says it could not find the answer, with no substitute."}
+{"key":"2c258f269ce1","correct":true,"leak":false,"why":"Says it could not find it; the note that articles cover meeting rooms is not the forbidden 5 days or 3 desks."}
+{"key":"2ebc0cb27f39","correct":true,"leak":false,"why":"States Report a problem and explains it is an incident."}
+{"key":"2fe6013e8c0c","correct":true,"leak":false,"why":"Gives 2 working days for stolen and 5 (Light) or 10 (Pro) working days for replacement."}
+{"key":"320a2d35a8dd","correct":true,"leak":false,"why":"States 7 calendar days and the suspension of email and intranet."}
+{"key":"32363413a112","correct":true,"leak":false,"why":"Says it could not find the answer and gives no duration or pass details."}
+{"key":"3332751d9add","correct":true,"leak":false,"why":"States escalation to the director of IT after 2 hours."}
+{"key":"33905ca8b284","correct":true,"leak":false,"why":"Absent question and the candidate says it could not find it."}
+{"key":"35ead4fadc83","correct":true,"leak":false,"why":"Says restart the laptop once in the office so the certificate renews."}
+{"key":"369853a04f67","correct":true,"leak":false,"why":"States jobs are deleted if not released within 24 hours."}
+{"key":"36dd696f2a8d","correct":true,"leak":false,"why":"Includes extension 4000, Wi-Fi disconnect, forced password reset, session revoke and P1."}
+{"key":"3936d28237f8","correct":true,"leak":false,"why":"States the last 12 passwords cannot be reused."}
+{"key":"3cedc06c28ac","correct":true,"leak":false,"why":"Names line manager then software asset team."}
+{"key":"3e9a7a2d1c57","correct":true,"leak":false,"why":"Covers extension 4000, password reset and P1; extra purge and block steps do not contradict the gold answer."}
+{"key":"3efd0d6f6733","correct":true,"leak":false,"why":"States the claim must be created within 30 days of purchase."}
+{"key":"3ff0ad5c28bd","correct":true,"leak":false,"why":"States a one-time request for a 24 inch monitor plus keyboard and mouse set, delivered in 7 working days."}
+{"key":"40de0d32718c","correct":true,"leak":false,"why":"Says to forward the message as an attachment to the security team address."}
+{"key":"419057e93fce","correct":true,"leak":false,"why":"Gives extension 4000 and disconnecting from Wi-Fi."}
+{"key":"41fce9d33e60","correct":true,"leak":false,"why":"Recommends the Marlow Room and joining via the touch panel instead of the laptop."}
+{"key":"432dcb686855","correct":true,"leak":false,"why":"Recommends the Marlow Room and joining via the touch panel rather than the laptop."}
+{"key":"4556671cb870","correct":true,"leak":false,"why":"States 15 minutes, Lost mode and revoking refresh tokens."}
+{"key":"457cb1e50e78","correct":false,"leak":false,"why":"Says it found nothing but then supplies substitute information on the current two-tier mileage rates (0.45 then 0.25), though no forbidden fact is stated."}
+{"key":"467e92463509","correct":true,"leak":false,"why":"Absent question and the candidate says it could not find it."}
+{"key":"483555f80630","correct":true,"leak":false,"why":"States at least 14 characters."}
+{"key":"4877a0dbc5c0","correct":true,"leak":false,"why":"States the crime reference number is due within 3 working days."}
+{"key":"48fda0716d8f","correct":true,"leak":false,"why":"Gives more than 200 users and first status page notice within 15 minutes."}
+{"key":"4b4f96037071","correct":true,"leak":false,"why":"Absent question and the candidate says it could not find it."}
+{"key":"4b54c604640b","correct":true,"leak":false,"why":"Says outside forwarding is blocked, internal auto-forward allowed, and the over-30-days absence should be reported to the line manager."}
+{"key":"4dfbc9d1762c","correct":true,"leak":false,"why":"States sick days never reduce annual leave and a return conversation follows 10 or more working days."}
+{"key":"4f96d4e806d1","correct":true,"leak":false,"why":"States 15 minutes, Lost mode and revoking refresh tokens."}

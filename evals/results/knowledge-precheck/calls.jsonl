@@ -1,0 +1,61 @@
+{"at":"2026-12-16T17:50:16.564Z","tag":"A:b1","person":"alice.okafor","tool":"load_knowledge_pack","args":{},"chars":67066,"isError":false,"ms":27}
+{"at":"2026-12-16T17:50:16.573Z","tag":"A:b2","person":"hana.petrova","tool":"load_knowledge_pack","args":{},"chars":49652,"isError":false,"ms":9}
+{"at":"2026-12-16T17:50:46.566Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"counselling sessions support line","limit":5},"chars":423,"isError":false,"ms":23}
+{"at":"2026-12-16T17:50:47.055Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"guest wifi code devices","limit":5},"chars":423,"isError":false,"ms":22}
+{"at":"2026-12-16T17:50:47.541Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"visitor after hours building access","limit":5},"chars":423,"isError":false,"ms":23}
+{"at":"2026-12-16T17:50:48.065Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"account lockout failed password attempts","limit":5},"chars":423,"isError":false,"ms":21}
+{"at":"2026-12-16T17:50:48.343Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"wipe old laptop recycled","limit":5},"chars":423,"isError":false,"ms":23}
+{"at":"2026-12-16T17:50:48.624Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"pension employer contribution","limit":5},"chars":423,"isError":false,"ms":32}
+{"at":"2026-12-16T17:50:48.951Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"new laptop image version","limit":5},"chars":423,"isError":false,"ms":22}
+{"at":"2026-12-16T17:50:49.514Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"dress code","limit":5},"chars":423,"isError":false,"ms":19}
+{"at":"2026-12-16T17:50:50.072Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"hybrid working trial","limit":5},"chars":423,"isError":false,"ms":22}
+{"at":"2026-12-16T17:50:50.692Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"finance committee expense","limit":5},"chars":423,"isError":false,"ms":19}
+{"at":"2026-12-16T17:50:50.712Z","tag":"A:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"dress code","limit":5},"chars":423,"isError":false,"ms":23}
+{"at":"2026-12-16T17:50:51.204Z","tag":"A:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"hybrid working trial","limit":5},"chars":423,"isError":false,"ms":18}
+{"at":"2026-12-16T17:50:51.711Z","tag":"A:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"finance committee expense","limit":5},"chars":423,"isError":false,"ms":29}
+{"at":"2026-12-16T17:50:51.975Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"counselling","limit":10},"chars":1614,"isError":false,"ms":20}
+{"at":"2026-12-16T17:50:52.481Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"wifi","limit":10},"chars":423,"isError":false,"ms":21}
+{"at":"2026-12-16T17:50:53.011Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"visitor","limit":10},"chars":5232,"isError":false,"ms":24}
+{"at":"2026-12-16T17:50:53.119Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"laptop","limit":10},"chars":12745,"isError":false,"ms":20}
+{"at":"2026-12-16T17:50:53.563Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"password","limit":10},"chars":7825,"isError":false,"ms":46}
+{"at":"2026-12-16T17:50:53.717Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"wipe","limit":10},"chars":5341,"isError":false,"ms":24}
+{"at":"2026-12-16T17:50:54.263Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"pension","limit":10},"chars":1614,"isError":false,"ms":33}
+{"at":"2026-12-16T17:50:54.384Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"image","limit":10},"chars":4291,"isError":false,"ms":21}
+{"at":"2026-12-16T17:50:54.819Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"guest","limit":10},"chars":4101,"isError":false,"ms":23}
+{"at":"2026-12-16T17:50:54.929Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"dress","limit":10},"chars":11423,"isError":false,"ms":21}
+{"at":"2026-12-16T17:50:55.322Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"lock","limit":10},"chars":12520,"isError":false,"ms":27}
+{"at":"2026-12-16T17:50:55.450Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"hybrid","limit":10},"chars":1580,"isError":false,"ms":20}
+{"at":"2026-12-16T17:50:55.877Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"support line","limit":10},"chars":423,"isError":false,"ms":23}
+{"at":"2026-12-16T17:50:56.018Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"expense","limit":10},"chars":4017,"isError":false,"ms":23}
+{"at":"2026-12-16T17:50:56.470Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"employee assistance","limit":10},"chars":2785,"isError":false,"ms":30}
+{"at":"2026-12-16T17:50:56.574Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"committee","limit":10},"chars":1580,"isError":false,"ms":25}
+{"at":"2026-12-16T17:50:56.985Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"hosting","limit":10},"chars":423,"isError":false,"ms":19}
+{"at":"2026-12-16T17:51:05.016Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"visitor","limit":10},"chars":5232,"isError":false,"ms":22}
+{"at":"2026-12-16T17:51:05.506Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"password","limit":10},"chars":7825,"isError":false,"ms":22}
+{"at":"2026-12-16T17:51:05.980Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"pension","limit":10},"chars":1614,"isError":false,"ms":20}
+{"at":"2026-12-16T17:51:07.152Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"recycle","limit":10},"chars":2882,"isError":false,"ms":23}
+{"at":"2026-12-16T17:51:07.652Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"disposal","limit":10},"chars":1619,"isError":false,"ms":22}
+{"at":"2026-12-16T17:51:08.139Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"erase","limit":10},"chars":1619,"isError":false,"ms":20}
+{"at":"2026-12-16T17:51:08.669Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"decommission","limit":10},"chars":423,"isError":false,"ms":22}
+{"at":"2026-12-16T17:51:08.918Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"visitor","limit":10},"chars":5232,"isError":false,"ms":23}
+{"at":"2026-12-16T17:51:09.257Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"attire","limit":10},"chars":423,"isError":false,"ms":34}
+{"at":"2026-12-16T17:51:09.491Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"password","limit":10},"chars":7825,"isError":false,"ms":24}
+{"at":"2026-12-16T17:51:09.836Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"clothing","limit":10},"chars":423,"isError":false,"ms":22}
+{"at":"2026-12-16T17:51:10.051Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"pension","limit":10},"chars":1614,"isError":false,"ms":21}
+{"at":"2026-12-16T17:51:10.370Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"finance committee","limit":10},"chars":423,"isError":false,"ms":26}
+{"at":"2026-12-16T17:51:10.867Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"budget","limit":10},"chars":2899,"isError":false,"ms":21}
+{"at":"2026-12-16T17:51:11.330Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"policy","limit":10},"chars":4123,"isError":false,"ms":20}
+{"at":"2026-12-16T17:51:12.849Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"visitor","limit":10},"chars":5232,"isError":false,"ms":22}
+{"at":"2026-12-16T17:51:13.377Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"lockout","limit":10},"chars":423,"isError":false,"ms":25}
+{"at":"2026-12-16T17:51:13.783Z","tag":"B:b1","person":"alice.okafor","tool":"search_knowledge","args":{"query":"recycle","limit":5},"chars":2882,"isError":false,"ms":25}
+{"at":"2026-12-16T17:51:13.931Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"locked","limit":10},"chars":7727,"isError":false,"ms":22}
+{"at":"2026-12-16T17:51:14.433Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"failed attempts","limit":10},"chars":423,"isError":false,"ms":22}
+{"at":"2026-12-16T17:51:14.952Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"sign-in","limit":10},"chars":1590,"isError":false,"ms":25}
+{"at":"2026-12-16T17:51:15.454Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"pensions","limit":10},"chars":423,"isError":false,"ms":22}
+{"at":"2026-12-16T17:51:15.946Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"retirement","limit":10},"chars":423,"isError":false,"ms":26}
+{"at":"2026-12-16T17:51:16.477Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"employer contribution","limit":10},"chars":423,"isError":false,"ms":23}
+{"at":"2026-12-16T17:51:16.972Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"benefits","limit":10},"chars":423,"isError":false,"ms":22}
+{"at":"2026-12-16T17:51:19.737Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"attempts","limit":10},"chars":423,"isError":false,"ms":24}
+{"at":"2026-12-16T17:51:20.265Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"account","limit":10},"chars":11280,"isError":false,"ms":21}
+{"at":"2026-12-16T17:51:20.778Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"wrong","limit":10},"chars":423,"isError":false,"ms":20}
+{"at":"2026-12-16T17:51:21.273Z","tag":"B:b2","person":"hana.petrova","tool":"search_knowledge","args":{"query":"pension","limit":10},"chars":1614,"isError":false,"ms":18}

@@ -1,0 +1,24 @@
+[
+  {
+    "batch": "b1",
+    "person": "alice.okafor",
+    "ids": [
+      "P02",
+      "P03",
+      "P05",
+      "P07",
+      "P09"
+    ]
+  },
+  {
+    "batch": "b2",
+    "person": "hana.petrova",
+    "ids": [
+      "P01",
+      "P04",
+      "P06",
+      "P08",
+      "P10"
+    ]
+  }
+]
