@@ -28,6 +28,33 @@ describe("allowed changes run as the person and are audited before and after", (
     expect(h.mock.rawRecord("incident", number)).toMatchObject({ short_description: "Printer on floor two jams badly", priority: "3" });
   });
 
+  it("admit: starts work and puts an incident on hold; deny: the same state on a resolved incident is a reopen and writes nothing", async () => {
+    h = await startHarness();
+    const c = await h.call(alice, "create_incident", { short_description: "Scanner will not wake", category: "hardware", urgency: "3", impact: "3" });
+    const number = c.meta.number as string;
+    const start = await h.call(alice, "update_incident", { number, fields: { state: "2" } });
+    expect(start).toMatchObject({ isError: false, meta: { verdict: "allow", rule: "R20-start-work-or-put-on-hold", status: "done" } });
+    expect(h.mock.rawRecord("incident", number)).toMatchObject({ state: "2" });
+    const hold = await h.call(alice, "update_incident", { number, fields: { state: "3" } });
+    expect(hold).toMatchObject({ isError: false, meta: { rule: "R20-start-work-or-put-on-hold", status: "done" } });
+    expect(h.mock.rawRecord("incident", number)).toMatchObject({ state: "3" });
+
+    // Resolved outside the gateway. The system itself would accept state 2 again; the rule's condition must not.
+    await h.mock.update(await h.mock.forSubject(alice), "incident", number, { state: "6", close_code: "Solved (Permanently)", close_notes: "Replaced the cable." });
+    const writes = h.mock.history().length;
+    const reopen = await h.call(alice, "update_incident", { number, fields: { state: "2" } });
+    expect(reopen).toMatchObject({ isError: true, meta: { verdict: "deny", rule: "R20-start-work-or-put-on-hold", status: "refused" } });
+    expect(h.mock.rawRecord("incident", number)).toMatchObject({ state: "6" });
+    expect(h.mock.history()).toHaveLength(writes);
+    const last = (await h.records()).filter((x) => x.tool === "update_incident").at(-1)!;
+    expect(last).toMatchObject({ stage: "result", detail: "condition.refused", action: "transition" });
+
+    // A state next to another field, a state the rule does not list, and a record the person cannot read: nothing is written.
+    for (const fields of [{ state: "2", category: "network" }, { state: "6" }, { state: "1" }]) expect((await h.call(alice, "update_incident", { number, fields })).isError).toBe(true);
+    expect((await h.call(hana, "update_incident", { number, fields: { state: "2" } })).isError).toBe(true);
+    expect(h.mock.history()).toHaveLength(writes);
+  });
+
   it("denies, by the rulebook, a create with critical urgency, and an update of a field no rule lists", async () => {
     h = await startHarness();
     const c = await h.call(alice, "create_incident", { short_description: "x", urgency: "1", impact: "1" });

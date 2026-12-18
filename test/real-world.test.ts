@@ -58,15 +58,22 @@ describe("rulebook count over a real-format log", () => {
       row({ sys_mod_count: "3", sys_updated_at: "29/2/2016 04:00", incident_state: "Active", assigned_to: "Resolver 89", category: "Category 40" }),
       row({ sys_mod_count: "4", sys_updated_at: "29/2/2016 11:29", incident_state: "Resolved", assigned_to: "Resolver 89", category: "Category 40" }),
       row({ sys_mod_count: "5", sys_updated_at: "5/3/2016 12:00", incident_state: "Closed", assigned_to: "Resolver 89", category: "Category 40", active: "false" }),
+      row({ number: "INC0000046" }),
+      row({ number: "INC0000046", sys_mod_count: "1", sys_updated_at: "29/2/2016 02:00", incident_state: "Awaiting User Info" }),
+      row({ number: "INC0000046", sys_mod_count: "2", sys_updated_at: "29/2/2016 03:00", incident_state: "Resolved" }),
+      row({ number: "INC0000046", sys_mod_count: "3", sys_updated_at: "29/2/2016 04:00", incident_state: "Active" }),
     ].join("\n") + "\n");
     const r = coverage(csv);
-    expect(r.updates).toBe(5);
+    expect(r.updates).toBe(8);
     expect(r.noTrackedChange).toBe(1);
     expect(r.autoClose).toBe(1);
     const verdict = (name: string) => r.kinds.find((k) => k.name.startsWith(name))?.verdicts;
     expect(verdict("recategorise")).toEqual({ allow: 1 });
     expect(verdict("change the assignee")).toEqual({ ask: 1 });
-    expect(verdict("start or resume work")).toEqual({ deny: 1 });
-    expect(verdict("resolve")).toEqual({ ask: 1 });
+    // Starting work and putting on hold are let through; the same state written to a resolved ticket is a reopen, and refused.
+    expect(verdict("start or resume work")).toEqual({ allow: 1 });
+    expect(verdict("put on hold")).toEqual({ allow: 1 });
+    expect(verdict("reopen")).toEqual({ deny: 1 });
+    expect(verdict("resolve")).toEqual({ ask: 2 });
   });
 });

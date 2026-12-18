@@ -68,6 +68,26 @@ describe("rulebook: allowed changes", () => {
     expect(rb.check(req("update", "incident", { changes: { description: "x" } })).verdict).toBe("deny");
     expect(rb.check(req("update", "incident", {})).verdict).toBe("allow");
   });
+
+  it("R20 admit: start work (state 2) or put on hold (state 3), only while the record is new, in progress or on hold; deny: any other state, another field, or the read-only app", () => {
+    for (const state of ["2", "3"]) {
+      const d = rb.check(req("transition", "incident", { changes: { state } }));
+      expect(d).toMatchObject({ verdict: "allow", ruleId: "R20-start-work-or-put-on-hold", countsAgainstCap: true });
+      expect(d.currentAllow).toEqual({ state: ["1", "2", "3"] });
+    }
+    for (const state of ["1", "6", "7", "8", "02", " 2", ""]) expect(rb.check(req("transition", "incident", { changes: { state } })), state).toMatchObject({ verdict: "deny", reason: "value-not-listed" });
+    expect(rb.check(req("transition", "incident", { changes: { state: "2", close_code: "x" } }))).toMatchObject({ verdict: "deny", reason: "field-not-listed" });
+    expect(rb.check(req("transition", "incident", { changes: { state: "2" } }, { agentApp: "agent-readonly" }))).toMatchObject({ verdict: "deny", ruleId: "D04-read-only-agent-apps" });
+    // A state sent as a plain update, or next to other fields, is still refused.
+    expect(rb.check(req("update", "incident", { changes: { state: "2" } })).verdict).toBe("deny");
+    expect(rb.check(req("update", "incident", { changes: { state: "2", category: "network" } })).verdict).toBe("deny");
+  });
+
+  it("a rule's condition on the record's current values must list at least one value", () => {
+    const rule = { id: "x", effect: "allow", actions: ["transition"], tables: ["incident"], fields: ["state"] };
+    expect(() => parseRulebook({ version: "t", approverGroups: [], rules: [{ ...rule, currentAllow: { state: [] } }] })).toThrow();
+    expect(new Rulebook(parseRulebook({ version: "t", approverGroups: [], rules: [{ ...rule, currentAllow: { state: ["1"] } }] })).check(req("transition", "incident", { changes: { state: "2" } })).currentAllow).toEqual({ state: ["1"] });
+  });
 });
 
 describe("rulebook: changes that need a person's approval", () => {

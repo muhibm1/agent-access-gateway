@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-11.1",
+  "version": "2026-12-18.1",
   "approverGroups": ["team-managers", "change-managers"],
   "rules": [
     { "id": "R00-whoami", "effect": "allow", "actions": ["whoami"], "tables": ["gateway"] },
@@ -22,6 +22,7 @@
     { "id": "R17-jira-highest-priority-needs-approval", "effect": "ask", "actions": ["raise_priority_critical"], "tables": ["jira_issue"], "fields": ["priority"], "valueAllow": { "priority": ["Highest"] }, "countsAgainstCap": true },
     { "id": "R18-keep-and-read-own-notes", "effect": "allow", "actions": ["remember", "recall"], "tables": ["gateway_memory"], "scopes": ["own", "team"] },
     { "id": "R19-privacy-office-erases-a-person", "effect": "allow", "actions": ["erase_person"], "tables": ["gateway_memory"], "scopes": ["company"], "groups": ["privacy-office"] },
+    { "id": "R20-start-work-or-put-on-hold", "effect": "allow", "actions": ["transition"], "tables": ["incident"], "fields": ["state"], "valueAllow": { "state": ["2", "3"] }, "currentAllow": { "state": ["1", "2", "3"] }, "countsAgainstCap": true },
     { "id": "D01-never-delete", "effect": "deny", "actions": ["delete"], "tables": ["*"] },
     { "id": "D02-never-change-users-or-roles", "effect": "deny", "actions": ["user_admin"], "tables": ["*"] },
     { "id": "D03-never-bulk-update", "effect": "deny", "actions": ["bulk_update"], "tables": ["*"] },

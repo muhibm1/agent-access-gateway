@@ -10,7 +10,7 @@ import type { PauseSwitch } from "./pause.js";
 import { MemoryRefused } from "./memory/lineage.js";
 import type { KnowledgePacks } from "./knowledge/pack.js";
 import { MEMORY_TABLE, type MemoryService, MemoryUnavailableError } from "./memory/service.js";
-import { CredentialNeededError, type DownstreamIdentity, type ServiceNowClient, ServiceNowError, type WriteResult } from "./servicenow/client.js";
+import { type ActingIdentity, CredentialNeededError, type DownstreamIdentity, type ServiceNowClient, ServiceNowError, type WriteResult } from "./servicenow/client.js";
 import { ServiceNowUnavailableError } from "./servicenow/rest.js";
 import { type Plan, type ToolDef, SCOPE_READ, SCOPE_WRITE } from "./tools.js";
 import type { CallerIdentity, RuleDecision } from "./types.js";
@@ -258,6 +258,16 @@ export class Pipeline {
     return outcome;
   }
 
+  /** Reads the record as the person and returns the first field whose current value the rule does not list, if any. */
+  private async unmetCondition(who: ActingIdentity, plan: Plan, currentAllow: Record<string, string[]>): Promise<{ field: string; allowed: string[]; found: string } | undefined> {
+    const row = await this.deps.client.get(who, plan.table, plan.recordId ?? "");
+    for (const [field, allowed] of Object.entries(currentAllow)) {
+      const now = row[field];
+      if (typeof now !== "string" || !allowed.includes(now)) return { field, allowed, found: typeof now === "string" && now !== "" ? now : "not set" };
+    }
+    return undefined;
+  }
+
   /** Counts the change, records the intent, acts as the person and records the result. */
   private async execute(ctx: Ctx): Promise<ToolOutcome> {
     const d = this.deps;
@@ -282,7 +292,13 @@ export class Pipeline {
     let refusedBeforeQueue = false;
     try {
       const who = await d.identities.forSubject(caller.subject, plan.table);
-      if (decision.verdict === "ask") {
+      // A rule may only apply while the record holds certain values (a work state move is not a reopen). The record is
+      // read as the person; a value outside the list, a missing field or a failed read all mean nothing is written.
+      const unmet = decision.currentAllow && plan.write === "update" ? await this.unmetCondition(who, plan, decision.currentAllow) : undefined;
+      if (unmet) {
+        result = { ...result, downstreamStatus: 200, detail: "condition.refused" };
+        outcome = { ok: false, meta: { verdict: "deny", rule: decision.ruleId, status: "refused", message: `The rulebook allows this change only while ${unmet.field} is ${unmet.allowed.join(" or ")}. It is ${unmet.found}, so nothing was changed.` } };
+      } else if (decision.verdict === "ask") {
         // Ask ServiceNow first, as the person, whether it would let them make this change at all. A change the person
         // could never make is refused now rather than queued for an approver who cannot make it possible.
         if (plan.write === "update" && d.client.checkWrite) {

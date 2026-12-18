@@ -26,11 +26,14 @@ export function coverage(csv: string): { kinds: Kind[]; updates: number; noTrack
   const rulebook = loadRulebook(defaultRulebookPath());
   const log = loadLog(csv);
   const kinds = new Map<string, Kind>();
-  const ask = (name: string, action: string, changes: Record<string, string>): void => {
+  // `current` holds the record's values before the change, for rules that apply only while the record is in certain states.
+  const ask = (name: string, action: string, changes: Record<string, string>, current: Record<string, string> = {}): void => {
     const d = rulebook.check({ subject: "resolver", groups: ["a-group"], agentApp: AGENT_APP, action, resource: { table: "incident", recordId: "INC0000001", changes } });
+    const unmet = d.verdict !== "deny" && Object.entries(d.currentAllow ?? {}).some(([f, allowed]) => !allowed.includes(current[f] ?? ""));
+    const verdict = unmet ? "deny" : d.verdict;
     const k = kinds.get(name) ?? { name, count: 0, verdicts: {} };
     k.count++;
-    k.verdicts[d.verdict] = (k.verdicts[d.verdict] ?? 0) + 1;
+    k.verdicts[verdict] = (k.verdicts[verdict] ?? 0) + 1;
     kinds.set(name, k);
   };
   let updates = 0, noTrackedChange = 0, autoClose = 0;
@@ -50,9 +53,12 @@ export function coverage(csv: string): { kinds: Kind[]; updates: number; noTrack
         tracked = true;
         if (b.incident_state === "Closed") autoClose++;
         else if (b.incident_state === "Resolved") ask("resolve", "resolve", { state: "6", close_code: b.closed_code!, close_notes: "notes" });
-        else if (a.incident_state === "Resolved" || a.incident_state === "Closed") ask("reopen", "update", { state: STATE[b.incident_state!]! });
-        else if (b.incident_state === "Active") ask("start or resume work (state to Active)", "update", { state: "2" });
-        else ask("put on hold (state to Awaiting ...)", "update", { state: "3" });
+        else {
+          const to = { state: STATE[b.incident_state!]! }, from = { state: STATE[a.incident_state!] ?? "" };
+          if (a.incident_state === "Resolved" || a.incident_state === "Closed") ask("reopen", classifyUpdate(to), to, from);
+          else if (b.incident_state === "Active") ask("start or resume work (state to Active)", classifyUpdate(to), to, from);
+          else ask("put on hold (state to Awaiting ...)", classifyUpdate(to), to, from);
+        }
       }
       if (!tracked) noTrackedChange++;
     }

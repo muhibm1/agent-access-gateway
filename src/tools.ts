@@ -203,7 +203,7 @@ export function buildTools(opts: ToolOptions = {}): ToolDef[] {
     }),
     define({
       name: "update_incident", title: "Update an incident", kind: "write",
-      description: "Change fields of an incident as you. Listed fields: short_description, category, subcategory, priority 2 to 5. Changing assigned_to or assignment_group, or setting priority 1 (critical), needs another person's approval and returns a pending proposal. Send the same client_request_id when you retry, so the change is made only once.",
+      description: "Change fields of an incident as you. Listed fields: short_description, category, subcategory, priority 2 to 5. To start work or put an incident on hold, send state alone: 2 (in progress) or 3 (on hold), on an incident that is not resolved or closed. Changing assigned_to or assignment_group, or setting priority 1 (critical), needs another person's approval and returns a pending proposal. Send the same client_request_id when you retry, so the change is made only once.",
       shape: { number: incNumber, fields: z.record(z.string().max(64), z.string().max(2000)).refine((o) => Object.keys(o).length > 0 && Object.keys(o).length <= 10, "Between 1 and 10 fields"), client_request_id: clientRequestId.optional() },
       plan: (a) => {
         const action = classifyUpdate(a.fields);
@@ -213,6 +213,7 @@ export function buildTools(opts: ToolOptions = {}): ToolDef[] {
       },
       probes: [
         { label: "update listed fields", plan: { action: "update", table: "incident", changes: { short_description: "x" } } },
+        { label: "start work or put on hold", plan: { action: "transition", table: "incident", changes: { state: "2" } } },
         { label: "reassign (needs approval)", plan: { action: "reassign", table: "incident", changes: { assignment_group: "x" } } },
         { label: "raise priority to critical (needs approval)", plan: { action: "raise_priority_critical", table: "incident", changes: { priority: "1" } } },
       ],
@@ -409,11 +410,14 @@ function memoryTools(): ToolDef[] {
   ];
 }
 
-/** Decides which rulebook action an update is: reassigning and raising priority to critical are their own, stricter actions. */
+/** Decides which rulebook action an update is: reassigning, raising priority to critical and a move of state are their own actions. */
 export function classifyUpdate(fields: Record<string, string>): Action {
   if ("assigned_to" in fields || "assignment_group" in fields) return "reassign";
   const p = fields.priority;
   if (p !== undefined && isCriticalPriority(p)) return "raise_priority_critical";
+  // A change of state alone is a move through the work states, with its own rule. Mixed with other fields it stays an update.
+  const keys = Object.keys(fields);
+  if (keys.length === 1 && keys[0] === "state") return "transition";
   return "update";
 }
 

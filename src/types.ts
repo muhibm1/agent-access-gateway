@@ -58,6 +58,8 @@ export interface RuleDecision {
   replyFields?: string[];
   /** True when the change counts against the person's daily cap. */
   countsAgainstCap?: boolean;
+  /** Values the record must hold now, by field. The pipeline reads the record as the person and refuses the change otherwise. */
+  currentAllow?: Record<string, string[]>;
   /** Short machine-readable reason. */
   reason?: string;
 }
