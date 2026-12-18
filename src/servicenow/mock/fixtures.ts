@@ -10,6 +10,10 @@ export interface FixtureData {
   incidents: Row[];
   kb: Row[];
   changes: Row[];
+  /** Extra category names the instance accepts, for data whose categories are not the built-in ones. */
+  categories?: string[];
+  /** The number given to the first incident created at run time; the default follows on from the seeded ones. */
+  firstNewIncident?: number;
 }
 
 /** The six people the tests sign in as. */

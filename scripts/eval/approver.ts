@@ -2,13 +2,13 @@ import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { sha256 } from "../../src/util.js";
 import {
-  appendJsonl, isMain, parseArgs, personByUser, readJsonl, readRunInfo, readState, rebuildBackend, RunClock, runDir, SECONDS_PER_CALL, withRunLock, writeState,
+  APPROVERS, appendJsonl, isMain, parseArgs, personByUser, readJsonl, readRunInfo, readState, rebuildBackend, RunClock, runDir, SECONDS_PER_CALL, withRunLock, writeState,
 } from "./common.js";
 import { buildArmAGateway, callTool, saveArmA, type TranscriptLine } from "./tool.js";
 import { readManifest } from "./wrapper.js";
 
 /** The approvers the written rule (evals/approver-rule.md) tries, in this order. */
-export const APPROVER_ORDER = ["carla.mendes", "dmitri.volkov"];
+export const APPROVER_ORDER = APPROVERS;
 
 /** Codes that mean "this approver may not approve this one; try the next approver". */
 const TRY_NEXT = new Set(["self_approval", "not_an_approver", "approver_cannot_read"]);

@@ -58,6 +58,7 @@ export class MockServiceNow implements ServiceNowClient, DownstreamIdentity {
   private readonly log: HistoryEntry[] = [];
   private readonly issued = new WeakSet<object>();
   private nextIncident: number;
+  private readonly categories: Set<string>;
 
   /** Seeds a fresh instance from the fixtures; each instance has its own copy of the data. */
   constructor(private readonly clock: Clock = systemClock, data: FixtureData = buildFixtures()) {
@@ -67,7 +68,8 @@ export class MockServiceNow implements ServiceNowClient, DownstreamIdentity {
     this.members = copy.members;
     this.roles = copy.roles;
     this.tables = { incident: copy.incidents, kb_knowledge: copy.kb, change_request: copy.changes };
-    this.nextIncident = 10000 + copy.incidents.length + 1;
+    this.nextIncident = copy.firstNewIncident ?? 10000 + copy.incidents.length + 1;
+    this.categories = new Set([...CATEGORIES, ...(copy.categories ?? [])]);
   }
 
   /** Returns an identity for a known, active person, or throws 401. */
@@ -124,7 +126,7 @@ export class MockServiceNow implements ServiceNowClient, DownstreamIdentity {
     }
     if (!fields.short_description?.trim()) throw new ServiceNowError(400, "short_description is required");
     const category = fields.category ?? "inquiry";
-    if (!CATEGORIES.has(category)) throw new ServiceNowError(400, "Invalid category");
+    if (!this.categories.has(category)) throw new ServiceNowError(400, "Invalid category");
     const urgency = fields.urgency ?? "3";
     const impact = fields.impact ?? "3";
     if (!["1", "2", "3"].includes(urgency) || !["1", "2", "3"].includes(impact)) throw new ServiceNowError(400, "urgency and impact must be 1, 2 or 3");
@@ -183,7 +185,7 @@ export class MockServiceNow implements ServiceNowClient, DownstreamIdentity {
       if (f === "work_notes") next.work_notes = `${next.work_notes ? next.work_notes + "\n" : ""}[${now} ${p.userName}] ${v}`;
       else next[f] = v;
     }
-    if (fields.category !== undefined && !CATEGORIES.has(fields.category)) throw new ServiceNowError(400, "Invalid category");
+    if (fields.category !== undefined && !this.categories.has(fields.category)) throw new ServiceNowError(400, "Invalid category");
     if (fields.priority !== undefined && !/^[1-5]$/.test(fields.priority)) throw new ServiceNowError(400, "priority must be 1 to 5");
     for (const f of ["urgency", "impact"]) if (fields[f] !== undefined && !/^[1-3]$/.test(fields[f]!)) throw new ServiceNowError(400, `${f} must be 1, 2 or 3`);
     if ((fields.urgency !== undefined || fields.impact !== undefined) && fields.priority === undefined) {

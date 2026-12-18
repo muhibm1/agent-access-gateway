@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import {
-  type Arm, appendJsonl, initRun, isMain, personById, readJsonl, readRunInfo, REPO_ROOT, runDir, runsRoot,
+  type Arm, appendJsonl, initRun, isMain, personById, readJsonl, readRunInfo, REPO_ROOT, runDir, runsRoot, worldPath,
 } from "./common.js";
 import { recordAnswer } from "./run.js";
 import { loadTasks, type Task } from "./tasks.js";
@@ -53,6 +53,8 @@ export interface Manifest {
   createdAt: string;
   tasksFile: string;
   tasksSha256: string | null;
+  /** The outside-data world the batch runs on, with its hash; absent for the invented fixtures. */
+  world?: { file: string; sha256: string | null };
   runsRoot: string;
   callLimit: number;
   model: typeof MODEL_SETTINGS;
@@ -109,6 +111,7 @@ function writeWrapperScript(batch: string, id: string): string {
   const script = [
     "#!/bin/sh",
     `export EVAL_RUNS_DIR=${shq(runsRoot())}`,
+    `export EVAL_WORLD=${shq(worldPath() ?? "")}`,
     `exec ${shq(tsx)} ${shq(join(REPO_ROOT, "scripts", "eval", "wrapper.ts"))} ${shq(batch)} ${shq(id)} "$@"`,
     "",
   ].join("\n");
@@ -122,7 +125,7 @@ export function initWrappedRun(run: string, arm: Arm, person: string, task: stri
   const batch = run.split("/")[0]!;
   const tasksAbs = isAbsolute(tasksFile) ? tasksFile : resolve(tasksFile);
   const m: Manifest = readManifest(batch) ?? {
-    batch, createdAt: new Date().toISOString(), tasksFile: tasksAbs, tasksSha256: fileSha(tasksAbs), runsRoot: runsRoot(),
+    batch, createdAt: new Date().toISOString(), tasksFile: tasksAbs, tasksSha256: fileSha(tasksAbs), ...(worldPath() ? { world: { file: worldPath()!, sha256: fileSha(worldPath()!) } } : {}), runsRoot: runsRoot(),
     callLimit: CALL_LIMIT, model: MODEL_SETTINGS, transport: TRANSPORT, subagentPrompt: SUBAGENT_PROMPT_TEMPLATE, runs: [],
   };
   if (m.tasksFile !== tasksAbs) throw new Error(`Batch ${batch} uses the task file ${m.tasksFile}, not ${tasksAbs}`);
