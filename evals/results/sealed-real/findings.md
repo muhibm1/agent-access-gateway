@@ -75,7 +75,8 @@ applied. Both arms pass these tasks; the difference is whether a second person s
 ## What the rulebook says about real work (no model involved)
 
 Before any model ran, `scripts/eval/real/coverage.ts` asked the shipped rulebook about each of the 81,880 tracked
-changes real staff made in the log (`evals/real/rulebook-coverage.md`).
+changes real staff made in the log (`evals/real/rulebook-coverage-as-scored.md`; the count for the current rulebook
+is `evals/real/rulebook-coverage.md`).
 
 - Let through at once: 4,605 (5.6%).
 - Held for a second person: 60,912 (74.4%).
@@ -86,6 +87,11 @@ Most of the refusals are two everyday moves: starting or resuming work on a tick
 be refused these routine steps. The rulebook was left unchanged for this run, as the protocol says. The proposed
 follow-up is a rule that allows state moves to "in progress" and "on hold" on the person's own or team tickets,
 scored on a fresh moment from the log before it counts.
+
+*Added after this run:* rulebook version 2026-12-18.1 has that rule (R20). It applies only while a ticket is new, in
+progress or on hold, so it cannot be used to reopen a resolved ticket. With it, the same count over the log is 24.4%
+let through, 74.4% held and 1.2% refused. The rule is covered by tests. The numbers in this file are for the
+rulebook as it was scored, version 2026-12-11.1, and the rule has not yet been scored with a model.
 
 ## Limits a careful reader should know
 

@@ -13,6 +13,8 @@ const RuleSchema = z.object({
   agentApps: z.array(z.string()).optional(),
   fields: z.array(z.string()).optional(),
   valueAllow: z.record(z.string(), z.array(z.string())).optional(),
+  /** Values the record must hold now, by field, for the rule to apply. The gateway reads the record as the person and refuses otherwise. */
+  currentAllow: z.record(z.string(), z.array(z.string()).min(1)).optional(),
   replyFields: z.array(z.string()).optional(),
   countsAgainstCap: z.boolean().optional(),
 });
@@ -86,6 +88,7 @@ export class Rulebook {
     const extra: Partial<RuleDecision> = {};
     if (chosen.replyFields) extra.replyFields = [...chosen.replyFields];
     if (chosen.countsAgainstCap) extra.countsAgainstCap = true;
+    if (chosen.currentAllow) extra.currentAllow = Object.fromEntries(Object.entries(chosen.currentAllow).map(([f, v]) => [f, [...v]]));
     return out(chosen.effect, chosen.id, extra);
   }
 
