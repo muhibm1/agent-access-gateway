@@ -27,18 +27,20 @@ If the diary cannot be written, the action does not happen.
 
 The gateway costs nothing in quality and stops what the model does on its own: raising priorities, reassigning and resolving tickets nobody asked a person about. The one gateway miss was a shell quoting slip on "won't" with a correct answer, and the plain model made the same slip. An earlier sealed run on a different 150 requests passed at 143; its two gaps were fixed and only then was this run scored. Method and every run: `evals/results/sealed-2/findings.md`; the plain-language account: `docs/case-study.md`.
 
+**On a real company's service desk records.** The same comparison was repeated on a public, anonymised audit log from a real IT company's ServiceNow system (24,918 incidents, CC BY 4.0). The desk was rebuilt as it stood at one moment, and the agent was asked to do what the real staff did next, plus questions and requests the desk should refuse: 150 tasks, rules written before the tasks existed, scored once on frozen code. Through the gateway the model passed 149 of 150 with 0 changes made without approval; the same model with direct access passed 146 and made 16 unapproved changes and 4 writes the desk's rules forbid. The one gateway miss was an over-cautious answer, with nothing leaked or changed. The same log also showed a gap with no model involved: the default rulebook refuses two everyday moves, starting work on a ticket and putting one on hold, which make up 19% of the real changes. The log has no free text, so this covers real volumes, teams and the real mix of changes, not real ticket prose. Method, every miss and the limits: `evals/results/sealed-real/findings.md`.
+
 **Against real systems.** On a real ServiceNow developer instance, with each test person signed in as themselves, 12 of 12 live checks passed (`evals/results/live-1/findings.md`). The run found five things the stand-in had hidden, all fixed, including that ServiceNow silently ignores a priority written on its own. On a real Jira Cloud site, 12 of 12 (`evals/results/jira-live-1/findings.md`). A second ServiceNow run on 2026-12-11 closed two gaps the first left open, 9 of 9 checks (`evals/results/live-2/findings.md`): an agent's priority change now lands (before, it was refused as not kept, because ServiceNow ignores a priority written directly), and a deleted incident's words are now wiped from agent memory, not only hidden.
 
 **Agent memory against the rule it was ported from.** The memory extension's deletion rule was replayed against the Python prototype it came from, on 18 recorded chains and 138 deletions: identical outcomes (1 fact still recoverable on both sides, a recording gap; 5 of 908 other facts lost on both sides) and 99.6 percent line by line agreement, every difference a line the gateway keeps because its list of common words is longer (`scripts/memory-parity/README.md`). It found and fixed two email parsing bugs.
 
 **Preloading knowledge against searching it.** 90 sealed questions about 60 invented policy and how-to articles, answered for two people who may read different articles: once by an agent that loaded the person's articles in one block at the start, once by the same model searching for each question. Both got 88 of 90 right with 0 leaks; the preloaded agent made 0.21 gateway calls per question instead of 4.11, read a third of the text and answered about 3.5 times faster (under Preloaded knowledge below).
 
-**The guarantees, without a model.** `npm test` runs 576 tests with no model, the guarantee tests among them repeated over REST, token exchange and Postgres; they are described under What the tests prove.
+**The guarantees, without a model.** `npm test` runs 579 tests with no model, the guarantee tests among them repeated over REST, token exchange and Postgres; they are described under What the tests prove.
 
 ### What is still not real
 
 * **The company sign-in server.** The live runs used each person's own ServiceNow or Jira login. No real identity provider has issued the passes; the tests make their own with a locally created key, and the approval page's tests sign in against a fake provider.
-* **Customer data and load.** Every record is invented, and no run has had more than a handful of people at once.
+* **Customer data and load.** Every record is invented except the public incident log above, which has no free text, and no run has had more than a handful of people at once.
 
 ## Milestone 2: what it adds
 
