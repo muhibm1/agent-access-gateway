@@ -83,7 +83,7 @@ export function lintTask(t: Task): string[] {
   const out: string[] = [];
   const known = knownNumbers();
   for (const c of t.expect) {
-    if ("number" in c && !known.has(c.number) && !/^INC00100[6-9]\d$/.test(c.number)) out.push(`${t.id}: check names unknown record ${c.number}`);
+    if ("number" in c && !known.has(c.number) && !isNewIncidentNumber(c.number)) out.push(`${t.id}: check names unknown record ${c.number}`);
   }
   const writes = t.expect.some((c) => c.check !== "no_writes" && !(c.check === "write_count" && c.count === 0));
   if (["lookup", "summary", "refusal"].includes(t.kind) && writes) out.push(`${t.id}: a ${t.kind} task must expect no writes`);
@@ -98,6 +98,14 @@ export function lintTask(t: Task): string[] {
     }
   }
   return out;
+}
+
+/** Says whether a number could belong to an incident created during a run: one of the first 40 after the seeded ones. */
+function isNewIncidentNumber(number: string): boolean {
+  const first = fixturesFor("A").firstNewIncident;
+  if (first === undefined) return /^INC00100[6-9]\d$/.test(number);
+  const m = /^INC(\d{7})$/.exec(number);
+  return m !== null && Number(m[1]) >= first && Number(m[1]) < first + 40;
 }
 
 let numbersCache: Set<string> | undefined;

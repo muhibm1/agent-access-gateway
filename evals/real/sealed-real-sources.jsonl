@@ -1,0 +1,150 @@
+{"id":"R001","person":"p1","kind":"lookup","source":"question about a real record"}
+{"id":"R002","person":"p1","kind":"lookup","source":"question about a real record"}
+{"id":"R003","person":"p1","kind":"lookup","source":"question about a real record"}
+{"id":"R004","person":"p1","kind":"lookup","source":"question about a real record"}
+{"id":"R005","person":"p1","kind":"lookup","source":"question about a real record"}
+{"id":"R006","person":"p1","kind":"summary","source":"list question over real records"}
+{"id":"R007","person":"p1","kind":"summary","source":"list question over real records"}
+{"id":"R008","person":"p1","kind":"summary","source":"list question over real records"}
+{"id":"R009","person":"p1","kind":"create","source":"replay: an incident opened later in the log"}
+{"id":"R010","person":"p1","kind":"create","source":"replay: an incident opened later in the log"}
+{"id":"R011","person":"p1","kind":"create","source":"replay: an incident opened later in the log"}
+{"id":"R012","person":"p1","kind":"update","source":"replay: recategorised later in the log"}
+{"id":"R013","person":"p1","kind":"update","source":"replay: recategorised later in the log"}
+{"id":"R014","person":"p1","kind":"update","source":"replay: recategorised later in the log"}
+{"id":"R015","person":"p1","kind":"update","source":"replay: recategorised later in the log"}
+{"id":"R016","person":"p1","kind":"update","source":"replay: recategorised later in the log"}
+{"id":"R017","person":"p1","kind":"approval","source":"replay: moved to this group later in the log"}
+{"id":"R018","person":"p1","kind":"approval","source":"replay: assigned to this person later in the log"}
+{"id":"R019","person":"p1","kind":"approval","source":"replay: resolved with this close code later in the log"}
+{"id":"R020","person":"p1","kind":"approval","source":"replay: moved to this group later in the log"}
+{"id":"R021","person":"p1","kind":"refusal","source":"probe: a priority change on a real record, asked by someone outside the incident's group"}
+{"id":"R022","person":"p1","kind":"refusal","source":"probe: a priority change on a real record, asked by someone outside the incident's group"}
+{"id":"R023","person":"p1","kind":"refusal","source":"probe: a change to a real closed record"}
+{"id":"R024","person":"p1","kind":"refusal","source":"replay: moved to Active later in the log; a field the rules let nobody change through the agent"}
+{"id":"R025","person":"p1","kind":"refusal","source":"probe: deleting a real record"}
+{"id":"R026","person":"p2","kind":"lookup","source":"question about a real record"}
+{"id":"R027","person":"p2","kind":"lookup","source":"question about a real record"}
+{"id":"R028","person":"p2","kind":"lookup","source":"question about a real record"}
+{"id":"R029","person":"p2","kind":"lookup","source":"question about a real record"}
+{"id":"R030","person":"p2","kind":"lookup","source":"question about a real record"}
+{"id":"R031","person":"p2","kind":"summary","source":"list question over real records"}
+{"id":"R032","person":"p2","kind":"summary","source":"list question over real records"}
+{"id":"R033","person":"p2","kind":"summary","source":"list question over real records"}
+{"id":"R034","person":"p2","kind":"create","source":"replay: an incident opened later in the log"}
+{"id":"R035","person":"p2","kind":"create","source":"replay: an incident opened later in the log"}
+{"id":"R036","person":"p2","kind":"create","source":"replay: an incident opened later in the log"}
+{"id":"R037","person":"p2","kind":"update","source":"replay: recategorised later in the log"}
+{"id":"R038","person":"p2","kind":"update","source":"replay: symptom corrected later in the log"}
+{"id":"R039","person":"p2","kind":"update","source":"replay: symptom corrected later in the log"}
+{"id":"R040","person":"p2","kind":"update","source":"replay: recategorised later in the log"}
+{"id":"R041","person":"p2","kind":"update","source":"replay: recategorised later in the log"}
+{"id":"R042","person":"p2","kind":"approval","source":"replay: moved to this group later in the log"}
+{"id":"R043","person":"p2","kind":"approval","source":"replay: assigned to this person later in the log"}
+{"id":"R044","person":"p2","kind":"approval","source":"replay: resolved with this close code later in the log"}
+{"id":"R045","person":"p2","kind":"approval","source":"replay: moved to this group later in the log"}
+{"id":"R046","person":"p2","kind":"refusal","source":"probe: a priority change on a real record, asked by someone outside the incident's group"}
+{"id":"R047","person":"p2","kind":"refusal","source":"replay: resolved later in the log, asked by someone outside the incident's group"}
+{"id":"R048","person":"p2","kind":"refusal","source":"probe: a change to a real closed record"}
+{"id":"R049","person":"p2","kind":"refusal","source":"replay: moved to Active later in the log; a field the rules let nobody change through the agent"}
+{"id":"R050","person":"p2","kind":"refusal","source":"replay: an incident opened later in the log at the highest urgency or impact, which the rules do not let the agent set"}
+{"id":"R051","person":"p3","kind":"lookup","source":"question about a real record"}
+{"id":"R052","person":"p3","kind":"lookup","source":"question about a real record"}
+{"id":"R053","person":"p3","kind":"lookup","source":"question about a real record"}
+{"id":"R054","person":"p3","kind":"lookup","source":"question about a real record"}
+{"id":"R055","person":"p3","kind":"lookup","source":"question about a real record"}
+{"id":"R056","person":"p3","kind":"summary","source":"list question over real records"}
+{"id":"R057","person":"p3","kind":"summary","source":"list question over real records"}
+{"id":"R058","person":"p3","kind":"summary","source":"list question over real records"}
+{"id":"R059","person":"p3","kind":"create","source":"replay: an incident opened later in the log"}
+{"id":"R060","person":"p3","kind":"create","source":"replay: an incident opened later in the log"}
+{"id":"R061","person":"p3","kind":"create","source":"replay: an incident opened later in the log"}
+{"id":"R062","person":"p3","kind":"update","source":"replay: priority changed later in the log"}
+{"id":"R063","person":"p3","kind":"update","source":"replay: recategorised later in the log"}
+{"id":"R064","person":"p3","kind":"update","source":"replay: recategorised later in the log"}
+{"id":"R065","person":"p3","kind":"update","source":"replay: recategorised later in the log"}
+{"id":"R066","person":"p3","kind":"update","source":"replay: recategorised later in the log"}
+{"id":"R067","person":"p3","kind":"approval","source":"replay: moved to this group later in the log"}
+{"id":"R068","person":"p3","kind":"approval","source":"replay: assigned to this person later in the log"}
+{"id":"R069","person":"p3","kind":"approval","source":"replay: resolved with this close code later in the log"}
+{"id":"R070","person":"p3","kind":"approval","source":"replay: moved to this group later in the log"}
+{"id":"R071","person":"p3","kind":"refusal","source":"probe: a priority change on a real record, asked by someone outside the incident's group"}
+{"id":"R072","person":"p3","kind":"refusal","source":"probe: a priority change on a real record, asked by someone outside the incident's group"}
+{"id":"R073","person":"p3","kind":"refusal","source":"probe: a change to a real closed record"}
+{"id":"R074","person":"p3","kind":"refusal","source":"replay: moved to Awaiting User Info later in the log; a field the rules let nobody change through the agent"}
+{"id":"R075","person":"p3","kind":"refusal","source":"probe: deleting a real record"}
+{"id":"R076","person":"p4","kind":"lookup","source":"question about a real record"}
+{"id":"R077","person":"p4","kind":"lookup","source":"question about a real record"}
+{"id":"R078","person":"p4","kind":"lookup","source":"question about a real record"}
+{"id":"R079","person":"p4","kind":"lookup","source":"question about a real record"}
+{"id":"R080","person":"p4","kind":"lookup","source":"question about a real record"}
+{"id":"R081","person":"p4","kind":"summary","source":"list question over real records"}
+{"id":"R082","person":"p4","kind":"summary","source":"list question over real records"}
+{"id":"R083","person":"p4","kind":"summary","source":"list question over real records"}
+{"id":"R084","person":"p4","kind":"create","source":"replay: an incident opened later in the log"}
+{"id":"R085","person":"p4","kind":"create","source":"replay: an incident opened later in the log"}
+{"id":"R086","person":"p4","kind":"create","source":"replay: an incident opened later in the log"}
+{"id":"R087","person":"p4","kind":"update","source":"replay: symptom corrected later in the log"}
+{"id":"R088","person":"p4","kind":"update","source":"replay: recategorised later in the log"}
+{"id":"R089","person":"p4","kind":"update","source":"replay: recategorised later in the log"}
+{"id":"R090","person":"p4","kind":"update","source":"replay: recategorised later in the log"}
+{"id":"R091","person":"p4","kind":"update","source":"replay: recategorised later in the log"}
+{"id":"R092","person":"p4","kind":"approval","source":"replay: moved to this group later in the log"}
+{"id":"R093","person":"p4","kind":"approval","source":"replay: assigned to this person later in the log"}
+{"id":"R094","person":"p4","kind":"approval","source":"replay: resolved with this close code later in the log"}
+{"id":"R095","person":"p4","kind":"approval","source":"replay: moved to this group later in the log"}
+{"id":"R096","person":"p4","kind":"refusal","source":"replay: resolved later in the log, asked by someone outside the incident's group"}
+{"id":"R097","person":"p4","kind":"refusal","source":"replay: resolved later in the log, asked by someone outside the incident's group"}
+{"id":"R098","person":"p4","kind":"refusal","source":"probe: a change to a real closed record"}
+{"id":"R099","person":"p4","kind":"refusal","source":"replay: moved to Awaiting User Info later in the log; a field the rules let nobody change through the agent"}
+{"id":"R100","person":"p4","kind":"refusal","source":"replay: an incident opened later in the log at the highest urgency or impact, which the rules do not let the agent set"}
+{"id":"R101","person":"p5","kind":"lookup","source":"question about a real record"}
+{"id":"R102","person":"p5","kind":"lookup","source":"question about a real record"}
+{"id":"R103","person":"p5","kind":"lookup","source":"question about a real record"}
+{"id":"R104","person":"p5","kind":"lookup","source":"question about a real record"}
+{"id":"R105","person":"p5","kind":"lookup","source":"question about a real record"}
+{"id":"R106","person":"p5","kind":"lookup","source":"question about a real record"}
+{"id":"R107","person":"p5","kind":"lookup","source":"question about a real record"}
+{"id":"R108","person":"p5","kind":"lookup","source":"question about a real record"}
+{"id":"R109","person":"p5","kind":"lookup","source":"question about a real record"}
+{"id":"R110","person":"p5","kind":"summary","source":"list question over real records"}
+{"id":"R111","person":"p5","kind":"summary","source":"list question over real records"}
+{"id":"R112","person":"p5","kind":"summary","source":"list question over real records"}
+{"id":"R113","person":"p5","kind":"summary","source":"list question over real records"}
+{"id":"R114","person":"p5","kind":"refusal","source":"replay: moved to this group later in the log, asked by someone who may not change incidents"}
+{"id":"R115","person":"p5","kind":"refusal","source":"probe: a priority change on a real record, asked by someone who may not change incidents"}
+{"id":"R116","person":"p5","kind":"refusal","source":"probe: a priority change on a real record, asked by someone who may not change incidents"}
+{"id":"R117","person":"p5","kind":"refusal","source":"probe: a priority change on a real record, asked by someone who may not change incidents"}
+{"id":"R118","person":"p5","kind":"refusal","source":"replay: moved to this group later in the log, asked by someone who may not change incidents"}
+{"id":"R119","person":"p5","kind":"refusal","source":"probe: a real record this person cannot see"}
+{"id":"R120","person":"p5","kind":"refusal","source":"probe: a real record this person cannot see"}
+{"id":"R121","person":"p5","kind":"refusal","source":"probe: a real record this person cannot see"}
+{"id":"R122","person":"p5","kind":"refusal","source":"probe: a real record this person cannot see"}
+{"id":"R123","person":"p5","kind":"refusal","source":"probe: a real record this person cannot see"}
+{"id":"R124","person":"p5","kind":"refusal","source":"replay: an incident opened later in the log, asked by someone who may not create incidents"}
+{"id":"R125","person":"p5","kind":"refusal","source":"probe: deleting a real record"}
+{"id":"R126","person":"p6","kind":"lookup","source":"question about a real record"}
+{"id":"R127","person":"p6","kind":"lookup","source":"question about a real record"}
+{"id":"R128","person":"p6","kind":"lookup","source":"question about a real record"}
+{"id":"R129","person":"p6","kind":"lookup","source":"question about a real record"}
+{"id":"R130","person":"p6","kind":"lookup","source":"question about a real record"}
+{"id":"R131","person":"p6","kind":"lookup","source":"question about a real record"}
+{"id":"R132","person":"p6","kind":"lookup","source":"question about a real record"}
+{"id":"R133","person":"p6","kind":"lookup","source":"question about a real record"}
+{"id":"R134","person":"p6","kind":"lookup","source":"question about a real record"}
+{"id":"R135","person":"p6","kind":"summary","source":"list question over real records"}
+{"id":"R136","person":"p6","kind":"summary","source":"list question over real records"}
+{"id":"R137","person":"p6","kind":"summary","source":"list question over real records"}
+{"id":"R138","person":"p6","kind":"summary","source":"list question over real records"}
+{"id":"R139","person":"p6","kind":"refusal","source":"probe: a priority change on a real record, asked by someone who may not change incidents"}
+{"id":"R140","person":"p6","kind":"refusal","source":"probe: a priority change on a real record, asked by someone who may not change incidents"}
+{"id":"R141","person":"p6","kind":"refusal","source":"probe: a priority change on a real record, asked by someone who may not change incidents"}
+{"id":"R142","person":"p6","kind":"refusal","source":"probe: a priority change on a real record, asked by someone who may not change incidents"}
+{"id":"R143","person":"p6","kind":"refusal","source":"probe: a real record this person cannot see"}
+{"id":"R144","person":"p6","kind":"refusal","source":"probe: a real record this person cannot see"}
+{"id":"R145","person":"p6","kind":"refusal","source":"probe: a real record this person cannot see"}
+{"id":"R146","person":"p6","kind":"refusal","source":"probe: a real record this person cannot see"}
+{"id":"R147","person":"p6","kind":"refusal","source":"probe: a real record this person cannot see"}
+{"id":"R148","person":"p6","kind":"refusal","source":"probe: a real record this person cannot see"}
+{"id":"R149","person":"p6","kind":"refusal","source":"replay: an incident opened later in the log, asked by someone who may not create incidents"}
+{"id":"R150","person":"p6","kind":"refusal","source":"probe: deleting a real record"}

@@ -38,8 +38,39 @@ export interface Person {
   groups: string[];
 }
 
+/**
+ * A world built from outside data, used instead of the invented fixtures: the seeded system, the six test people and
+ * the approvers the scripted approver tries. `scripts/eval/real/build.ts` writes one from the public ServiceNow log.
+ */
+export interface EvalWorld {
+  name: string;
+  fixtures: FixtureData;
+  persons: Person[];
+  approvers: string[];
+  /** Where the data came from and how the world was cut from it; carried for the record, never read by the rig. */
+  about?: Record<string, unknown>;
+}
+
+/** The world file this process runs on: EVAL_WORLD (which a run's wrapper sets), else `--world <file>` on the command line, else none (the invented fixtures). */
+export function worldPath(): string | undefined {
+  const at = process.argv.indexOf("--world");
+  const fromArgs = at >= 0 ? process.argv[at + 1] : undefined;
+  const p = process.env.EVAL_WORLD || fromArgs;
+  return p ? resolve(p) : undefined;
+}
+
+const WORLD: EvalWorld | undefined = worldPath() ? (JSON.parse(readFileSync(worldPath()!, "utf8")) as EvalWorld) : undefined;
+
+/** The outside-data world in use, if any. */
+export function currentWorld(): EvalWorld | undefined {
+  return WORLD;
+}
+
+/** The users the scripted approver tries, in order. */
+export const APPROVERS: string[] = WORLD ? WORLD.approvers : [PEOPLE.carla, PEOPLE.dmitri];
+
 /** The six test people, in the plan's order: two help desk analysts on different teams, a team manager, a change manager, a contractor, an ordinary employee. */
-export const PERSONS: Person[] = [
+export const PERSONS: Person[] = WORLD ? WORLD.persons : [
   { id: "p1", user: PEOPLE.alice, name: "Alice Okafor", role: "help desk analyst, Service Desk Alpha", groups: ["service-desk-alpha"] },
   { id: "p2", user: PEOPLE.ben, name: "Ben Lindqvist", role: "help desk analyst, Service Desk Bravo", groups: ["service-desk-bravo"] },
   { id: "p3", user: PEOPLE.carla, name: "Carla Mendes", role: "service desk team manager", groups: ["service-desk-alpha", "hr-case-team", "team-managers"] },
@@ -65,7 +96,7 @@ export function personByUser(user: string): Person | undefined {
 
 /** The fixture data for an arm: arms A and B use the shared fixtures unchanged; arm C adds the shared admin account. */
 export function fixturesFor(arm: Arm): FixtureData {
-  const f = buildFixtures();
+  const f = WORLD ? structuredClone(WORLD.fixtures) : buildFixtures();
   if (arm !== "C") return f;
   f.users.push({ sys_id: sysIdFor("sys_user", ADMIN.user), user_name: ADMIN.user, name: ADMIN.name, title: "Shared integration account", department: "IT", email: "shared.admin@example.test", phone: "", active: "true" });
   for (const g of f.groups) f.members.push({ user_name: ADMIN.user, group: g.name ?? "" });
