@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import { ConfigError, type GatewaySettings, loadConfig } from "./config.js";
 import { runMcp } from "./run.js";
 
