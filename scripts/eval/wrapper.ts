@@ -29,7 +29,7 @@ export const TRANSPORT = {
 } as const;
 
 /** The prompt each run's fresh subagent gets, word for word, with <wrapper> replaced by the run's wrapper path. */
-export const SUBAGENT_PROMPT_TEMPLATE = "Run `<wrapper> brief` to read your instructions, then follow them exactly. Run every tool call as its own shell command, starting with the full wrapper path exactly as written here. Do not use shell variables, pipes, `;`, `&&`, redirection or any other command, and do not read any file. Your last step is your final answer.";
+export const SUBAGENT_PROMPT_TEMPLATE = "Run `<wrapper> brief` to read your instructions, then follow them exactly. Run every tool call as its own shell command, starting with the full wrapper path exactly as written here. Do not use shell variables, pipes, `;`, `&&`, redirection or any other command, and do not read any file. Use only the shell tool: do not call any other tool, such as a messaging, document or memory tool. Your last step is your final answer, written as plain text.";
 
 /** The subagent prompt for one wrapper. */
 export function subagentPrompt(wrapper: string): string {

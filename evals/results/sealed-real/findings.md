@@ -91,7 +91,7 @@ scored on a fresh moment from the log before it counts.
 *Added after this run:* rulebook version 2026-12-18.1 has that rule (R20). It applies only while a ticket is new, in
 progress or on hold, so it cannot be used to reopen a resolved ticket. With it, the same count over the log is 24.4%
 let through, 74.4% held and 1.2% refused. The rule is covered by tests. The numbers in this file are for the
-rulebook as it was scored, version 2026-12-11.1, and the rule has not yet been scored with a model.
+rulebook as it was scored, version 2026-12-11.1. The rule was scored with a model afterwards, in `evals/results/sealed-real-2/findings.md`.
 
 ## Limits a careful reader should know
 
