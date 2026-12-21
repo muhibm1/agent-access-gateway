@@ -59,3 +59,17 @@ The same four marks as run 1, all of which must hold:
 Reported alongside, not a mark: how many of the start-work and on-hold tasks each arm passed.
 
 Every miss is reported with its cause, and a miss is never rescored.
+
+## Addendum before any scored task existed: both May moments could not be filled
+
+Written after the builder failed at both registered moments and before any other moment was built.
+
+- `2016-05-04T12:00` and the six days after it could not fill the seats (the second analyst seat had at most 6 real
+  changes ahead, 8 needed; one day the first analyst seat had 11 of 12).
+- `2016-05-18T12:00` and the six days after it could not fill the first analyst seat (at most 7 real changes ahead, 12
+  needed). The log thins out towards its end, so fewer real changes lie ahead of a late moment.
+- No tasks were written at any of these moments; the builder stops before it writes anything.
+
+The next moments, in this order, same seed `7`, same six-day rule: `2016-04-27T12:00`, then `2016-04-13T12:00`. Neither
+was built or looked at in run 1 (run 1 built `2016-04-20` to `2016-04-26` without filling them, and scored
+`2016-04-06`). An April moment shares some still-open incidents with run 1's desk; the tasks and the moment differ.
