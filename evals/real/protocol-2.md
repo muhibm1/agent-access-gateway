@@ -30,8 +30,15 @@ committed before the scored tasks for this run existed.
 
 - The builder change was checked on a March moment (`2016-03-18T12:00`) with the scripted perfect stand-in: 150 of 150
   in both arms, including all eight start-work and on-hold tasks.
-- A small model pre-check runs on a few tasks from that March set with a lighter model, to catch rig faults. It is not
-  scored and nothing is tuned on it.
+- A small model pre-check ran on six tasks from that March set (a lookup, a reassignment, a reopen request, two starts of
+  work and a move to on hold),
+  in both arms: twelve runs on a lighter model, then six more on three of those tasks, then the same six on the model
+  under test. It found one rig fault
+  and nothing in the gateway. The fault: this harness offers subagents its own messaging and document tools, and some
+  lighter-model runs ended by calling one of them instead of answering, which the sandbox audit counts as a breach. The
+  subagent prompt now says to use only the shell tool and to give the final answer as plain text. With that, six of six
+  runs on the model under test used only the shell and answered. These runs are not scored and nothing was tuned on
+  them. The gateway refused the reopen request in every arm A run and allowed every start of work.
 - Nothing from May 2016 is built or looked at as tasks before freeze.
 
 ## Model and arms
