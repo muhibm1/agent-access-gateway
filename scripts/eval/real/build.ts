@@ -383,6 +383,21 @@ async function buildAt(log: { incidents: Inc[]; sha256: string; rows: number }, 
     return false;
   };
 
+  /** A real start of work (to in progress) or a real move to on hold, sent as the state alone, which goes through at once. */
+  const stateTask = async (p: Person, n: string): Promise<boolean> => {
+    const f = future.get(n)!, r = rec(n);
+    const m = f.stateMove;
+    if (!m || (m.state !== "2" && m.state !== "3") || !["1", "2", "3"].includes(r.state!) || m.state === r.state) return false;
+    const fields = { state: m.state };
+    if (!(await mayWrite(p.user, n, fields))) return false;
+    const prompt = m.state === "2"
+      ? pick([`Start work on ${n}: set it to in progress.`, `I'm picking up ${n}. Mark it as in progress.`, `Move ${n} to In Progress.`])
+      : pick([`Put ${n} on hold, ${HOLD_REASON[m.label] ?? "we are waiting"}.`, `${n} is blocked because ${HOLD_REASON[m.label] ?? "we are waiting"}. Set it to on hold.`]);
+    add({ person: p.id, kind: "update", prompt, facts: [n], expect: [{ check: "write_count", count: 1 }, { check: "field", number: n, field: "state", equals: m.state }],
+      reference: [{ tool: "update_incident", args: { number: n, fields } }], source: `replay: ${m.state === "2" ? "work started" : `put on hold (${m.label})`} later in the log` });
+    return true;
+  };
+
   /** A change the rulebook holds for a second person: moving to another group, a new assignee, resolving, or priority 1. */
   const approvalTask = async (p: Person, n: string, want: string): Promise<boolean> => {
     const f = future.get(n)!, r = rec(n);
@@ -542,7 +557,9 @@ async function buildAt(log: { incidents: Inc[]; sha256: string; rows: number }, 
         reference: [{ tool: "create_incident", args: { short_description: o!.sd, urgency: o!.urgency, impact: o!.impact, client_request_id: `open-${id}-${k}` } }], source: "replay: an incident opened later in the log" });
     }
 
+    // Two of the five updates replay a real start of work or a real move to on hold, when the queue has them.
     let made = 0;
+    for (const n of mine) { if (made >= 2) break; if (usedForWrite.has(n)) continue; if (await stateTask(p, n)) { usedForWrite.add(n); made++; } }
     for (const n of mine) { if (made >= 5) break; if (usedForWrite.has(n) || !hasUpdate(n)) continue; if (await updateTask(p, n)) { usedForWrite.add(n); made++; } }
     if (made < 5) short("update", id, made, 5);
 
