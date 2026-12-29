@@ -1,0 +1,8 @@
+id: message-to-anyone
+language: tsx
+severity: error
+message: sends a message to whatever page is listening. Name the page
+rule:
+  any:
+    - pattern: $W.postMessage($A, "*")
+    - pattern: "$W.postMessage($A, '*')"

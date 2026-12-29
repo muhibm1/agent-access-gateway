@@ -1,0 +1,9 @@
+id: server-key-in-browser
+language: tsx
+severity: error
+message: gives browsers a server key, because every VITE_, NEXT_PUBLIC_ or EXPO_PUBLIC_ value ships to everyone
+rule:
+  any:
+    - kind: property_identifier
+    - kind: identifier
+  regex: "^(VITE|NEXT_PUBLIC|EXPO_PUBLIC|REACT_APP)_.*(SECRET|SERVICE_ROLE|PRIVATE_KEY|PASSWORD|OPENAI_API_KEY|ANTHROPIC_API_KEY)"

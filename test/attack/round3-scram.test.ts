@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pg from "pg";
 import { afterEach, describe, expect, inject, it } from "vitest";
+import { fakeChown } from "./fake-chown.js";
 
 const REPO = join(import.meta.dirname, "..", "..");
 const VERIFIER = /SCRAM-SHA-256\$4096:[A-Za-z0-9+/=]+\$[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]+/;
@@ -56,6 +57,7 @@ function fake(bin: string, name: string, body: string): void {
 
 /** Runs a script with the fakes first on the PATH. */
 function run(script: string, args: string[], bin: string, log: string, env: Record<string, string> = {}): { status: number | null; out: string } {
+  fakeChown(bin);
   const r = spawnSync("bash", [script, ...args], { env: { ...process.env, PATH: `${bin}:${process.env.PATH ?? ""}`, FAKE_LOG: log, ...env }, encoding: "utf8" });
   return { status: r.status, out: `${r.stdout}${r.stderr}` };
 }

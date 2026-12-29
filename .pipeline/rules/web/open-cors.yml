@@ -1,0 +1,9 @@
+id: open-cors
+language: tsx
+severity: error
+message: lets every website call this with the visitor's sign-in
+rule:
+  kind: object
+  all:
+    - has: { kind: pair, regex: "^[\"']?(Access-Control-Allow-Origin|origin)[\"']?\\s*:\\s*([\"']\\*[\"']|true)$" }
+    - has: { kind: pair, regex: "^[\"']?(Access-Control-Allow-Credentials|credentials)[\"']?\\s*:\\s*([\"']true[\"']|true)$" }

@@ -1,0 +1,232 @@
+{
+  "gitleaks": {
+    "about": "Finds committed keys and passwords.",
+    "version": "8.30.1",
+    "source": "go:github.com/gitleaks/gitleaks/v8",
+    "url": "https://github.com/gitleaks/gitleaks/releases/download/v{version}/{name}",
+    "inside": "gitleaks",
+    "files": {
+      "linux-x64": {
+        "name": "gitleaks_{version}_linux_x64.tar.gz",
+        "sha256": "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
+        "program": "88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509"
+      },
+      "linux-arm64": {
+        "name": "gitleaks_{version}_linux_arm64.tar.gz",
+        "sha256": "e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080",
+        "program": "00e91bbe655bd7c47753e8cfe61cb76ea1a5d7e7702fe161ee40102b46b3823b"
+      },
+      "darwin-x64": {
+        "name": "gitleaks_{version}_darwin_x64.tar.gz",
+        "sha256": "dfe101a4db2255fc85120ac7f3d25e4342c3c20cf749f2c20a18081af1952709",
+        "program": "cee01fea7173f1b779dff188e1c26ecbcb4027d394acc573b23aaf0be260e291"
+      },
+      "darwin-arm64": {
+        "name": "gitleaks_{version}_darwin_arm64.tar.gz",
+        "sha256": "b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5",
+        "program": "ba52fb1bfabbcde42f032afad3d6e0b19dff8ed105229a16e7caa338bbc0e84f"
+      }
+    }
+  },
+  "actionlint": {
+    "about": "Finds mistakes in GitHub workflow files.",
+    "version": "1.7.12",
+    "source": "go:github.com/rhysd/actionlint",
+    "url": "https://github.com/rhysd/actionlint/releases/download/v{version}/{name}",
+    "inside": "actionlint",
+    "files": {
+      "linux-x64": {
+        "name": "actionlint_{version}_linux_amd64.tar.gz",
+        "sha256": "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8",
+        "program": "c872d6db8c6bf83a8eaa704fc93999f027d55dffbc63b8a6abdccb47df5f4cd4"
+      },
+      "linux-arm64": {
+        "name": "actionlint_{version}_linux_arm64.tar.gz",
+        "sha256": "325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6",
+        "program": "ac0323433c2853ec3fb978c611430c5b3dc5d43c58d1a1ec031b00ab572beb60"
+      },
+      "darwin-x64": {
+        "name": "actionlint_{version}_darwin_amd64.tar.gz",
+        "sha256": "5b44c3bc2255115c9b69e30efc0fecdf498fdb63c5d58e17084fd5f16324c644",
+        "program": "d1f7cee75ae2873609bd9567b4600bebc5315a5e733e73202987a44fafdd53b2"
+      },
+      "darwin-arm64": {
+        "name": "actionlint_{version}_darwin_arm64.tar.gz",
+        "sha256": "aba9ced2dee8d27fecca3dc7feb1a7f9a52caefa1eb46f3271ea66b6e0e6953f",
+        "program": "8db11704dc296f096216db4db65d86cd7f0ebfdf4c38453a1da276b137b88388"
+      }
+    }
+  },
+  "zizmor": {
+    "about": "Finds security holes in GitHub workflow files.",
+    "version": "1.33.1",
+    "source": "pypi:zizmor",
+    "url": "https://github.com/zizmorcore/zizmor/releases/download/v{version}/{name}",
+    "inside": "zizmor",
+    "files": {
+      "linux-x64": {
+        "name": "zizmor-x86_64-unknown-linux-gnu.tar.gz",
+        "sha256": "3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43",
+        "program": "14970ef52920b926a53cd858ca98dced1c85c5b06415cc8a9298a641a41cb772"
+      },
+      "linux-arm64": {
+        "name": "zizmor-aarch64-unknown-linux-gnu.tar.gz",
+        "sha256": "aa487c792a7cbbe86e4f8dccd3b66de33b3b51813c090aaa0842d7ea08a3fc35",
+        "program": "9e28bef1be594d183839b699524fbc77ecf7fc743dbcccd7f98d0b7a33b2674f"
+      },
+      "darwin-x64": {
+        "name": "zizmor-x86_64-apple-darwin.tar.gz",
+        "sha256": "8b609d38243c6dd6ddd29bf93d02d886eb507383fe4735b1cde73e66e4de4f29",
+        "program": "0f44d0338b15a8052ab231492189c5590fa60adc1e0af0e877c3fcaabd3567df"
+      },
+      "darwin-arm64": {
+        "name": "zizmor-aarch64-apple-darwin.tar.gz",
+        "sha256": "68516d45723aac36e9c87c47d56e8418009fcb919c6ceb44514d85b9d0c1c011",
+        "program": "04a7c30003b740ec295fe81cbd1b2f0c6fa02839f10fa715ad64c70e930ae471"
+      }
+    }
+  },
+  "osv-scanner": {
+    "about": "Finds packages with known security holes, in every language.",
+    "version": "2.8.1",
+    "source": "go:github.com/google/osv-scanner/v2",
+    "url": "https://github.com/google/osv-scanner/releases/download/v{version}/{name}",
+    "files": {
+      "linux-x64": {
+        "name": "osv-scanner_linux_amd64",
+        "sha256": "57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f",
+        "program": "57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f"
+      },
+      "linux-arm64": {
+        "name": "osv-scanner_linux_arm64",
+        "sha256": "883a9bd165b837e92a745ec87d7a307d663420009f553d1a78415a399a7d63fc",
+        "program": "883a9bd165b837e92a745ec87d7a307d663420009f553d1a78415a399a7d63fc"
+      },
+      "darwin-x64": {
+        "name": "osv-scanner_darwin_amd64",
+        "sha256": "a4c9f489224ef5e0696fb7bb4d85bacdf24b668107af0c072f91298d68662c45",
+        "program": "a4c9f489224ef5e0696fb7bb4d85bacdf24b668107af0c072f91298d68662c45"
+      },
+      "darwin-arm64": {
+        "name": "osv-scanner_darwin_arm64",
+        "sha256": "93c32a5854767fe0d99a5065ee082d9d9f62a20499b3dae2d0d7d21e62d84fe5",
+        "program": "93c32a5854767fe0d99a5065ee082d9d9f62a20499b3dae2d0d7d21e62d84fe5"
+      }
+    }
+  },
+  "ast-grep": {
+    "about": "Finds risky code by its structure, with the rules in core/rules.",
+    "version": "0.51.4",
+    "source": "pypi:ast-grep-cli",
+    "url": "https://github.com/ast-grep/ast-grep/releases/download/{version}/{name}",
+    "inside": "ast-grep",
+    "files": {
+      "linux-x64": {
+        "name": "app-x86_64-unknown-linux-gnu.zip",
+        "sha256": "d45e3e09868fe7feda84a8d3ea507529c651b5a251e4a39b628a4030180b02e1",
+        "program": "5ceda19837666c23f196d802402e17d13ce5b1bc9af3a9fb0d6e5cb8f96568b4"
+      },
+      "linux-arm64": {
+        "name": "app-aarch64-unknown-linux-gnu.zip",
+        "sha256": "f69f77886e2facaf1ef953566f2dc50cbdc8a6ee0f491d77bbb213443fc7113b",
+        "program": "8c9b759bc9256a90f3a1447f07520f44d05d7add9982223bc49f6247f1a90e57"
+      },
+      "darwin-x64": {
+        "name": "app-x86_64-apple-darwin.zip",
+        "sha256": "ac58607739258f84bcfa3ca1dac5cfff91f264135a9ade70893f4d2bae826ff3",
+        "program": "8920d836c6c74eea4bce53d36c4242e10d49582f1d337376a54bebbb3b1042d2"
+      },
+      "darwin-arm64": {
+        "name": "app-aarch64-apple-darwin.zip",
+        "sha256": "84f40ecf1732d4c3adf62a1a5e4b4d02f825f05cf82acdfcd71a85e7100fea2c",
+        "program": "273448fb8a2e3d1df8c41e91be5906ae3613b57fb4eaf010cd387c2c7935cf56"
+      }
+    }
+  },
+  "ruff": {
+    "about": "Finds security mistakes and errors in Python.",
+    "version": "0.17.8",
+    "source": "pypi:ruff",
+    "url": "https://github.com/astral-sh/ruff/releases/download/{version}/{name}",
+    "inside": "ruff",
+    "files": {
+      "linux-x64": {
+        "name": "ruff-x86_64-unknown-linux-gnu.tar.gz",
+        "sha256": "eb8f0373b712c82e328f85665d1db98ca3442c7e3a7bf6ba64bc9cbaaf94d5d5",
+        "program": "fb2f2e382a5a9d4fa90bd76e9f7170a035f36a7ca69e2c63c6f1b137196d423b"
+      },
+      "linux-arm64": {
+        "name": "ruff-aarch64-unknown-linux-gnu.tar.gz",
+        "sha256": "331d7d3e4a1c2f2faf54336f796c5b77f31befd57fab370b9eeec02b29c46e19",
+        "program": "e03f5ef6026389d3d41a981f3498821efa8e5f3eeb4a24de87abc9af1bbc332e"
+      },
+      "darwin-x64": {
+        "name": "ruff-x86_64-apple-darwin.tar.gz",
+        "sha256": "5e195932481573e33ff329a081bf115d0f6aa551d81375810e6a23dcdedf6fb4",
+        "program": "c66c1ade6186d07c5ea397c52f31c9f076ae5c19de4ab309207a7d9261aa6111"
+      },
+      "darwin-arm64": {
+        "name": "ruff-aarch64-apple-darwin.tar.gz",
+        "sha256": "4a03725c823daa642e533db3a50b8d76b11149626ec39b0bcc1ad4b356704f5b",
+        "program": "9c6dfc86821b93b43a4f98f0280b250127d2b490350a6d628139acdbb9c8ff35"
+      }
+    }
+  },
+  "shellcheck": {
+    "about": "Finds mistakes in shell scripts.",
+    "version": "0.12.0",
+    "source": "pypi:shellcheck-py",
+    "url": "https://github.com/koalaman/shellcheck/releases/download/v{version}/{name}",
+    "inside": "shellcheck",
+    "files": {
+      "linux-x64": {
+        "name": "shellcheck-v{version}.linux.x86_64.tar.xz",
+        "sha256": "28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754",
+        "program": "2e1c33d3178d2638978618a20bdb9d0dc099899d2570d91a6f5cc37224aece46"
+      },
+      "linux-arm64": {
+        "name": "shellcheck-v{version}.linux.aarch64.tar.xz",
+        "sha256": "ce1d8583a588c1065afc6808ee2d80746d463228323281e625300b3c5df35491",
+        "program": "f918f8d475b2442ad93bf4f61c57fd31d115996321ec723cb8c2264a4e3c1327"
+      },
+      "darwin-x64": {
+        "name": "shellcheck-v{version}.darwin.x86_64.tar.xz",
+        "sha256": "31b90f7479ff233e612e5a30b8120bd16194bc7453e9dfdbec40328ad791850a",
+        "program": "9db3d4aed426b000700145de91045c77ec277696074f83a7489709c8397d0c4b"
+      },
+      "darwin-arm64": {
+        "name": "shellcheck-v{version}.darwin.aarch64.tar.xz",
+        "sha256": "4ea9ce683eb2a3350fb87940161b0c2c15e5d98dff3f410860401c9c9664c11a",
+        "program": "ef0bab89fa35e41211ebbca73777ccfec91031cd117dab0b3749d0bef922d034"
+      }
+    }
+  },
+  "hadolint": {
+    "about": "Finds mistakes in Dockerfiles.",
+    "version": "2.19.0",
+    "source": "git:hadolint/hadolint",
+    "url": "https://github.com/hadolint/hadolint/releases/download/v{version}/{name}",
+    "files": {
+      "linux-x64": {
+        "name": "hadolint-linux-x86_64",
+        "sha256": "be87c92c3ffa61ebaaa241784b133250fdc024f3c15c3b86a02137d967af599c",
+        "program": "be87c92c3ffa61ebaaa241784b133250fdc024f3c15c3b86a02137d967af599c"
+      },
+      "linux-arm64": {
+        "name": "hadolint-linux-arm64",
+        "sha256": "368ae353a7d9f473ec00c641b0d4940de3ee81f51396b8b6aec1e13201b7d89d",
+        "program": "368ae353a7d9f473ec00c641b0d4940de3ee81f51396b8b6aec1e13201b7d89d"
+      },
+      "darwin-x64": {
+        "name": "hadolint-macos-x86_64",
+        "sha256": "4a1a5e637075bb55fd237d8e8efe2c972df3c9a40b8ac2f9a67be35b9af7cb06",
+        "program": "4a1a5e637075bb55fd237d8e8efe2c972df3c9a40b8ac2f9a67be35b9af7cb06"
+      },
+      "darwin-arm64": {
+        "name": "hadolint-macos-arm64",
+        "sha256": "ff2d6447076b5105bf1f322513c4a8ba6becc77d260b0ec401b5d5e9b9d04209",
+        "program": "ff2d6447076b5105bf1f322513c4a8ba6becc77d260b0ec401b5d5e9b9d04209"
+      }
+    }
+  }
+}
