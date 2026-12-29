@@ -1,0 +1,3 @@
+ruleDirs: [web]
+languageGlobs:
+  tsx: ["*.ts", "*.mts", "*.cts", "*.js", "*.mjs", "*.cjs", "*.jsx", "*.tsx"]

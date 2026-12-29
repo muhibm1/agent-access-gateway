@@ -1,0 +1,18 @@
+# The secret scan's rules, the same for every project: everything gitleaks ships with, minus known false alarms.
+# A project adds nothing here. It uses an exception in pipeline.json, with a reason and an end.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Checksums of Rust crates, which every Cargo.lock lists and which are not secrets"
+regexTarget = "line"
+paths = ['''(^|/)Cargo\.lock$''']
+regexes = ['''checksum = "[0-9a-f]{64}"''', '''"libcrux-secrets"''']
+condition = "AND"
+
+[[allowlists]]
+description = "Hashes of the pipeline's own files, some of which have a word like secret in their name"
+regexTarget = "line"
+paths = ['''^\.pipeline/manifest\.json$''']
+regexes = ['''^\s*"[\w./-]+": "[0-9a-f]{64}",?\s*$''']
+condition = "AND"

@@ -1,0 +1,50 @@
+{
+  "about": "How the pipeline checks this project. Its README explains every setting.",
+  "level": "showcase",
+  "public": true,
+  "main": "main",
+  "author": "90530587+muhibm1@users.noreply.github.com",
+  "commands": {
+    "install": "npm ci",
+    "types": "npm run typecheck",
+    "test": "npm test",
+    "build": "npm run build"
+  },
+  "ownChecks": [],
+  "exceptions": [
+    {
+      "id": "no-command-lint",
+      "rule": "lint",
+      "why": "TypeScript already runs in its strict mode on every file, tests included. A linter is a new package, to decide later.",
+      "until": "2027-12-20"
+    },
+    {
+      "id": "risky-code",
+      "rule": "weak-hash",
+      "where": "src/servicenow/mock/fixtures.ts",
+      "why": "Makes stable made up record ids for the mock. Nothing is protected by it, and recorded results hold these ids.",
+      "until": "2027-12-20"
+    },
+    {
+      "id": "leaked-secret",
+      "rule": "generic-api-key",
+      "where": "evals/results/knowledge-1/*",
+      "why": "Short hashes that name a judged answer in recorded results. They open nothing.",
+      "until": "2027-12-20"
+    },
+    {
+      "id": "leaked-secret",
+      "rule": "generic-api-key",
+      "where": "test/token-scrub.test.ts",
+      "why": "A made up token that the test expects to be scrubbed.",
+      "until": "2027-12-20"
+    },
+    {
+      "id": "leaked-secret",
+      "rule": "jwt",
+      "where": "test/audit.test.ts",
+      "why": "A made up token that the test expects to be scrubbed.",
+      "until": "2027-12-20"
+    }
+  ]
+}

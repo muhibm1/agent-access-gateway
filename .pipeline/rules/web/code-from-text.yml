@@ -1,0 +1,13 @@
+id: code-from-text
+language: tsx
+severity: error
+message: runs code built from text, which can become somebody else's code
+rule:
+  any:
+    - pattern: eval($$$)
+    - pattern: new Function($$$)
+    - pattern: Function($$$)
+    - pattern: setTimeout("$$$", $$$)
+    - pattern: setInterval("$$$", $$$)
+    - pattern: vm.runInNewContext($$$)
+    - pattern: vm.runInThisContext($$$)

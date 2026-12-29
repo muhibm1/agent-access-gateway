@@ -1,0 +1,15 @@
+id: shell-from-text
+language: tsx
+severity: error
+message: builds a shell command from text. Use execFile or spawn with a list
+rule:
+  kind: call_expression
+  all:
+    - has: { field: function, regex: '^((child_process|cp|childProcess)\.)?exec(Sync|Async)?$' }
+    - has:
+        field: arguments
+        has:
+          nthChild: 1
+          any:
+            - kind: binary_expression
+            - all: [{ kind: template_string }, { has: { kind: template_substitution } }]

@@ -1,0 +1,11 @@
+id: no-certificate-check
+language: tsx
+severity: error
+message: does not check who it talks to, so anybody in between can read along
+rule:
+  any:
+    - kind: pair
+      all:
+        - has: { field: key, regex: "^[\"']?rejectUnauthorized[\"']?$" }
+        - has: { field: value, regex: "^false$" }
+    - pattern: process.env.NODE_TLS_REJECT_UNAUTHORIZED = $A

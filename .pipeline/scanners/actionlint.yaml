@@ -1,0 +1,3 @@
+# On purpose without settings, see hadolint.yaml.
+self-hosted-runner:
+  labels: []

@@ -1,0 +1,13 @@
+id: raw-html
+language: tsx
+severity: error
+message: writes raw HTML, which lets one person run a script in another's browser
+rule:
+  any:
+    - pattern: $A.innerHTML = $B
+    - pattern: $A.innerHTML += $B
+    - pattern: $A.outerHTML = $B
+    - pattern: $A.insertAdjacentHTML($$$)
+    - pattern: document.write($$$)
+    - kind: jsx_attribute
+      has: { kind: property_identifier, regex: "^(dangerouslySetInnerHTML|srcDoc)$" }

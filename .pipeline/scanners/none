@@ -1,0 +1,1 @@
+# On purpose without settings: a project uses exceptions in pipeline.json instead of a scanner's own list.

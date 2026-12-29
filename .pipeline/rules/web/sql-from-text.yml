@@ -1,0 +1,16 @@
+id: sql-from-text
+language: tsx
+severity: error
+message: builds a database query from text. Pass the values as parameters
+rule:
+  kind: call_expression
+  all:
+    - has: { field: function, regex: '\.(query|execute|unsafe|raw|\$queryRawUnsafe|\$executeRawUnsafe)$' }
+    - has:
+        field: arguments
+        has:
+          nthChild: 1
+          regex: '(?i)^.{0,3}\s*(select|insert|update|delete|create|alter|drop|with|truncate)\s'
+          any:
+            - kind: binary_expression
+            - all: [{ kind: template_string }, { has: { kind: template_substitution } }]

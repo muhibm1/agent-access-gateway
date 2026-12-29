@@ -18,7 +18,7 @@ cni="${KIND_CNI:-kindnet}"
 calico_manifest="${CALICO_MANIFEST:-https://raw.githubusercontent.com/projectcalico/calico/v3.29.1/manifests/calico.yaml}"
 config="$repo/deploy/kind/kind.yaml"
 if [ "$cni" = "calico" ]; then config="$repo/deploy/kind/kind-calico.yaml"; fi
-if ! kind get clusters | grep -qx "$cluster"; then
+if ! grep -qx "$cluster" <<< "$(kind get clusters)"; then
   kind create cluster --name "$cluster" --image mirror.gcr.io/kindest/node:v1.31.2 --config "$config"
 fi
 

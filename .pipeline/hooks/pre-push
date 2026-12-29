@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Runs the gate before a push, once per commit and main branch it is compared with.
+# Only the checked out commit can be pushed, because that is the one the gate looks at.
+# Deleting a remote branch is always let through.
+set -euo pipefail
+
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+head_commit="$(git rev-parse HEAD)"
+pushes=false
+while read -r local_ref local_commit _ _; do
+  [[ "$local_commit" =~ ^0+$ ]] && continue
+  # A tag with a message is an object of its own that points at the commit.
+  if [[ "$(git rev-parse "$local_commit^{commit}")" != "$head_commit" ]]; then
+    echo "pre-push: $local_ref is not the checked out commit. Check it out first, so the gate looks at what is pushed." >&2
+    exit 1
+  fi
+  pushes=true
+done
+$pushes || exit 0
+if [[ -n "$(git status --porcelain)" ]]; then
+  echo "pre-push: commit or remove your edits and new files first, so the gate looks at what is pushed." >&2
+  exit 1
+fi
+gate=.pipeline/gate.mjs
+[[ -f "$gate" ]] || gate=core/gate.mjs
+main="$(node -p 'JSON.parse(require("fs").readFileSync("pipeline.json", "utf8")).main')"
+git fetch --quiet origin "$main" 2> /dev/null || true
+passed="$(git rev-parse --git-path pipeline-passed)"
+if [[ -f "$passed" && "$(cat "$passed")" == "$head_commit $(git rev-parse --verify --quiet "origin/$main" || true)" ]]; then
+  exit 0
+fi
+# Git sets GIT_DIR and friends for a hook. Left in place, a test that makes its own
+# throwaway repository would change this one instead.
+# shellcheck disable=SC2046
+unset $(git rev-parse --local-env-vars)
+exec node "$gate" < /dev/null

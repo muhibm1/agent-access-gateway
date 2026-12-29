@@ -21,7 +21,10 @@ dc=(docker compose -f "$here/compose/docker-compose.yml")
   echo "## audit table check with the new key only (expect a failure: the chain now spans two keys)"
   "${dc[@]}" exec -T gateway node /app/tools/audit-trail.mjs verify db
   echo "## audit table check across the rotation, with the retired key and the new key, oldest first (expect ok)"
-  retired="$(ls -t "$here/compose/.local/secrets/" | grep '^audit.key.retired-' | head -1)"
+  retired=""
+  for key in "$here"/compose/.local/secrets/audit.key.retired-*; do
+    if [ -e "$key" ] && { [ -z "$retired" ] || [ "$key" -nt "$here/compose/.local/secrets/$retired" ]; }; then retired="${key##*/}"; fi
+  done
   "${dc[@]}" run --rm -T --no-deps -v "$here/compose/.local/secrets/$retired:/run/keys/retired.key:ro" --entrypoint node gateway \
     /app/tools/audit-trail.mjs verify-keys db /run/keys/retired.key /run/secrets/aag/audit.key
 } > "$out" 2>&1

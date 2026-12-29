@@ -1,0 +1,16 @@
+id: weak-hash
+language: tsx
+severity: error
+message: uses a broken hash. Use sha256, or a password hash for passwords
+rule:
+  any:
+    - pattern: createHash("md5")
+    - pattern: createHash("sha1")
+    - pattern: crypto.createHash("md5")
+    - pattern: crypto.createHash("sha1")
+    - pattern: $A.createHash("md5")
+    - pattern: $A.createHash("sha1")
+    - pattern: "createHash('md5')"
+    - pattern: "createHash('sha1')"
+    - pattern: "$A.createHash('md5')"
+    - pattern: "$A.createHash('sha1')"
