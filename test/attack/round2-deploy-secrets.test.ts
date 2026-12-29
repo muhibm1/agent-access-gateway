@@ -3,6 +3,7 @@ import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { fakeChown } from "./fake-chown.js";
 
 const REPO = join(import.meta.dirname, "..", "..");
 const ADMIN_PW = "ADMINPW-SENTINEL-41d7";
@@ -34,6 +35,7 @@ exec /usr/bin/openssl "$@"
 `);
   chmodSync(join(bin, "curl"), 0o755);
   chmodSync(join(bin, "openssl"), 0o755);
+  fakeChown(bin);
   return { bin, log };
 }
 
@@ -53,7 +55,8 @@ function composeCopy(): string {
   mkdirSync(join(root, "compose", ".local", "secrets"), { recursive: true });
   mkdirSync(join(root, "compose", ".local", "tls"), { recursive: true });
   for (const f of ["rotate-secret.sh", "make-local-secrets.sh", "docker-compose.yml"]) copyFileSync(join(REPO, "deploy", "compose", f), join(root, "compose", f));
-  writeFileSync(join(root, "compose", ".local", "keycloak.env"), `KC_BOOTSTRAP_ADMIN_USERNAME=admin\nKC_BOOTSTRAP_ADMIN_PASSWORD=${ADMIN_PW}\nAAG_GATEWAY_CLIENT_SECRET=old\n`, { mode: 0o400 });
+  // The script runs as root, which may write to a read only file. Anyone else needs the right to.
+  writeFileSync(join(root, "compose", ".local", "keycloak.env"), `KC_BOOTSTRAP_ADMIN_USERNAME=admin\nKC_BOOTSTRAP_ADMIN_PASSWORD=${ADMIN_PW}\nAAG_GATEWAY_CLIENT_SECRET=old\n`, { mode: process.getuid?.() === 0 ? 0o400 : 0o600 });
   writeFileSync(join(root, "compose", ".local", "tls", "ca.crt"), "not a real certificate\n");
   writeFileSync(join(root, "compose", ".local", "secrets", "gateway-client-secret"), "old\n", { mode: 0o400 });
   return root;
