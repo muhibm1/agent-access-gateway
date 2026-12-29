@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs every check this repository has, in one command, and stops at the first failure:
+# Runs this repository's own checks in one command (the pipeline adds more, see the README) and stops at the first failure:
 # install from the lock file, type check (source and tests), the test suite, and the dependency audit.
 # The Postgres tests need a local Postgres; see test/global-setup-pg.ts for how one is found.
 set -euo pipefail
