@@ -1,10 +1,12 @@
-# Weekly updates of everything this project is built from.
+# Security updates of everything this project is built from.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    # Only updates that close a known hole. The recorded results depend on the versions here.
+    open-pull-requests-limit: 0
     # A hijacked release is usually caught within days. Security fixes do not wait.
     cooldown:
       default-days: 7
@@ -17,6 +19,8 @@ updates:
     directory: /deploy
     schedule:
       interval: weekly
+    # Only updates that close a known hole. The recorded results depend on the versions here.
+    open-pull-requests-limit: 0
     # A hijacked release is usually caught within days. Security fixes do not wait.
     cooldown:
       default-days: 7
@@ -29,6 +33,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Only updates that close a known hole. The recorded results depend on the versions here.
+    open-pull-requests-limit: 0
     # A hijacked release is usually caught within days. Security fixes do not wait.
     cooldown:
       default-days: 7
