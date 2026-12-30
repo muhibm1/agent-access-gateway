@@ -1,7 +1,7 @@
 {
   "about": "The copy of the pipeline this project uses. Never edit it here: \"pipeline update\" replaces it.",
   "version": "1.0.0",
-  "commit": "9990d08cf819d2b27ceb56387c06b7e234958e31",
+  "commit": "7a07567d4dc7189e87719a18df8d0fa03e9ba80b",
   "files": {
     "checks/code.mjs": "d29ebd231f38daa3f1368d9c1d3b8a0966c7bca365a8b0b29a924b461fe5563b",
     "checks/house-rules.mjs": "c185120b4ab035cac52d8496f3fbf90245f52cf15c1b8fabaa4dc960f1673d6c",
@@ -10,7 +10,7 @@
     "checks/people.mjs": "db94b76b3447066fb6eb0ffd404d955d5015ab14948499ef226153e5a90f4654",
     "checks/reasons.mjs": "42f8e5d9658f041533c4c6c6620fe548e902a324120c6c3a648475b2d8034b00",
     "checks/secrets.mjs": "e2b26f9fff11e9616b2a51e1a654823f94da618ff6797c20e9fa2945cf0b75ca",
-    "checks/workflows.mjs": "1c3df3eb4f0dbd9be8bc241c0b1b1ede143038155922aadf3720fe2e02cf03f6",
+    "checks/workflows.mjs": "509870b0fb0c919636a004dcc290b34aa3781b46e677e41b3f23109ec93aff3d",
     "gate.mjs": "c730106eb407ed6667c36787521727690e109f849fc6516c77ab44cfa81e3257",
     "hooks/pre-push": "d45126629eb76a102f5dfdbc18a66dd0127c052e8f3deb19e5ad8a81327c00c8",
     "lib.mjs": "28e1fc37c59c8e7b485d5b6b07a85bd529b27569b58a7efc06077051a97b760a",

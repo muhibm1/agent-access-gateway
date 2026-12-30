@@ -58,6 +58,8 @@ export default {
       const result = await project.run(actionlint, ['-config-file', scannerSettings('actionlint.yaml'), '-format', '{{json .}}', '-shellcheck', shellcheck, '-pyflakes', '', ...files])
       if (![0, 1].includes(result.code)) throw new Error(`actionlint stopped: ${result.err.trim()}`)
       for (const one of parseReport('actionlint', result.out || '[]', result) ?? []) {
+        // GitHub's own way to name an action in this repository, which zizmor asks for and actionlint 1 does not know.
+        if (/^specifying action "\$\/\S+" in invalid format/.test(one.message)) continue
         // Our own machine has a name actionlint cannot know.
         if (one.kind !== 'runner-label') problem('workflow-mistake', one.filepath, `line ${one.line}: ${one.message}`, one.kind)
         else if (settings.public) problem('public-own-machine', one.filepath, `line ${one.line} runs on a machine that is not GitHub's`)
